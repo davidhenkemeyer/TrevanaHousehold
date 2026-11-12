@@ -4,8 +4,8 @@
  * goes, so leaving setup halfway keeps whatever was done.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RewardCurrency } from "@tenara/domain";
-import { AGE_GROUP_LABELS, type AgeGroup, ROOMS, type Room } from "@tenara/domain";
+import type { RewardCurrency } from "@trevana/domain";
+import { AGE_GROUP_LABELS, type AgeGroup, ROOMS, type Room } from "@trevana/domain";
 import { type ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
 import { ChoiceChips, FieldLabel, Section, SelectChip } from "../../components/forms";

@@ -9,15 +9,15 @@ describe("RevenueCat responses", () => {
           entitlements: {
             pro: {
               expires_date: "2026-12-11T12:00:00Z",
-              product_identifier: "tenara_pro_monthly",
+              product_identifier: "trevana_pro_monthly",
             },
           },
-          subscriptions: { tenara_pro_monthly: { store: "app_store" } },
+          subscriptions: { trevana_pro_monthly: { store: "app_store" } },
         },
       }),
     ).toEqual({
       expiresAt: new Date("2026-12-11T12:00:00Z"),
-      productId: "tenara_pro_monthly",
+      productId: "trevana_pro_monthly",
       store: "APP_STORE",
       willRenew: true,
     });
@@ -27,10 +27,10 @@ describe("RevenueCat responses", () => {
     const cancelled = parseEntitlement({
       subscriber: {
         entitlements: {
-          pro: { expires_date: "2026-12-11T12:00:00Z", product_identifier: "tenara_pro_yearly" },
+          pro: { expires_date: "2026-12-11T12:00:00Z", product_identifier: "trevana_pro_yearly" },
         },
         subscriptions: {
-          tenara_pro_yearly: { store: "stripe", unsubscribe_detected_at: "2026-11-20T00:00:00Z" },
+          trevana_pro_yearly: { store: "stripe", unsubscribe_detected_at: "2026-11-20T00:00:00Z" },
         },
       },
     });

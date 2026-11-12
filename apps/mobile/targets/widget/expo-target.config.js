@@ -7,8 +7,8 @@
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
 module.exports = (config) => ({
   type: "widget",
-  name: "TenaraWidget",
-  displayName: "Tenara",
+  name: "TrevanaWidget",
+  displayName: "Trevana",
   deploymentTarget: "17.0",
   colors: {
     $accent: "#059669",

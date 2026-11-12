@@ -8,8 +8,8 @@ import type {
   SubmitBody,
   SubmitResponse,
   WeekLoad,
-} from "@tenara/contracts";
-import { weeklyCapacitySchema } from "@tenara/contracts";
+} from "@trevana/contracts";
+import { weeklyCapacitySchema } from "@trevana/contracts";
 import {
   type ChoreStatus,
   type PlainDate,
@@ -20,7 +20,7 @@ import {
   maxDate,
   priorityRank,
   summarizeDayLoad,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
 import { badRequest, notFound } from "../../errors.js";

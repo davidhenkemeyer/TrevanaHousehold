@@ -4,7 +4,7 @@ import type {
   InstanceList,
   Member,
   StarterChoreList,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { useTestApp } from "../../test/harness.js";
 

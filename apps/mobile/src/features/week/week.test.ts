@@ -1,4 +1,4 @@
-import type { PlainDate } from "@tenara/domain";
+import type { PlainDate } from "@trevana/domain";
 import { describe, expect, it } from "vitest";
 import {
   capacityFromPreset,

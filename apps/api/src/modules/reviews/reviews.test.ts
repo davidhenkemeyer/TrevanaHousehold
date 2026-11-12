@@ -6,7 +6,7 @@ import type {
   ReviewQueue,
   ReviewResponse,
   SubmitResponse,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { type Session, useTestApp } from "../../test/harness.js";
 

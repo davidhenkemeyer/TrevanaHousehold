@@ -8,8 +8,8 @@
  * the webhook's body only says *which* customers to look up.
  */
 import { timingSafeEqual } from "node:crypto";
-import type { Plan } from "@tenara/contracts";
-import { idSchema } from "@tenara/contracts";
+import type { Plan } from "@trevana/contracts";
+import { idSchema } from "@trevana/contracts";
 import type { Deps } from "../../deps.js";
 import { AppError, unauthorized } from "../../errors.js";
 import { requireParent } from "../access.js";

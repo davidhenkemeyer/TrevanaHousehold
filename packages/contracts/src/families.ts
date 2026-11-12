@@ -1,4 +1,4 @@
-import { MONEY_CODES, REWARD_CURRENCIES } from "@tenara/domain";
+import { MONEY_CODES, REWARD_CURRENCIES } from "@trevana/domain";
 import { z } from "zod";
 import {
   ageGroupSchema,

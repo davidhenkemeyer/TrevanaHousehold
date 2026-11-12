@@ -1,6 +1,6 @@
 /**
  * The Android home-screen widget, drawn by react-native-android-widget from
- * the last snapshot. Tapping it opens the app. Colors are the Tenara tokens.
+ * the last snapshot. Tapping it opens the app. Colors are the Trevana tokens.
  */
 import { FlexWidget, TextWidget } from "react-native-android-widget";
 import { colors } from "../../theme";
@@ -15,7 +15,7 @@ const hex = (value: string) => value as Hex;
 export function TodayWidget({ snapshot }: { snapshot: WidgetSnapshot | null }) {
   const text = snapshot
     ? widgetText(snapshot)
-    : { title: "Tenara", subtitle: "Open the app to see today's chores." };
+    : { title: "Trevana", subtitle: "Open the app to see today's chores." };
   const rows = snapshot && !snapshot.locked ? snapshot.next : [];
   return (
     <FlexWidget

@@ -2,7 +2,7 @@ import {
   createUploadBodySchema,
   createUploadResponseSchema,
   familyParamsSchema,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Deps } from "../../deps.js";
 import { createAuthenticateHook } from "../../plugins/authenticate.js";

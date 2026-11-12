@@ -1,4 +1,4 @@
-# Deploying Tenara Family
+# Deploying Trevana Family
 
 This runbook covers putting the API, database, photo storage, and web app online, and shipping test builds to phones. The code is ready for every step here; each step needs an account, a payment, or a decision, so it's done by the owner. Steps are in order, and each lists what it produces for the next one.
 
@@ -20,8 +20,8 @@ The database isn't free: the background-job queue checks it every few seconds, s
 
 ## 0. Decisions to make first
 
-1. **Domain.** Put the web app and the API under one domain, such as `app.<domain>` and `api.<domain>`. The web app's sign-in cookie only works reliably when both share a parent domain; Safari blocks cookies between unrelated domains such as `*.fly.dev` and `*.pages.dev`.
-2. **Bundle ID.** Usually `com.<domain>.family`; the code assumes `com.gettenara.family`. It can't change after the first store release. Set `BUNDLE_ID` in [apps/mobile/app.config.ts](../apps/mobile/app.config.ts).
+1. **Domain: `trevana.app` (decided).** Register it (about $15/year; `trevana.com` is taken). The web app lives at `trevana.app` and the API at `api.trevana.app`: the web app's sign-in cookie only works reliably when both share a parent domain, and Safari blocks cookies between unrelated domains such as `*.fly.dev` and `*.pages.dev`. `.app` domains are https-only, which the app needs anyway.
+2. **Bundle ID: `app.trevana.family` (decided, from the domain).** It can't change after the first store release. It's `BUNDLE_ID` in [apps/mobile/app.config.ts](../apps/mobile/app.config.ts).
 3. **Photo uploads on R2.** The app uploads photos with presigned POST forms, which AWS S3 supports and Cloudflare R2 doesn't. Either use S3, or have the code switched to presigned PUT uploads first. That switch is small, and CORS already allows PUT.
 
 ## 1. Database (Neon)
@@ -38,7 +38,7 @@ Produces: `DATABASE_URL`.
 
 ## 3. Photo storage (R2 or S3)
 
-1. Create a private bucket named `tenara-photos` (never public: photos are only reached through signed URLs).
+1. Create a private bucket named `trevana-photos` (never public: photos are only reached through signed URLs).
 2. Create an API token or access key that can read and write that bucket only.
 3. Endpoint and region: on R2, the endpoint is `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` and the region is `auto`. On S3, the endpoint is `https://s3.<region>.amazonaws.com` and the region is your bucket's region.
 4. Apply the bucket's CORS and lifecycle rules once, from this computer:
@@ -60,12 +60,12 @@ The image is built from [apps/api/Dockerfile](../apps/api/Dockerfile), and [fly.
 
 ```sh
 fly launch --no-deploy --copy-config   # from the repo root; pick an app name and region, then update fly.toml
-fly secrets set DATABASE_URL=... JWT_SECRET=... CORS_ORIGINS=https://app.<domain> \
-  S3_ENDPOINT=... S3_PUBLIC_URL=... S3_BUCKET=tenara-photos S3_REGION=auto \
+fly secrets set DATABASE_URL=... JWT_SECRET=... CORS_ORIGINS=https://trevana.app \
+  S3_ENDPOINT=... S3_PUBLIC_URL=... S3_BUCKET=trevana-photos S3_REGION=auto \
   S3_ACCESS_KEY=... S3_SECRET_KEY=...
 fly deploy                             # runs `npm run db:deploy` (migrations) before switching over
-fly certs add api.<domain>             # then add the DNS record Fly shows
-curl https://api.<domain>/health       # {"status":"ok"}
+fly certs add api.trevana.app             # then add the DNS record Fly shows
+curl https://api.trevana.app/health       # {"status":"ok"}
 ```
 
 Notes:
@@ -78,21 +78,21 @@ Notes:
 ## 5. Web app (Cloudflare Pages)
 
 1. Create a Pages project connected to the GitHub repository.
-2. Build command: `pnpm install --frozen-lockfile && pnpm --filter @tenara/mobile export:web`. Output directory: `apps/mobile/dist`. Environment: `EXPO_PUBLIC_API_URL=https://api.<domain>` and `NODE_VERSION=24`.
-3. Add the custom domain `app.<domain>`.
+2. Build command: `pnpm install --frozen-lockfile && pnpm --filter @trevana/mobile export:web`. Output directory: `apps/mobile/dist`. Environment: `EXPO_PUBLIC_API_URL=https://api.trevana.app` and `NODE_VERSION=24`.
+3. Add the custom domain `trevana.app`.
 4. Check: sign up on the web app, reload, and confirm you stay signed in. Deep links like `/chore/<id>` load thanks to `public/_redirects`.
 
 ## 6. Expo and push notifications
 
 1. Create a free Expo account. In `apps/mobile`, run `npx eas init`. It prints a project id: set it as `EAS_PROJECT_ID` in `app.config.ts` (or as an EAS environment variable). Push tokens need it.
-2. In [apps/mobile/eas.json](../apps/mobile/eas.json), replace `https://api.example.com` with `https://api.<domain>` in each profile.
+2. In [apps/mobile/eas.json](../apps/mobile/eas.json), replace `https://api.example.com` with `https://api.trevana.app` in each profile.
 3. Android push testing: `npx eas build --profile development --platform android`, then install it on a phone (Expo Go on Android no longer receives remote pushes). On iPhone, Expo Go receives pushes once the project id exists.
 4. Optional: if you turn on "enhanced push security" for the Expo project, add `EXPO_ACCESS_TOKEN` to the API's secrets.
 
 ## 7. iOS beta (TestFlight)
 
 1. Join the Apple Developer Program, then create the app in App Store Connect with the bundle ID from step 0.
-2. Set `APPLE_TEAM_ID` (Apple Developer > Membership) as an EAS environment variable: the home-screen widget is a separate target that needs it to be signed. Both the app and the widget use the App Group `group.com.gettenara.family`; EAS registers it when asked.
+2. Set `APPLE_TEAM_ID` (Apple Developer > Membership) as an EAS environment variable: the home-screen widget is a separate target that needs it to be signed. Both the app and the widget use the App Group `group.app.trevana.family`; EAS registers it when asked.
 3. Run `npx eas build --platform ios --profile production`. EAS creates the signing certificates (app and widget) and the push key (APNs) when asked.
 4. Run `npx eas submit --platform ios`, then add testers in TestFlight. Internal testers need no review; external testers need a short beta review.
 
@@ -107,19 +107,19 @@ Notes:
 
 Pro is $4.99 a month or $34.99 a year. The 14-day trial is the app's own, so don't add a store free-trial offer.
 
-1. **App Store Connect:** create a subscription group "Tenara Pro" with two auto-renewing subscriptions, `tenara_pro_monthly` ($4.99, 1 month) and `tenara_pro_yearly` ($34.99, 1 year). Fill in their display names and review screenshots (the Pro screen). Join the Small Business Program (15% instead of 30%).
+1. **App Store Connect:** create a subscription group "Trevana Pro" with two auto-renewing subscriptions, `trevana_pro_monthly` ($4.99, 1 month) and `trevana_pro_yearly` ($34.99, 1 year). Fill in their display names and review screenshots (the Pro screen). Join the Small Business Program (15% instead of 30%).
 2. **Google Play Console:** create subscriptions with the same product ids and base plans (monthly and yearly).
 3. **RevenueCat:** create a project with an iOS app, an Android app, and a Web Billing app (connect Stripe for the web). Add the products, an entitlement named exactly `pro` attached to both, and a default offering with a Monthly and an Annual package.
 4. **Keys:**
    - The API: `REVENUECAT_SECRET_KEY` (a secret API key) and `REVENUECAT_WEBHOOK_AUTH` (make up a long value such as `Bearer <random>`), with `fly secrets set`. The API won't start in production without them.
    - The apps: the public SDK keys as `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` in `eas.json`, and `EXPO_PUBLIC_REVENUECAT_WEB_KEY` (the Web Billing key) in the web host's build settings.
-5. **Webhook:** in RevenueCat, Integrations > Webhooks: URL `https://api.<domain>/v1/billing/revenuecat`, Authorization header exactly the `REVENUECAT_WEBHOOK_AUTH` value.
+5. **Webhook:** in RevenueCat, Integrations > Webhooks: URL `https://api.trevana.app/v1/billing/revenuecat`, Authorization header exactly the `REVENUECAT_WEBHOOK_AUTH` value.
 6. **Check:** in a TestFlight build (a sandbox account) and on the web (Stripe test mode), buy Pro on a family past its trial, and confirm the Family tab says "Pro · renews ...". Cancel, and confirm it says "Pro · ends ...". Give a friend-and-family account Pro with a RevenueCat "promotional" grant, never in the database.
 
 ## 10. Before public store listings
 
-- **Icons:** final icons from the icon set go in `assets/brand/tenara-family/`; then run `pnpm --filter @tenara/mobile icons`.
-- **Name:** do a trademark search on "Tenara" and "Tenara Family" (USPTO; classes 9 and 42) before listings and marketing. Ask about two filings found in November 2026: a UK application for TENARA (UK00004255778, classes 36 and 42, owner not shown) and a pending US application for TENARAI (serial 99585021, Infogain, classes 35 and 42).
+- **Icons:** final icons from the icon set go in `assets/brand/trevana-family/`; then run `pnpm --filter @trevana/mobile icons`.
+- **Name:** do a trademark search on "Trevana" and "Trevana Family" (USPTO; classes 9 and 42) before listings and marketing. A quick check in November 2026 found no TREVANA filing. Ask about the closest marks, both outside software: TREVENA (registered, 4652617, a pharmaceutical company) and TRENAVA (pending, 99171009, dietary supplements, class 5).
 - **Privacy policy:** a public URL is required by both stores. The app stores children's names and photos, so the policy should cover what's collected, who sees it (only the family), photo deletion after 90 days, and how to delete an account. Apple's Kids category is optional and adds rules (no third-party analytics or ads); the app doesn't need to be in it.
 - **Store privacy forms:** App Store "App Privacy" and Play "Data safety". The app collects names, email addresses (parents), photos, and push tokens, with no tracking and no ads.
 

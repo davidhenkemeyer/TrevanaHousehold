@@ -7,7 +7,7 @@ import {
   REVIEW_POLICIES,
   type RecurrenceRule,
   validateRecurrenceRule,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { z } from "zod";
 import { idSchema, isoDateTimeSchema } from "./common.js";
 

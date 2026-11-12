@@ -3,7 +3,7 @@
  * ones that suit this family's ages ticked. Adding them plans them right away.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Room } from "@tenara/domain";
+import type { Room } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";

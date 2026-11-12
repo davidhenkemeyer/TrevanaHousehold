@@ -2,7 +2,7 @@
  * The starter chore list as tick boxes, one card per room. Used by the
  * "Add from the starter list" screen and by first-time setup.
  */
-import type { StarterRoom } from "@tenara/contracts";
+import type { StarterRoom } from "@trevana/contracts";
 import { View } from "react-native";
 import { Section } from "../../components/forms";
 import { AppText, Checkbox, Chip } from "../../components/ui";

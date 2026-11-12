@@ -9,7 +9,7 @@ import type {
   RewardsSummary,
   SubmitResponse,
   WeekLoad,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { expireOpenJobs, markLateInstances } from "../../jobs/lateness.js";
 import { type Session, useTestApp } from "../../test/harness.js";

@@ -226,10 +226,10 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.6)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3))(typescript@6.0.3)
-      '@tenara/contracts':
+      '@trevana/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@tenara/domain':
+      '@trevana/domain':
         specifier: workspace:*
         version: link:../../packages/domain
       expo-server-sdk:
@@ -281,13 +281,13 @@ importers:
       '@tanstack/react-query':
         specifier: 5.105.0
         version: 5.105.0(@types/react@19.3.0)(react@19.3.0)
-      '@tenara/contracts':
+      '@trevana/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@tenara/domain':
+      '@trevana/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@tenara/tokens':
+      '@trevana/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
       expo:
@@ -384,7 +384,7 @@ importers:
 
   packages/contracts:
     dependencies:
-      '@tenara/domain':
+      '@trevana/domain':
         specifier: workspace:*
         version: link:../domain
       zod:

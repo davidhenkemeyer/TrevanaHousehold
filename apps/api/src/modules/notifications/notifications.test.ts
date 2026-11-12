@@ -5,7 +5,7 @@ import type {
   NotificationSettings,
   RewardItem,
   SubmitResponse,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { markLateInstances } from "../../jobs/lateness.js";
 import {

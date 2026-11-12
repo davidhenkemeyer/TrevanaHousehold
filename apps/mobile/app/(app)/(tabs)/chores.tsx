@@ -7,13 +7,13 @@
  *    can spot overloaded days and fix them (edit a chore or someone's time).
  */
 import { useQuery } from "@tanstack/react-query";
-import { type Member, toRecurrenceRule } from "@tenara/contracts";
+import { type Member, toRecurrenceRule } from "@trevana/contracts";
 import {
   type PlainDate,
   describeRecurrence,
   instantToPlainDate,
   minutesPerAssignee,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -90,7 +90,7 @@ function ChoreList() {
           <AppText variant="h2">No chores yet</AppText>
           <AppText color={colors.textMuted} style={{ textAlign: "center" }}>
             Pick a few from the starter list (dishes, feeding the dog, making beds), or make your
-            own. Tenara Family spreads them across the family by how much time everyone has.
+            own. Trevana Family spreads them across the family by how much time everyone has.
           </AppText>
           <Button title="Open the starter list" onPress={() => router.push("/starter")} />
         </Card>

@@ -5,7 +5,7 @@ import type {
   Plan,
   RewardsSummary,
   SubmitResponse,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { planAllFamilies } from "../../jobs/planning.js";
 import { T0, WEBHOOK_AUTH, type Session, days, useTestApp } from "../../test/harness.js";
@@ -61,7 +61,7 @@ describe("plans", () => {
       const { familyId: paidId } = await family("TRIAL");
       t.billing.entitlements.set(paidId, {
         expiresAt: new Date(T0.getTime() + days(40)),
-        productId: "tenara_pro_yearly",
+        productId: "trevana_pro_yearly",
         store: "WEB",
         willRenew: true,
       });
@@ -295,7 +295,7 @@ describe("plans", () => {
   describe("subscriptions", () => {
     const pro = {
       expiresAt: new Date(T0.getTime() + days(30)),
-      productId: "tenara_pro_monthly",
+      productId: "trevana_pro_monthly",
       store: "APP_STORE" as const,
       willRenew: true,
     };

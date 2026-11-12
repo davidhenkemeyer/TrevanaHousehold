@@ -2,8 +2,8 @@
  * Expo app configuration.
  *
  * Before the first store build (see docs/deploy.md):
- *   - BUNDLE_ID: the business's reverse domain. It can't change after the
- *     first store release. Still a placeholder.
+ *   - BUNDLE_ID: from the domain trevana.app. It can't change after the
+ *     first store release.
  *   - EAS project id: `npx eas init` prints it; put it in EAS_PROJECT_ID
  *     below (or the EAS_PROJECT_ID env var). Push notifications need it.
  * The API address for builds comes from EXPO_PUBLIC_API_URL (set per build
@@ -11,8 +11,8 @@
  */
 import type { ExpoConfig } from "expo/config";
 
-// Assumes the domain gettenara.com: confirm before the first store build (it can't change after).
-const BUNDLE_ID = "com.gettenara.family";
+// From the domain trevana.app (decided). It can't change after the first store release.
+const BUNDLE_ID = "app.trevana.family";
 const EAS_PROJECT_ID: string | undefined = process.env.EAS_PROJECT_ID || undefined;
 /** Shared with the iPhone widget (targets/widget) for its snapshot. */
 const APP_GROUP = `group.${BUNDLE_ID}`;
@@ -20,16 +20,16 @@ const APP_GROUP = `group.${BUNDLE_ID}`;
 const APPLE_TEAM_ID: string | undefined = process.env.APPLE_TEAM_ID || undefined;
 
 const config: ExpoConfig = {
-  // The name under the icon: short, because iPhones cut off "Tenara Family".
-  name: "Tenara",
-  slug: "tenara-family",
-  scheme: "tenarafamily",
+  // The name under the icon: short, because iPhones cut off "Trevana Family".
+  name: "Trevana",
+  slug: "trevana-family",
+  scheme: "trevanafamily",
   version: "0.1.0",
   // Store build numbers are managed by EAS (eas.json: appVersionSource "remote").
   runtimeVersion: { policy: "appVersion" },
   orientation: "portrait",
   userInterfaceStyle: "light",
-  // Generated from assets/brand by `pnpm --filter @tenara/mobile icons`.
+  // Generated from assets/brand by `pnpm --filter @trevana/mobile icons`.
   icon: "./assets/generated/icon.png",
   ios: {
     bundleIdentifier: BUNDLE_ID,
@@ -61,8 +61,8 @@ const config: ExpoConfig = {
     [
       "expo-image-picker",
       {
-        photosPermission: "Tenara Family uses your photos to show that a chore is done.",
-        cameraPermission: "Tenara Family uses the camera to take a photo of a finished chore.",
+        photosPermission: "Trevana Family uses your photos to show that a chore is done.",
+        cameraPermission: "Trevana Family uses the camera to take a photo of a finished chore.",
         microphonePermission: false,
       },
     ],

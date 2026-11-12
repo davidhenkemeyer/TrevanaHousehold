@@ -692,7 +692,7 @@ test("web sign-in keeps no tokens in page storage and survives a reload", async 
   // The refresh token is an httpOnly cookie; page storage holds no token.
   // The cookie is scoped to the API's /v1/auth path.
   const cookies = await page.context().cookies(`${API}/v1/auth/refresh`);
-  const refresh = cookies.find((c) => c.name === "tenara_rt");
+  const refresh = cookies.find((c) => c.name === "trevana_rt");
   expect(refresh?.httpOnly).toBe(true);
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
   expect(stored).not.toContain(refresh!.value);
@@ -764,7 +764,7 @@ test("plans: a new family is on the Pro trial and can see what Pro adds", async 
   await button(page, "Invite the other parent").click();
 
   await expect(text(page, "Pro trial · 14 days left", true)).toBeVisible();
-  await button(page, "See Tenara Pro").click();
+  await button(page, "See Trevana Pro").click();
   await expect(text(page, "Photo proof", true)).toBeVisible();
   await expect(text(page, "Basic, free forever", true)).toBeVisible();
   // This local build has no RevenueCat key.

@@ -1,12 +1,12 @@
-# Handoff: Tenara Family
+# Handoff: Trevana Family
 
 State as of 11 Nov 2026, on `main` (`origin` is https://github.com/davidhenkemeyer/TitanHousehold; the GitHub repo still has the old name). Everything through the rename is pushed; the Step 12 commits are local until the owner says to push.
 
-Tenara Family is a family chore and habit app for iOS, Android, and the web. It's the first app of the Tenara suite. Start with these:
+Trevana Family is a family chore and habit app for iOS, Android, and the web. It's the first app of the Trevana suite. Start with these:
 
 - [CLAUDE.md](CLAUDE.md): stack, architecture rules, layout, commands, and conventions. **Read this first.**
 - [docs/mvp-plan.md](docs/mvp-plan.md): data model, state machine, rules, the roadmap with "as built" notes per step, and every product decision made so far.
-- [docs/tenara-suite.md](docs/tenara-suite.md): what the other Tenara apps will share, and the Tenara Focus AI-coach design.
+- [docs/trevana-suite.md](docs/trevana-suite.md): what the other Trevana apps will share, and the Trevana Focus AI-coach design.
 - [docs/deploy.md](docs/deploy.md): the deploy and beta runbook (accounts, secrets, store builds).
 
 ## What's done
@@ -29,6 +29,7 @@ Roadmap Steps 0–10 and 12 are built, tested, and committed, and Step 11 is don
 | 10   | Notifications: in-app inbox, 7:30 AM daily digest, instant pushes, settings                                               | `8b1417f`                                             |
 | 11   | Deploy prep (code only): container, production config checks, web cookie sign-in, bucket setup, push receipts, EAS config | `9658555`, `6f1f84b`, `17ae521`, `6b6b1a8`, `87a38c2` |
 | —    | Rename Titan to Tenara: Tenara Family (this app), Tenara Team, Tenara Focus; `@tenara/*` packages; artwork unchanged      | `4e641ba`                                             |
+| —    | Rename Tenara to Trevana (trademark risk): Trevana Family, Team, Focus; `@trevana/*`; domain `trevana.app`                | the Trevana rename commit                             |
 | 12   | Starter chore list by room and age; 4-step setup; Basic vs Pro with a 14-day trial and RevenueCat; home-screen widgets    | `dd06c6d`, `84f8e83`, `1a1aee2`, `21239f4`, plus docs |
 
 Verification for Step 12: format, lint, typecheck, and build pass; 621 unit and API tests (domain 297, API 227, app 88, contracts 5, tokens 4) and 10 Playwright web tests pass. `expo prebuild` generates the Android widget; the iPhone widget target can only be generated on macOS (EAS).
@@ -44,12 +45,12 @@ Verification for Step 11: The production Docker image was built and run locally 
 
 **Needs the owner's accounts or decisions** (in the order of docs/deploy.md):
 
-1. Pick a domain, with the web app and the API under it (the sign-in cookie needs a shared parent domain), and confirm the bundle ID (the code assumes `com.gettenara.family`).
+1. Register `trevana.app` (decided; the web app at `trevana.app`, the API at `api.trevana.app`; bundle ID `app.trevana.family`), and run the trademark search on "Trevana".
 2. Neon, R2 or S3 (then `storage:setup`), Fly.io (`fly launch`, secrets, `fly deploy`), and Cloudflare Pages.
 3. Expo: `eas init` to get the project id, then set `EAS_PROJECT_ID` and the API URL in `eas.json`.
 4. Apple Developer and Google Play accounts (set `APPLE_TEAM_ID` for the widget), then TestFlight and internal testing builds through EAS.
 5. Subscriptions: the store products, RevenueCat (entitlement `pro`), the API's `REVENUECAT_*` secrets, the apps' public keys, and the webhook.
-6. Before listings: final icons, a trademark check on "Tenara" (see docs/deploy.md step 10), a privacy policy, and the store privacy forms.
+6. Before listings: final icons, a trademark check on "Trevana" (see docs/deploy.md step 10), a privacy policy, and the store privacy forms.
 
 **Known gaps and small follow-ups:**
 

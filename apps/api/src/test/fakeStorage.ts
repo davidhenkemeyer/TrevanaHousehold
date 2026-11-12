@@ -12,7 +12,7 @@ export interface FakeStorage extends PhotoStorage {
   deleted: string[];
 }
 
-export const FAKE_UPLOAD_URL = "https://storage.test/tenara-photos";
+export const FAKE_UPLOAD_URL = "https://storage.test/trevana-photos";
 
 export function createFakeStorage(): FakeStorage {
   const objects = new Map<string, StoredObject>();

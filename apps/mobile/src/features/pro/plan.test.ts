@@ -1,4 +1,4 @@
-import type { Plan } from "@tenara/contracts";
+import type { Plan } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/http";
 import { daysLeft, isProRequired, planHeadline, yearlyLabel } from "./plan";

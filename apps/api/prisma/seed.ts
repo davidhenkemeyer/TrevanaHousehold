@@ -1,6 +1,6 @@
 /**
  * Local demo data: the design doc's example family (Mom, Dad, Billy, Sally).
- * Run with `pnpm --filter @tenara/api db:seed`. Safe to re-run: it does
+ * Run with `pnpm --filter @trevana/api db:seed`. Safe to re-run: it does
  * nothing if the demo family already exists.
  *
  *   Parents sign in with mom@example.com / dad@example.com, password "chores-demo-password".
@@ -11,7 +11,7 @@ import {
   defaultWeeklyCapacity,
   instantToPlainDate,
   trialEndsAtFor,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { createDb } from "../src/db.js";
 import { hashSecret } from "../src/lib/secrets.js";
 import { planFamily } from "../src/modules/instances/generate.js";

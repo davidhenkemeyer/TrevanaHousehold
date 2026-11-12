@@ -8,7 +8,7 @@
  * today and the next few, plus, for a parent, how many are waiting for review.
  * Widgets are Pro; on Basic the snapshot says so instead.
  */
-import type { Instance } from "@tenara/contracts";
+import type { Instance } from "@trevana/contracts";
 import { dueLabel } from "../today/sections";
 
 export const WIDGET_SNAPSHOT_VERSION = 1;
@@ -73,7 +73,7 @@ const urgency = (i: Instance) => (i.status === "NEEDS_REWORK" ? 2 : i.isLate ? 1
 /** The widget's words, shared by both platforms' layouts. */
 export function widgetText(s: WidgetSnapshot): { title: string; subtitle: string } {
   if (s.locked) {
-    return { title: "Tenara", subtitle: "Widgets are part of Tenara Pro." };
+    return { title: "Trevana", subtitle: "Widgets are part of Trevana Pro." };
   }
   const title = s.left === 0 ? `All done, ${s.name}!` : `${s.name}: ${s.left} left today`;
   const parts = [s.total > 0 ? `${s.done} of ${s.total} done` : "Nothing due today"];

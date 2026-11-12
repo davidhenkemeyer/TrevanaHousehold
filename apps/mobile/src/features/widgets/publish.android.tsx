@@ -11,7 +11,7 @@ import type * as AndroidWidgetLib from "react-native-android-widget";
 import type { WidgetSnapshot } from "./snapshot";
 import type * as TodayWidgetModule from "./TodayWidget";
 
-export const WIDGET_KV_KEY = "tenara.widget";
+export const WIDGET_KV_KEY = "trevana.widget";
 
 export function publishWidget(snapshot: WidgetSnapshot): void {
   void kv.set(WIDGET_KV_KEY, JSON.stringify(snapshot)).catch(() => undefined);

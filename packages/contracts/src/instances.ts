@@ -8,7 +8,7 @@ import {
   REVIEW_DECISIONS,
   REVIEW_POLICIES,
   isPlainDate,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { z } from "zod";
 import { checklistItemSchema } from "./chores.js";
 import { idSchema, isoDateTimeSchema } from "./common.js";

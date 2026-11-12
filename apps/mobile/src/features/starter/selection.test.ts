@@ -1,4 +1,4 @@
-import type { StarterChoreList, StarterChoreView } from "@tenara/contracts";
+import type { StarterChoreList, StarterChoreView } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { addLabel, initialSelection, selectedInRooms, toggleId, visibleRooms } from "./selection";
 

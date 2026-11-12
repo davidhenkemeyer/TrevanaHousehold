@@ -1,5 +1,5 @@
-import type { Chore } from "@tenara/contracts";
-import type { PlainDate } from "@tenara/domain";
+import type { Chore } from "@trevana/contracts";
+import type { PlainDate } from "@trevana/domain";
 import { describe, expect, it } from "vitest";
 import {
   type ChoreForm,

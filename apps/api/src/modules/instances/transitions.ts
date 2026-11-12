@@ -28,7 +28,7 @@ import {
   shouldExpireOpen,
   xpFor,
   photoRequired,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { AppError, notFound } from "../../errors.js";
 import type { Membership, Prisma } from "../../generated/prisma/client.js";
 import { onTransition } from "../notifications/hooks.js";

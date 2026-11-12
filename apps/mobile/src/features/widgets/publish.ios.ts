@@ -7,7 +7,7 @@ import { ExtensionStorage } from "@bacons/apple-targets";
 import type { WidgetSnapshot } from "./snapshot";
 
 /** Must match app.config.ts (ios.entitlements) and the Swift widget. */
-export const APP_GROUP = "group.com.gettenara.family";
+export const APP_GROUP = "group.app.trevana.family";
 const storage = new ExtensionStorage(APP_GROUP);
 
 export function publishWidget(snapshot: WidgetSnapshot): void {

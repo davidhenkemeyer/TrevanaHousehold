@@ -3,8 +3,8 @@
  * which rooms show. Pure, so it's unit-tested; the API decides what's
  * suggested (by the family's ages) and adds them.
  */
-import type { StarterChoreList, StarterRoom } from "@tenara/contracts";
-import type { Room } from "@tenara/domain";
+import type { StarterChoreList, StarterRoom } from "@trevana/contracts";
+import type { Room } from "@trevana/domain";
 
 /** Ticked to begin with: the API's suggestions not yet added, in the given rooms (all if none). */
 export function initialSelection(list: StarterChoreList, rooms?: readonly Room[]): Set<string> {

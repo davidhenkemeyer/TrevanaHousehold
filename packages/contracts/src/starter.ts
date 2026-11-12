@@ -1,4 +1,4 @@
-import { AGE_GROUPS, ROOMS } from "@tenara/domain";
+import { AGE_GROUPS, ROOMS } from "@trevana/domain";
 import { z } from "zod";
 import { choreSchema } from "./chores.js";
 

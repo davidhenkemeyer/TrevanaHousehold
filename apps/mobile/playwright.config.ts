@@ -1,8 +1,8 @@
 /**
  * Web smoke test: drives the exported web app in the installed Microsoft
  * Edge (no browser download). Needs the API on :3000 and the web app on
- * :8081 (`pnpm --filter @tenara/api dev` and `pnpm --filter @tenara/mobile web`).
- * Run with `pnpm --filter @tenara/mobile e2e`. Screenshots land in e2e/output.
+ * :8081 (`pnpm --filter @trevana/api dev` and `pnpm --filter @trevana/mobile web`).
+ * Run with `pnpm --filter @trevana/mobile e2e`. Screenshots land in e2e/output.
  */
 import { defineConfig } from "@playwright/test";
 

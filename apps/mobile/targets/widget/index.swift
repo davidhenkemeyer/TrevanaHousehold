@@ -1,4 +1,4 @@
-// The Tenara "Today" widget: the signed-in person's chores left today.
+// The Trevana "Today" widget: the signed-in person's chores left today.
 //
 // The app writes a JSON snapshot to the shared App Group after each Today
 // load (src/features/widgets/snapshot.ts, version 1) and asks WidgetKit to
@@ -7,7 +7,7 @@
 import SwiftUI
 import WidgetKit
 
-private let appGroup = "group.com.gettenara.family"
+private let appGroup = "group.app.trevana.family"
 
 struct Snapshot: Codable {
   struct Row: Codable {
@@ -67,8 +67,8 @@ private let muted = Color(red: 51 / 255, green: 65 / 255, blue: 85 / 255)
 
 /// Same wording as widgetText() in snapshot.ts.
 private func text(for s: Snapshot?) -> (title: String, subtitle: String) {
-  guard let s else { return ("Tenara", "Open the app to see today's chores.") }
-  if s.locked { return ("Tenara", "Widgets are part of Tenara Pro.") }
+  guard let s else { return ("Trevana", "Open the app to see today's chores.") }
+  if s.locked { return ("Trevana", "Widgets are part of Trevana Pro.") }
   let title = s.left == 0 ? "All done, \(s.name)!" : "\(s.name): \(s.left) left today"
   var parts = [s.total > 0 ? "\(s.done) of \(s.total) done" : "Nothing due today"]
   if let waiting = s.waiting, waiting > 0 { parts.append("\(waiting) to review") }
@@ -101,12 +101,12 @@ struct TodayView: View {
       Spacer(minLength: 0)
     }
     .containerBackground(.white, for: .widget)
-    .widgetURL(URL(string: "tenarafamily://"))
+    .widgetURL(URL(string: "trevanafamily://"))
   }
 }
 
 @main
-struct TenaraWidget: Widget {
+struct TrevanaWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "Today", provider: Provider()) { entry in
       TodayView(entry: entry)

@@ -3,7 +3,7 @@
  * and spotting "this needs Pro" errors. The API decides what a family can do;
  * this only words it.
  */
-import type { Plan } from "@tenara/contracts";
+import type { Plan } from "@trevana/contracts";
 import { ApiError } from "../../api/http";
 
 const day = (iso: string) =>

@@ -9,7 +9,7 @@ import {
   REVIEW_DECISIONS,
   REVIEW_POLICIES,
   ROLES,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { describe, expect, it } from "vitest";
 import {
   AssignMode,

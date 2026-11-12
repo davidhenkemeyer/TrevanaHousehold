@@ -1,4 +1,4 @@
-import { PLAN_TIERS, PRO_FEATURES } from "@tenara/domain";
+import { PLAN_TIERS, PRO_FEATURES } from "@trevana/domain";
 import { z } from "zod";
 import { isoDateTimeSchema } from "./common.js";
 

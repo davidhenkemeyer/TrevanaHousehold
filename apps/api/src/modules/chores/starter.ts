@@ -11,7 +11,7 @@ import type {
   AddStarterChoresResult,
   StarterChoreList,
   StarterChoreView,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import {
   type AgeMember,
   type MinAge,
@@ -25,7 +25,7 @@ import {
   starterEligible,
   starterRecurrence,
   suitsFamily,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import { badRequest } from "../../errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";

@@ -1,5 +1,5 @@
 /**
- * One typed function per API endpoint. Types come from @tenara/contracts, so a
+ * One typed function per API endpoint. Types come from @trevana/contracts, so a
  * change to the API contract shows up here as a type error.
  */
 import type {
@@ -57,7 +57,7 @@ import type {
   UpdateFamilyBody,
   UpdateMemberBody,
   WeekLoad,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import type { HttpClient } from "./http";
 
 function query(params: Record<string, string | undefined>): string {

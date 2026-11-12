@@ -6,8 +6,8 @@
  * after it can be skipped, which leaves things as they are (no kids, no
  * chores, no rewards); everything can be set up later from the tabs.
  */
-import type { Member } from "@tenara/contracts";
-import { AGE_GROUP_LABELS, type AgeGroup, type Room } from "@tenara/domain";
+import type { Member } from "@trevana/contracts";
+import { AGE_GROUP_LABELS, type AgeGroup, type Room } from "@trevana/domain";
 
 export const SETUP_STEPS = ["family", "kids", "rooms", "rewards", "done"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];

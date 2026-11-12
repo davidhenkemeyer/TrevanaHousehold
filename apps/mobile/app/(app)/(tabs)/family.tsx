@@ -4,8 +4,8 @@
  * this device to someone.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Member } from "@tenara/contracts";
-import type { AgeGroup } from "@tenara/domain";
+import type { Member } from "@trevana/contracts";
+import type { AgeGroup } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, View } from "react-native";
@@ -179,7 +179,7 @@ export default function Family() {
               </AppText>
               <AppText variant="h2">{planHeadline(plan, new Date())}</AppText>
               <Button
-                title={plan.reason === "SUBSCRIPTION" ? "Manage Pro" : "See Tenara Pro"}
+                title={plan.reason === "SUBSCRIPTION" ? "Manage Pro" : "See Trevana Pro"}
                 variant="secondary"
                 onPress={() => router.push("/pro")}
               />
@@ -192,7 +192,7 @@ export default function Family() {
             </View>
             {kidsFull && (
               <AppText color={colors.textMuted}>
-                Basic includes up to {plan?.limits.maxKids} kids. Tenara Pro has room for more.
+                Basic includes up to {plan?.limits.maxKids} kids. Trevana Pro has room for more.
               </AppText>
             )}
             <AppText color={colors.textMuted}>
@@ -296,7 +296,7 @@ export default function Family() {
           <Card style={{ gap: spacing.lg, alignItems: "center", maxWidth: 420 }}>
             <AppText variant="h2">{`Set up ${pairing?.name ?? ""}'s phone`}</AppText>
             <AppText color={colors.textMuted} style={{ textAlign: "center" }}>
-              On their phone, open Tenara Family, tap "Setting up a kid's phone?", and enter:
+              On their phone, open Trevana Family, tap "Setting up a kid's phone?", and enter:
             </AppText>
             <AppText
               variant="display"

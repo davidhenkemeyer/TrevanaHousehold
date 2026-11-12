@@ -1,6 +1,6 @@
-import { themeFor } from "@tenara/tokens";
+import { themeFor } from "@trevana/tokens";
 
-/** The app's theme: Tenara Family palette on the shared Tenara tokens. */
+/** The app's theme: Trevana Family palette on the shared Trevana tokens. */
 export const theme = themeFor("family");
 export const { colors, typography, spacing, radii, shadows, interaction } = theme;
 

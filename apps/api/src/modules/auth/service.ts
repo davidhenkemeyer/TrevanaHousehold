@@ -4,8 +4,8 @@ import type {
   SignupBody,
   UpdateMeBody,
   User as UserDto,
-} from "@tenara/contracts";
-import { defaultAvatarColor } from "@tenara/domain";
+} from "@trevana/contracts";
+import { defaultAvatarColor } from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import { conflict, isUniqueViolation, notFound, unauthorized } from "../../errors.js";
 import { hashSecret, verifyAgainstDummy, verifySecret } from "../../lib/secrets.js";

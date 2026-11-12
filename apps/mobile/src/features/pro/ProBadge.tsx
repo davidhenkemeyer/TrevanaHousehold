@@ -3,7 +3,7 @@
  * For parents it's a button to the Pro screen; kids just see the tag (they
  * never see purchase screens).
  */
-import type { ProFeature } from "@tenara/domain";
+import type { ProFeature } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { Pressable } from "react-native";
 import { Chip } from "../../components/ui";
@@ -31,7 +31,7 @@ export function ProBadge({ feature }: { feature: ProFeature }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Part of Tenara Pro. See what Pro includes"
+      accessibilityLabel="Part of Trevana Pro. See what Pro includes"
       onPress={() => router.push("/pro")}
     >
       {chip}

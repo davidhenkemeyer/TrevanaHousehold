@@ -7,8 +7,8 @@ import type {
   ReviewBody,
   ReviewQueue,
   ReviewResponse,
-} from "@tenara/contracts";
-import { REVIEW_DECISION_ACTION, canBatchApprove } from "@tenara/domain";
+} from "@trevana/contracts";
+import { REVIEW_DECISION_ACTION, canBatchApprove } from "@trevana/domain";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
 import { AppError, badRequest, conflict, notFound } from "../../errors.js";

@@ -1,8 +1,8 @@
-# Tenara Family - Project Scope & Guidelines
+# Trevana Family - Project Scope & Guidelines
 
 ## Overview
 
-**Tenara Family** ("Building Habits, Together.") is a family chore and habit app: recurring tasks, assignments, review, and completion history. It's the first app of the **Tenara suite** (with Tenara Team and Tenara Focus), which will share a common core, the Tenara Engine. See [docs/tenara-suite.md](docs/tenara-suite.md). Packages use the `@tenara/*` npm scope.
+**Trevana Family** ("Building Habits, Together.") is a family chore and habit app: recurring tasks, assignments, review, and completion history. It's the first app of the **Trevana suite** (with Trevana Team and Trevana Focus), which will share a common core, the Trevana Engine. See [docs/trevana-suite.md](docs/trevana-suite.md). Packages use the `@trevana/*` npm scope. The domain is `trevana.app` (web app at `trevana.app`, API at `api.trevana.app`), and the bundle ID is `app.trevana.family`.
 
 ## Core Requirements for Claude
 
@@ -29,7 +29,7 @@
 - **App:** Expo (React Native + Expo Router + react-native-web), one codebase for iOS/Android/Web. (`apps/mobile`, Step 5)
 - **API:** Node + Fastify 5 + Zod 4 via `fastify-type-provider-zod`. Request/response schemas live in `packages/contracts`. (ts-rest was dropped: unmaintained, Zod 3 only.)
 - **DB:** PostgreSQL 16 via Prisma 7 (driver adapter `@prisma/adapter-pg`, config in `apps/api/prisma.config.ts`). Jobs via pg-boss (Step 4).
-- **Auth:** argon2id password/PIN hashes (`@node-rs/argon2`), 15-min HS256 access JWTs (`jose`), rotating single-use refresh tokens stored as SHA-256 hashes. The web app gets its refresh token as an httpOnly cookie (`tenara_rt`, path `/v1/auth`) instead of in JSON.
+- **Auth:** argon2id password/PIN hashes (`@node-rs/argon2`), 15-min HS256 access JWTs (`jose`), rotating single-use refresh tokens stored as SHA-256 hashes. The web app gets its refresh token as an httpOnly cookie (`trevana_rt`, path `/v1/auth`) instead of in JSON.
 - **Storage / push:** S3-compatible photo storage (RustFS locally, pinned in docker-compose; MinIO no longer publishes images); Expo Push Notifications.
 - **Payments:** RevenueCat (`react-native-purchases` in the app for App Store, Google Play, and Stripe on the web; its REST API and webhook on the server). **Widgets:** `@bacons/apple-targets` (iPhone, SwiftUI) and `react-native-android-widget`.
 - **Deploy:** `apps/api/Dockerfile` (Node 24, built from the repo root) and `fly.toml`; EAS profiles in `apps/mobile/eas.json`; the web build is static. The runbook is [docs/deploy.md](docs/deploy.md).
@@ -44,7 +44,7 @@
 - Family-scoped routes authorize via `requireMember` / `requireParent` (`modules/access.ts`). Non-members get 404, not 403.
 - Database rows become API responses only through `modules/dto.ts` (accounts/families) and `modules/instances/views.ts` (chores), so hashes can't leak and shapes stay consistent.
 - **The app never decides permissions.** Buttons come from each instance's `availableActions`, PIN prompts are hints, and the API enforces everything. Shared-device rules: a parent switches to a kid freely; switching to a parent always needs that parent's PIN; kids' own phones are set up with one-time pairing codes.
-- App screens use the components in `apps/mobile/src/components` and colors/type from `@tenara/tokens` (via `src/theme.ts`); no hard-coded hex values in screens.
+- App screens use the components in `apps/mobile/src/components` and colors/type from `@trevana/tokens` (via `src/theme.ts`); no hard-coded hex values in screens.
 - Every swipe gesture has a visible button that does the same thing (mouse, keyboard, screen readers). On the web, ignore taps that end a drag (see `features/review/ReviewCard.tsx`).
 - The API lists CORS methods explicitly (`app.ts`). A new HTTP method needs adding there, or the web app can't call it.
 - **Photos:** clients never send or receive storage keys. They upload with a form from `POST /uploads` and refer to the photo by `uploadId`; responses carry signed URLs, made only in `instances/views.ts` (`photoSigner`) and the chore DTO. Storage is `Deps.storage` (`lib/storage`); tests use the in-memory fake (`t.storage`, `t.uploadPhoto`), so CI needs no storage server. Check uploads (`checkUploads`) outside transactions and claim them (`claimUploads`) inside.
@@ -52,7 +52,7 @@
 - **XP and badges:** written only by `onApproved` (`modules/rewards/hooks.ts`), inside the approval transaction; never deducted or removed. Streaks are computed from history (`modules/progress/history.ts`), never stored. Rules (XP formula, level curve, streaks, badges) live in `packages/domain/src/gamification.ts`. Kids see only their own progress; there is no leaderboard.
 - **Notifications:** created only with `notify()` (`modules/notifications/service.ts`), inside the caller's transaction; it never sends anything and never tells the person who caused the event. Pushes are sent only by jobs (`jobs/notifications.ts`) through `Deps.push`; tests use the in-memory fake (`t.push`). Kinds, defaults, quiet hours, and wording live in `packages/domain/src/notifications.ts`.
 - **Job board:** `OPEN` chores create occurrences with `board: OPEN` and no assignee. `claim` / `release` go through `transition()` like any action; never change `board` or assignees for them anywhere else. Unclaimed jobs expire (`expireOpenInstance`), they don't go late.
-- **Web tokens:** requests from the web app send `X-Tenara-Client: web`. Routes that issue tokens pass them through `deliverTokens()` (`plugins/webSession.ts`), which turns the refresh token into the cookie; refresh and logout read it with `presentedRefreshToken()`. The web app never stores a token in `localStorage` (`persistable()` in `auth/session.ts`). Services return `IssuedAuth`/`IssuedTokens` (always with the refresh token); only the route decides where it goes.
+- **Web tokens:** requests from the web app send `X-Trevana-Client: web`. Routes that issue tokens pass them through `deliverTokens()` (`plugins/webSession.ts`), which turns the refresh token into the cookie; refresh and logout read it with `presentedRefreshToken()`. The web app never stores a token in `localStorage` (`persistable()` in `auth/session.ts`). Services return `IssuedAuth`/`IssuedTokens` (always with the refresh token); only the route decides where it goes.
 - **Plans (Basic vs Pro):** limits, features, the trial, and what pauses when Pro ends live only in `packages/domain/src/plans.ts`. The API enforces them only through `modules/plans/service.ts` (`requirePro`, `requireRoomFor`, which throw `PRO_REQUIRED`) and the downgrade helpers (`photoRequired`, `earnsCoins`, `boardOpen`, `historyStart`) at the places they apply. Pro ending never deletes or deducts anything; turning a Pro setting off is always allowed. The app shows locks from `family.plan` (`ProBadge`) and never decides. Test families are Pro unless `t.createFamily(parent, name, { plan })` says otherwise.
 - **Billing:** the RevenueCat customer id is the family id. `Subscription` rows are written only by `modules/billing/service.ts` (`syncSubscription`), which asks RevenueCat through `Deps.billing`; the webhook body only says whom to look up. Tests use the in-memory fake (`t.billing`).
 - **Widgets:** never call the API or hold a token. The Today screen writes a snapshot (`features/widgets/snapshot.ts`) and `publishWidget()` hands it over (`publish.ios.ts`: App Group; `publish.android.tsx`: storage plus a redraw; web: nothing). Native widget libraries are loaded lazily so Expo Go and the web keep working.
@@ -73,7 +73,7 @@ apps/mobile         Expo app (iOS / Android / web), Expo Router
                     (* parents only)
   src/api/          typed HTTP client + one function per endpoint
   src/auth/         session manager (single-flight refresh), token storage
-  src/components/   Tenara UI building blocks (ui.tsx, forms.tsx, brand.tsx, PinPad, Celebration)
+  src/components/   Trevana UI building blocks (ui.tsx, forms.tsx, brand.tsx, PinPad, Celebration)
   src/features/     screen logic; the pure parts are unit-tested (today/sections, chores/form,
                     review/queue, week/week, photos/pins + upload, rewards/format,
                     progress/celebrate, notifications/settings, starter/selection, setup/flow,
@@ -81,7 +81,7 @@ apps/mobile         Expo app (iOS / Android / web), Expo Router
   targets/widget/   the iPhone widget (SwiftUI), built by @bacons/apple-targets on EAS
   index.ts          app entry: Expo Router, plus the Android widget task
   e2e/              Playwright web smoke test (uses installed Edge)
-packages/tokens     Tenara design tokens and per-app themes
+packages/tokens     Trevana design tokens and per-app themes
 apps/api            Fastify API + background jobs
   prisma/           schema.prisma, migrations/, seed.ts
   src/modules/      auth, families (members, kid profile switching), invites,
@@ -100,8 +100,8 @@ apps/api            Fastify API + background jobs
 packages/domain     recurrence (+ describeRecurrence), chore state machine, scheduler and
                     day load (summarizeDayLoad), points, defaults, starter chores, plans
 packages/contracts  shared Zod request/response schemas
-assets/brand/       app icons per Tenara app (SVG masters; see each folder's README)
-docs/               plan, Tenara suite notes
+assets/brand/       app icons per Trevana app (SVG masters; see each folder's README)
+docs/               plan, Trevana suite notes
 ```
 
 ## Commands (run from the repo root)
@@ -110,18 +110,18 @@ docs/               plan, Tenara suite notes
 - `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`: run across all packages via Turborepo
 - `pnpm format` (writes) / `pnpm format:check` (CI)
 - `pnpm db:up` / `pnpm db:down`: start/stop Postgres + photo storage (RustFS; needs Docker Desktop running)
-- `pnpm --filter @tenara/api dev`: API on http://localhost:3000 (copy `apps/api/.env.example` to `.env` first)
-- `pnpm --filter @tenara/api db:migrate --name <change>`: create + apply a migration after editing `schema.prisma`. It needs an interactive terminal when a change could lose data (e.g. dropping a column). From a script: write the SQL with `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` into a new `prisma/migrations/<timestamp>_<name>/migration.sql`, then `pnpm --filter @tenara/api db:deploy`.
-- `pnpm --filter @tenara/api db:seed`: demo family (mom@example.com / dad@example.com, password `chores-demo-password`; Billy PIN 1111, Sally PIN 2222), using points, with a small rewards catalog and a "Wash the car" job on the job board
-- `pnpm --filter @tenara/api job:plan` / `job:mark-late` (also expires unclaimed job-board jobs) / `job:cleanup-photos` / `job:send-instant` / `job:send-digests` / `job:check-push-receipts`: run a background job once, now
-- `pnpm --filter @tenara/api storage:setup`: apply the photo bucket's CORS and lifecycle rules (production setup; see docs/deploy.md)
-- `docker build -f apps/api/Dockerfile -t tenara-api .`: the production API image (migrations: `npm run db:deploy` inside it)
-- `pnpm --filter @tenara/api worker`: run jobs in a separate process (then set `RUN_JOBS=false` on the API)
-- `pnpm --filter @tenara/mobile start`: Expo dev server (scan the QR code with Expo Go; the phone finds the API on this computer's LAN address). `web` opens it in a browser.
-- `pnpm --filter @tenara/mobile export:web` then `pnpm --filter @tenara/mobile exec expo serve --port 8081`: static web build
-- `pnpm --filter @tenara/mobile e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
-- `pnpm --filter @tenara/mobile icons`: re-export icon PNGs after editing `assets/brand`
-- Single package: `pnpm --filter @tenara/domain test`
+- `pnpm --filter @trevana/api dev`: API on http://localhost:3000 (copy `apps/api/.env.example` to `.env` first)
+- `pnpm --filter @trevana/api db:migrate --name <change>`: create + apply a migration after editing `schema.prisma`. It needs an interactive terminal when a change could lose data (e.g. dropping a column). From a script: write the SQL with `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` into a new `prisma/migrations/<timestamp>_<name>/migration.sql`, then `pnpm --filter @trevana/api db:deploy`.
+- `pnpm --filter @trevana/api db:seed`: demo family (mom@example.com / dad@example.com, password `chores-demo-password`; Billy PIN 1111, Sally PIN 2222), using points, with a small rewards catalog and a "Wash the car" job on the job board
+- `pnpm --filter @trevana/api job:plan` / `job:mark-late` (also expires unclaimed job-board jobs) / `job:cleanup-photos` / `job:send-instant` / `job:send-digests` / `job:check-push-receipts`: run a background job once, now
+- `pnpm --filter @trevana/api storage:setup`: apply the photo bucket's CORS and lifecycle rules (production setup; see docs/deploy.md)
+- `docker build -f apps/api/Dockerfile -t trevana-api .`: the production API image (migrations: `npm run db:deploy` inside it)
+- `pnpm --filter @trevana/api worker`: run jobs in a separate process (then set `RUN_JOBS=false` on the API)
+- `pnpm --filter @trevana/mobile start`: Expo dev server (scan the QR code with Expo Go; the phone finds the API on this computer's LAN address). `web` opens it in a browser.
+- `pnpm --filter @trevana/mobile export:web` then `pnpm --filter @trevana/mobile exec expo serve --port 8081`: static web build
+- `pnpm --filter @trevana/mobile e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
+- `pnpm --filter @trevana/mobile icons`: re-export icon PNGs after editing `assets/brand`
+- Single package: `pnpm --filter @trevana/domain test`
 
 API tests need Postgres running. They use a separate `chores_test` database that the test setup creates and migrates automatically, and they wipe it between tests. Use the `useTestApp()` harness; it provides a controllable clock (`t.advance(ms)`). Remember that advancing past 15 minutes expires access tokens, so call `t.refresh(session)` afterwards.
 

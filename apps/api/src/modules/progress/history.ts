@@ -17,7 +17,7 @@ import {
   dayOutcome,
   instantToPlainDate,
   streakOf,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { dbDateToPlain, plainToDbDate } from "../../lib/dates.js";
 import type { DbOrTx } from "../instances/generate.js";
 

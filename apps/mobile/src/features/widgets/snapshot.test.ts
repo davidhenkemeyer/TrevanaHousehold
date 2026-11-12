@@ -1,4 +1,4 @@
-import type { Instance } from "@tenara/contracts";
+import type { Instance } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { buildWidgetSnapshot, parseWidgetSnapshot, widgetText } from "./snapshot";
 
@@ -88,8 +88,8 @@ describe("widget snapshot", () => {
     expect(widgetText(allDone).title).toBe("All done, Billy!");
     const locked = { ...allDone, locked: true };
     expect(widgetText(locked)).toEqual({
-      title: "Tenara",
-      subtitle: "Widgets are part of Tenara Pro.",
+      title: "Trevana",
+      subtitle: "Widgets are part of Trevana Pro.",
     });
   });
 

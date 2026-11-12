@@ -8,13 +8,13 @@ import type {
   Person,
   Review as ReviewDto,
   Submission as SubmissionDto,
-} from "@tenara/contracts";
-import { type Role, availableActions, effectivePriority, xpFor } from "@tenara/domain";
+} from "@trevana/contracts";
+import { type Role, availableActions, effectivePriority, xpFor } from "@trevana/domain";
 import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.js";
 import type { Deps } from "../../deps.js";
 import { dbDateToPlain } from "../../lib/dates.js";
-import { photoRequired } from "@tenara/domain";
+import { photoRequired } from "@trevana/domain";
 import { planOf, planSelect } from "../plans/service.js";
 
 /** Turns a storage key into a short-lived signed URL. Keys never leave the API. */

@@ -28,7 +28,7 @@ import type {
   RewardItemList,
   RewardsSummary,
   UpdateRewardItemBody,
-} from "@tenara/contracts";
+} from "@trevana/contracts";
 import {
   type CoinCurrency,
   type RedemptionStatus,
@@ -36,7 +36,7 @@ import {
   earnings,
   formatAmount,
   historyStart,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
 import { AppError, conflict, forbidden, notFound } from "../../errors.js";

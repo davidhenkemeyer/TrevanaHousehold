@@ -17,8 +17,8 @@ import type {
   Member,
   UpdateFamilyBody,
   UpdateMemberBody,
-} from "@tenara/contracts";
-import { defaultAvatarColor, defaultWeeklyCapacity, trialEndsAtFor } from "@tenara/domain";
+} from "@trevana/contracts";
+import { defaultAvatarColor, defaultWeeklyCapacity, trialEndsAtFor } from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import { AppError, badRequest, conflict, forbidden, notFound, unauthorized } from "../../errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";

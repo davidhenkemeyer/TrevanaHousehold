@@ -1,4 +1,4 @@
-import type { ReviewQueueItem } from "@tenara/contracts";
+import type { ReviewQueueItem } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { batchEligibleIds, describeBatchResult, groupByChild } from "./queue";
 

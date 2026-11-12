@@ -11,8 +11,8 @@ import type {
   CreateUploadResponse,
   FamilyDetail,
   Member,
-} from "@tenara/contracts";
-import type { AgeGroup } from "@tenara/domain";
+} from "@trevana/contracts";
+import type { AgeGroup } from "@trevana/domain";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { buildApp } from "../app.js";

@@ -1,5 +1,5 @@
 /**
- * Brand pieces: the gradient header, the Tenara "T" mark, and the progress ring
+ * Brand pieces: the gradient header, the Trevana "T" mark, and the progress ring
  * (the app icon's co-op ring, reused to show the day's progress).
  */
 import { LinearGradient } from "expo-linear-gradient";
@@ -26,9 +26,9 @@ export function GradientHeader({ children }: { children: ReactNode }) {
 export function BrandHeader({ subtitle }: { subtitle: string }) {
   return (
     <GradientHeader>
-      <TenaraMark size={64} />
+      <TrevanaMark size={64} />
       <AppText variant="display" color="#FFFFFF" accessibilityRole="header">
-        Tenara Family
+        Trevana Family
       </AppText>
       <AppText color="#FFFFFF">{subtitle}</AppText>
     </GradientHeader>
@@ -36,10 +36,10 @@ export function BrandHeader({ subtitle }: { subtitle: string }) {
 }
 
 /** The geometric "T" in a gear, in white (for use on the gradient). */
-export function TenaraMark({ size = 56 }: { size?: number }) {
+export function TrevanaMark({ size = 56 }: { size?: number }) {
   const teeth = [0, 45, 90, 135, 180, 225, 270, 315];
   return (
-    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Tenara Family">
+    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Trevana Family">
       <G fill="#FFFFFF">
         {teeth.map((angle) => (
           <Rect

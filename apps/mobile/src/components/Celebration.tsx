@@ -6,7 +6,7 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, Dimensions, Easing, Platform, StyleSheet, View } from "react-native";
-import { accents } from "@tenara/tokens";
+import { accents } from "@trevana/tokens";
 
 const PIECES = 36;
 const COLORS = [accents.family.amber, accents.family.emerald, accents.family.sky, "#F59E0B"];

@@ -1,29 +1,29 @@
-# Tenara Suite: Architecture Notes
+# Trevana Suite: Architecture Notes
 
-The Tenara suite is three apps built on one shared core, the **Tenara Engine** (from the Branding Suite doc). Master tagline: "Master Your Work. Empower Your Life."
+The Trevana suite is three apps built on one shared core, the **Trevana Engine** (from the Branding Suite doc). Master tagline: "Master Your Work. Empower Your Life."
 
-The suite was called Titan until November 2026. It was renamed because "Titan" is crowded (email, watches, graphics cards, many apps) and sounds more forceful than a gentle habit product should. Tenara comes from Latin _tenax_, "holding fast" (as in tenacious), and keeps the "T" artwork. The Branding Suite doc still uses the old name.
+The suite was called Titan until November 2026. "Titan" was crowded (email, watches, graphics cards, many apps) and sounded more forceful than a gentle habit product should, so it became Tenara, and then, the same month, **Trevana**: Tenara had trademark risk (a UK TENARA filing in software and a pending US TENARAI). Trevana is a made-up name; it keeps the "T" artwork. The domain is `trevana.app` (web app at `trevana.app`, API at `api.trevana.app`). The Branding Suite doc still uses the oldest name.
 
-| App           | Store title                    | Audience                    | Tagline                                  | Status                          |
-| ------------- | ------------------------------ | --------------------------- | ---------------------------------------- | ------------------------------- |
-| Tenara Family | Tenara Family: Chores & Habits | Families: chores and habits | "Building Habits, Together."             | In progress (this repo)         |
-| Tenara Team   | Tenara Team: Tasks & Sprints   | Teams: Scrum / Kanban       | "Precision Execution for Modern Teams."  | Not started                     |
-| Tenara Focus  | Tenara Focus: Goals & Routines | Individuals: goals, habits  | "Uninterrupted Flow, Continuous Growth." | Not started; requirements below |
+| App            | Store title                     | Audience                    | Tagline                                  | Status                          |
+| -------------- | ------------------------------- | --------------------------- | ---------------------------------------- | ------------------------------- |
+| Trevana Family | Trevana Family: Chores & Habits | Families: chores and habits | "Building Habits, Together."             | In progress (this repo)         |
+| Trevana Team   | Trevana Team: Tasks & Sprints   | Teams: Scrum / Kanban       | "Precision Execution for Modern Teams."  | Not started                     |
+| Trevana Focus  | Trevana Focus: Goals & Routines | Individuals: goals, habits  | "Uninterrupted Flow, Continuous Growth." | Not started; requirements below |
 
-## The Tenara Engine (what the apps should share)
+## The Trevana Engine (what the apps should share)
 
-Tenara Family is being built so its generic parts can move into shared `@tenara/*` packages when the second app starts. Candidates:
+Trevana Family is being built so its generic parts can move into shared `@trevana/*` packages when the second app starts. Candidates:
 
-- **Accounts and groups**: sign-in, sessions, invites, roles. A "family" generalizes to a team (Tenara Team) or just one person (Focus).
+- **Accounts and groups**: sign-in, sessions, invites, roles. A "family" generalizes to a team (Trevana Team) or just one person (Focus).
 - **Tasks with review**: the status machine, submissions, approve / rework / reject, batch review.
 - **Recurrence and scheduling**: recurrence rules, time zones, capacity-based assignment.
 - **Motivation**: XP, levels, badges, streak preservers, shared goals, following the branding doc's principles (no punitive deductions, no zero-sum leaderboards).
 - **Design tokens**: one structure, a different accent palette per app.
 - **Notifications**: daily digest by default.
 
-The rule that makes this possible is already in place: business rules live in pure packages (`@tenara/domain`), and the API is the only client of the database. Don't extract anything until a second app needs it; extract from working code, not guesses.
+The rule that makes this possible is already in place: business rules live in pure packages (`@trevana/domain`), and the API is the only client of the database. Don't extract anything until a second app needs it; extract from working code, not guesses.
 
-## Tenara Focus: AI-powered goal coach (requirements, not yet built)
+## Trevana Focus: AI-powered goal coach (requirements, not yet built)
 
 ### What the user asked for
 
@@ -34,10 +34,10 @@ The rule that makes this possible is already in place: business rules live in pu
 
 ### Proposed design
 
-**Flow and API calls** (all calls go through the Tenara API server; the app never holds an API key):
+**Flow and API calls** (all calls go through the Trevana API server; the app never holds an API key):
 
 1. **Intake interview**: a multi-turn chat. The coach asks one or two questions at a time and stops when it has enough. When the conversation ends, a separate call extracts a structured **profile** (equipment, activities, schedule and time available, constraints such as injuries, preferences) using structured outputs. The profile is stored and is editable by the user; the chat transcript isn't needed afterwards.
-2. **Plan generation**: one call with the goal, the profile, and recent history. It returns a typed **daily plan** (a list of items, each with title, duration, intensity, target muscle groups or category, and a short "why") via structured outputs (`output_config.format`, or `client.messages.parse()` with a Zod schema shared from `@tenara/contracts`).
+2. **Plan generation**: one call with the goal, the profile, and recent history. It returns a typed **daily plan** (a list of items, each with title, duration, intensity, target muscle groups or category, and a short "why") via structured outputs (`output_config.format`, or `client.messages.parse()` with a Zod schema shared from `@trevana/contracts`).
 3. **Regenerate one item**: a small call with the day's plan, the item to replace, and the user's reason ("shoulders are sore"). It returns exactly one replacement item in the same schema. The reason is saved as a short-lived constraint (e.g. "avoid shoulders for 3 days") that later plans also respect. "Regenerate the whole day" is the same call with every item in play.
 4. **Deterministic checks after every call**: the server validates each plan against rules in the domain package (total time fits the user's stated availability, rest days present, no item that conflicts with an active constraint, safe weekly loss rate) before saving it. If a check fails, it re-asks once with the specific problem, then falls back to the previous day's plan.
 
@@ -58,7 +58,7 @@ The rule that makes this possible is already in place: business rules live in pu
 - Age: decide the minimum age before launch; minors would need different defaults and possibly parental consent.
 - Log plan inputs and outputs (without unnecessary personal detail) so problems can be reviewed, and build an **eval set** of tricky goals and profiles before launch.
 
-**Behavioral principles** apply as in Tenara Family: small daily steps (micro-checklists), "when–then" cues tied to the user's routine, immediate celebration on completion, streak preservers instead of streak resets, and a daily digest instead of constant alerts.
+**Behavioral principles** apply as in Trevana Family: small daily steps (micro-checklists), "when–then" cues tied to the user's routine, immediate celebration on completion, streak preservers instead of streak resets, and a daily digest instead of constant alerts.
 
 ### Open questions for when Focus starts
 

@@ -1,4 +1,4 @@
-import { ROOMS } from "@tenara/domain";
+import { ROOMS } from "@trevana/domain";
 import { describe, expect, it } from "vitest";
 import {
   AGE_GROUP_OPTIONS,

@@ -4,7 +4,7 @@
  * Input schemas normalize as they validate (e.g. emails are trimmed and
  * lowercased), so the API and every client agree on one canonical form.
  */
-import { AGE_GROUPS, ROLES, isValidTimeZone } from "@tenara/domain";
+import { AGE_GROUPS, ROLES, isValidTimeZone } from "@trevana/domain";
 import { z } from "zod";
 
 export const idSchema = z.uuid();

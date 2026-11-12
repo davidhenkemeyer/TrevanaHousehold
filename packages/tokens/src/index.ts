@@ -1,7 +1,7 @@
 /**
- * @tenara/tokens: the Tenara design system's tokens (Branding Suite §7).
+ * @trevana/tokens: the Trevana design system's tokens (Branding Suite §7).
  *
- * Shared by every Tenara app. Each app picks its accent palette through
+ * Shared by every Trevana app. Each app picks its accent palette through
  * `themeFor(app)`; components read semantic roles (`colors.primary`,
  * `colors.textMuted`, ...) and never hard-code hex values.
  */
@@ -34,7 +34,7 @@ export const accents = {
   },
 } as const;
 
-export type TenaraApp = keyof typeof accents;
+export type TrevanaApp = keyof typeof accents;
 
 /** Font families (§7.2). Loaded by each app; these are the names it registers them under. */
 export const fonts = {
@@ -109,7 +109,7 @@ export interface ThemeColors {
 }
 
 export interface Theme {
-  app: TenaraApp;
+  app: TrevanaApp;
   colors: ThemeColors;
   typography: typeof typography;
   spacing: typeof spacing;
@@ -120,7 +120,7 @@ export interface Theme {
 
 const DANGER = "#DC2626";
 
-const appColors: Record<TenaraApp, ThemeColors> = {
+const appColors: Record<TrevanaApp, ThemeColors> = {
   family: {
     primary: accents.family.emerald,
     onPrimary: neutrals.white,
@@ -165,7 +165,7 @@ const appColors: Record<TenaraApp, ThemeColors> = {
   },
 };
 
-export function themeFor(app: TenaraApp): Theme {
+export function themeFor(app: TrevanaApp): Theme {
   return {
     app,
     colors: appColors[app],

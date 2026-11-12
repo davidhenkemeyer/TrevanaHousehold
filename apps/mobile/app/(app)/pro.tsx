@@ -1,5 +1,5 @@
 /**
- * Tenara Pro (parents): the family's plan, what Pro adds, and buying it.
+ * Trevana Pro (parents): the family's plan, what Pro adds, and buying it.
  *
  * Prices come from the store (so they're in the family's currency). After a
  * purchase or restore the API confirms with RevenueCat, and the family's plan
@@ -70,14 +70,14 @@ export default function Pro() {
         <GradientHeader>
           <BackLink onPress={() => router.back()} />
           <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
-            Tenara Pro
+            Trevana Pro
           </AppText>
           {plan && <AppText color={colors.onPrimary}>{planHeadline(plan, new Date())}</AppText>}
         </GradientHeader>
       }
     >
       {role !== "PARENT" ? (
-        <AppText color={colors.textMuted}>Ask a parent about Tenara Pro.</AppText>
+        <AppText color={colors.textMuted}>Ask a parent about Trevana Pro.</AppText>
       ) : (
         <>
           <Section title="Pro adds">

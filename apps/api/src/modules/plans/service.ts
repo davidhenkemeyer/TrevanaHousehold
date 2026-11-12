@@ -6,7 +6,7 @@
  * RevenueCat), turns it into an EffectivePlan, and throws PRO_REQUIRED where
  * a Basic family reaches for a Pro feature. Nothing else checks plans.
  */
-import type { Plan } from "@tenara/contracts";
+import type { Plan } from "@trevana/contracts";
 import {
   type EffectivePlan,
   PLAN_LIMITS,
@@ -16,7 +16,7 @@ import {
   canAddMember,
   effectivePlan,
   featureMap,
-} from "@tenara/domain";
+} from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import { AppError } from "../../errors.js";
 import type { Prisma } from "../../generated/prisma/client.js";
@@ -108,7 +108,7 @@ const FEATURE_NAMES: Record<ProFeature, string> = {
 };
 
 export function proRequired(feature: ProFeature): AppError {
-  return new AppError(403, "PRO_REQUIRED", `${FEATURE_NAMES[feature]} is part of Tenara Pro.`, {
+  return new AppError(403, "PRO_REQUIRED", `${FEATURE_NAMES[feature]} is part of Trevana Pro.`, {
     feature,
   });
 }
@@ -138,7 +138,7 @@ export async function requireRoomFor(
     throw new AppError(
       403,
       "PRO_REQUIRED",
-      `Basic includes up to ${limits.maxParents} parents and ${limits.maxKids} kids. Tenara Pro has room for more.`,
+      `Basic includes up to ${limits.maxParents} parents and ${limits.maxKids} kids. Trevana Pro has room for more.`,
       { feature: "extraMembers" satisfies ProFeature },
     );
   }

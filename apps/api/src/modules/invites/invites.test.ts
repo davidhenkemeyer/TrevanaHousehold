@@ -1,4 +1,9 @@
-import type { CreateInviteResponse, FamilyDetail, InviteList, MeResponse } from "@tenara/contracts";
+import type {
+  CreateInviteResponse,
+  FamilyDetail,
+  InviteList,
+  MeResponse,
+} from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { type Session, days, useTestApp } from "../../test/harness.js";
 
