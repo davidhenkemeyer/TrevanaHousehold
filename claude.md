@@ -53,6 +53,7 @@
 - **Rewards:** balances are never stored; they're sums over `LedgerEntry`, per member and currency. Entries are only added: chore rewards by `modules/rewards/hooks.ts` (`onApproved`), everything else by `modules/rewards/service.ts`. An amount only goes down through a payout, a redemption, or a correction (which needs a note). Spending points locks the member's row first. The arithmetic and formatting live in `packages/domain/src/rewards.ts`.
 - **XP and badges:** written only by `onApproved` (`modules/rewards/hooks.ts`), inside the approval transaction; never deducted or removed. Streaks are computed from history (`modules/progress/history.ts`), never stored. Rules (XP formula, level curve, streaks, badges) live in `packages/domain/src/gamification.ts`. Kids see only their own progress; there is no leaderboard.
 - **Notifications:** created only with `notify()` (`modules/notifications/service.ts`), inside the caller's transaction; it never sends anything and never tells the person who caused the event. Only the jobs (`jobs/notifications.ts`) send: browser notifications through `Deps.push` (Web Push; tests use `t.push`) and emails through `Deps.email`. The digest goes to each channel a person has on (`channels` in their prefs); instant alerts go to their browsers, or by email to a parent no browser reached. Emails go only to confirmed addresses and always carry a one-tap link (`createLink`) plus one-click unsubscribe (`lib/unsubscribe.ts`: a signed token, the `List-Unsubscribe` headers, and the web app's `/unsubscribe` page). Kinds, defaults, channels, quiet hours, and wording live in `packages/domain/src/notifications.ts` and `emails.ts`.
+- **Daily texts (Pro):** only through `Deps.sms` (`lib/sms`: Twilio in production; the in-memory outbox in development, at `GET /v1/dev/texts`, and in tests as `t.sms`). A number becomes a user's only after its 6-digit code is entered (`modules/texts`), with the consent wording stored (`SMS_CONSENT_TEXT`); codes are limited per account and per number. The digest job texts only Pro families (`textsAllowed`), confirmed numbers, and people who haven't replied STOP. STOP/START arrive at `POST /v1/sms/twilio`, checked against Twilio's signature over `API_URL`; a send Twilio refuses as unsubscribed (21610) also records the STOP. Wording, keywords, and phone rules live in `packages/domain/src/texts.ts`; texts stay plain ASCII to fit 160-character segments. Without Twilio settings, texts show as not available.
 - **Web Push:** a browser registers its subscription with `POST /v1/me/push-subscriptions`; only the browsers' push services are accepted as endpoints (`isPushServiceEndpoint`), because the server sends requests there. Subscriptions a push service reports gone (404/410) are deleted at send time. Keys come from `VAPID_*` (`pnpm --filter @trevana/api push:keys`); without them nothing is pushed and the app says so. Changing the key pair cuts off every existing subscription.
 - **Job board:** `OPEN` chores create occurrences with `board: OPEN` and no assignee. `claim` / `release` go through `transition()` like any action; never change `board` or assignees for them anywhere else. Unclaimed jobs expire (`expireOpenInstance`), they don't go late.
 - **Web tokens:** requests from the web app send `X-Trevana-Client: web`. Routes that issue tokens pass them through `deliverTokens()` (`plugins/webSession.ts`), which turns the refresh token into the cookie; refresh and logout read it with `presentedRefreshToken()`. The web app never stores a token in `localStorage` (`persistable()` in `auth/session.ts`). Services return `IssuedAuth`/`IssuedTokens` (always with the refresh token); only the route decides where it goes.
@@ -92,7 +93,8 @@ packages/tokens     Trevana design tokens and per-app themes
 apps/api            Fastify API + background jobs
   prisma/           schema.prisma, migrations/, seed.ts
   src/modules/      auth (+ links.ts: one-tap links, sign-in by email, email confirmation),
-                    dev (the email outbox, development only), families (members, kid profile
+                    texts (phone number, codes, STOP/START webhook),
+                    dev (the email and text outboxes, development only), families (members, kid profile
                     switching), invites,
                     chores (+ starter list), instances (planning, agenda, actions, submissions),
                     reviews, plans (Basic vs Pro, trial), billing (RevenueCat webhook, refresh),
@@ -104,6 +106,7 @@ apps/api            Fastify API + background jobs
   src/lib/storage/  PhotoStorage interface + S3 adapter (s3.test.ts runs against local storage)
   src/lib/email/    EmailSender interface + Resend adapter + in-memory outbox
   src/lib/push/     PushSender interface + Web Push adapter (webpush.ts)
+  src/lib/sms/      SmsSender interface + Twilio adapter (and webhook signatures) + outbox
   src/lib/senders.ts the real email and push senders for a config (app, server, worker, run-once)
   src/lib/unsubscribe.ts  signed unsubscribe tokens and List-Unsubscribe headers
   src/lib/billing/  Billing interface + RevenueCat adapter

@@ -38,7 +38,7 @@ export interface RunningJobs {
 }
 
 export async function startJobs(
-  deps: Pick<Deps, "db" | "now" | "storage" | "push" | "email"> & {
+  deps: Pick<Deps, "db" | "now" | "storage" | "push" | "email" | "sms"> & {
     config: Pick<
       AppConfig,
       "databaseUrl" | "photoRetentionDays" | "appUrl" | "apiUrl" | "jwtSecret"

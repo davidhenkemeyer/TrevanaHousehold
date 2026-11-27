@@ -136,6 +136,7 @@ describe("background jobs", () => {
           storage: t.storage,
           push: t.push,
           email: t.email,
+          sms: t.sms,
           now: () => clock,
           config: {
             databaseUrl: testDatabaseUrl(),

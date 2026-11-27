@@ -77,6 +77,21 @@ describe("production configuration", () => {
     expect(run).toThrow(/S3_PUBLIC_URL/);
   });
 
+  it("treats texts as optional, but refuses half a Twilio setup", () => {
+    expect(loadConfig(good).sms).toBeUndefined();
+    const full = {
+      TWILIO_ACCOUNT_SID: "AC123",
+      TWILIO_AUTH_TOKEN: "token",
+      TWILIO_FROM: "+15005550006",
+    };
+    expect(loadConfig({ ...good, ...full }).sms).toEqual({
+      accountSid: "AC123",
+      authToken: "token",
+      from: "+15005550006",
+    });
+    expect(() => loadConfig({ ...good, TWILIO_ACCOUNT_SID: "AC123" })).toThrow(/TWILIO/);
+  });
+
   it("requires https origins and photo URLs", () => {
     expect(() => loadConfig({ ...good, CORS_ORIGINS: "*" })).toThrow(/explicit https/);
     expect(() => loadConfig({ ...good, CORS_ORIGINS: "http://app.example.com" })).toThrow(

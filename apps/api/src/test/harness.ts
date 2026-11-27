@@ -20,6 +20,7 @@ import type { IssuedAuth, IssuedTokens } from "../modules/auth/sessions.js";
 import { type AppConfig, loadConfig } from "../config.js";
 import { type Db, createDb } from "../db.js";
 import { type Outbox, createOutbox, linkIn } from "../lib/email/outbox.js";
+import { type SmsOutbox, createSmsOutbox } from "../lib/sms/outbox.js";
 import { type FakeBilling, createFakeBilling } from "./fakeBilling.js";
 import { type FakePush, createFakePush } from "./fakePush.js";
 import { type FakeStorage, createFakeStorage } from "./fakeStorage.js";
@@ -43,6 +44,8 @@ export interface TestApp {
   billing: FakeBilling;
   /** Emails the API sent (reset before each test). */
   email: Outbox;
+  /** Texts the API sent (reset before each test). */
+  sms: SmsOutbox;
   /** The token of the one-tap link in the latest email to this address. */
   lastLinkToken(to: string): string;
   /** Moves the app's clock forward. */
@@ -95,6 +98,8 @@ export const DEFAULT_CHORE = {
 } as const;
 
 export const PASSWORD = "correct horse battery";
+/** Twilio auth token the test server checks webhook signatures with. */
+export const TWILIO_TEST_TOKEN = "twilio-test-auth-token";
 /** The test server's secret (signs access tokens and unsubscribe links). */
 export const TEST_JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
 /** The Authorization value the test server expects on RevenueCat webhooks. */
@@ -131,19 +136,23 @@ export function useTestApp(): TestApp {
   const push = createFakePush();
   const billing = createFakeBilling();
   const email = createOutbox({ now: () => now });
+  const sms = createSmsOutbox({ now: () => now });
 
   beforeAll(async () => {
     const config: AppConfig = {
       ...loadConfig({
         DATABASE_URL: testDatabaseUrl(),
         JWT_SECRET: TEST_JWT_SECRET,
+        TWILIO_ACCOUNT_SID: "ACtest",
+        TWILIO_AUTH_TOKEN: TWILIO_TEST_TOKEN,
+        TWILIO_FROM: "+15005550006",
         LOG_LEVEL: "silent",
         REVENUECAT_WEBHOOK_AUTH: WEBHOOK_AUTH,
       }),
       rateLimitEnabled: false,
     };
     db = createDb(config.databaseUrl);
-    app = await buildApp({ config, db, now: () => now, storage, push, billing, email });
+    app = await buildApp({ config, db, now: () => now, storage, push, billing, email, sms });
     await app.ready();
   });
 
@@ -157,6 +166,7 @@ export function useTestApp(): TestApp {
     billing.lookups.length = 0;
     email.clear();
     email.failing = false;
+    sms.clear();
     await truncateAll(db);
   });
 
@@ -176,6 +186,7 @@ export function useTestApp(): TestApp {
     push,
     billing,
     email,
+    sms,
     lastLinkToken(to) {
       const message = email.messages.filter((m) => m.to === to).at(-1);
       const link = message ? linkIn(message) : null;

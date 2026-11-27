@@ -927,3 +927,48 @@ test("email settings: confirmed parents control the daily email; bad unsubscribe
   await expect(text(page, "This link didn't work", true)).toBeVisible();
   await expect(text(page, "This unsubscribe link doesn't work.", false)).toBeVisible();
 });
+
+test("daily texts (Pro): add a number with consent, confirm the code, then remove it", async ({
+  page,
+}) => {
+  // A different number each run: codes are limited per number per day.
+  const local = `555${2 + Math.floor(Math.random() * 8)}${String(Date.now()).slice(-6)}`;
+  const e164 = `+1${local}`;
+  const shown = `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}`;
+  await page.goto("/");
+  await text(page, "New here? Create a family account").click();
+  await field(page, "Your name").fill("Mom");
+  await field(page, "Email").fill(`e2e-text-${Date.now()}@example.com`);
+  await field(page, "Password (at least 8 characters)").fill("correct horse battery");
+  await button(page, "Create account").click();
+  await field(page, "Family name").fill("The Texters");
+  await button(page, "Create family").click();
+  await button(page, "Skip").click(); // kids
+  await button(page, "Skip").click(); // rooms
+  await button(page, "Skip").click(); // rewards
+  await button(page, "Invite the other parent").click();
+
+  // A new family is on the Pro trial, so texts can be set up.
+  await visible(page.getByRole("tab", { name: /Me/ })).click();
+  await button(page, "Notifications").click();
+  await button(page, "Notification settings").click();
+  await field(page, "Mobile number (US or Canada)").fill(shown);
+  await expect(button(page, "Text me a code")).toBeDisabled(); // consent first
+  await visible(page.getByRole("checkbox", { name: /I agree to get one text a day/ })).click();
+  await button(page, "Text me a code").click();
+  // The code field appears once the text has gone out.
+  await expect(field(page, "Code from the text")).toBeVisible();
+
+  const { messages } = await api<{ messages: { body: string }[] }>(
+    `/v1/dev/texts?to=${encodeURIComponent(e164)}`,
+  );
+  const code = /\b(\d{6})\b/.exec(messages[0]?.body ?? "")?.[1] ?? "";
+  await field(page, "Code from the text").fill(code);
+  await button(page, "Confirm my number").click();
+  await expect(text(page, `A short summary each morning to ${shown}.`)).toBeVisible();
+  await expect(visible(page.getByRole("switch", { name: "Daily text" }))).toBeChecked();
+  await shot(page, "93-daily-text");
+
+  await button(page, "Remove my number").click();
+  await expect(field(page, "Mobile number (US or Canada)")).toBeVisible();
+});

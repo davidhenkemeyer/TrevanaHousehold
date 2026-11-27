@@ -29,6 +29,14 @@ model User {
   passwordHash    String?
   displayName     String
   avatarColor     String
+  /// Daily texts (Pro): a confirmed US/Canadian number, E.164. Set only after its code is entered.
+  phone           String?
+  phoneVerifiedAt DateTime?
+  /// When they agreed to texts, and the exact wording they agreed to (SMS_CONSENT_TEXT).
+  smsConsentAt    DateTime?
+  smsConsentText  String?
+  /// They replied STOP; nothing is texted until they reply START.
+  smsOptedOutAt   DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -37,6 +45,29 @@ model User {
   invitesSent       Invite[]           @relation("InviteCreatedBy")
   pushSubscriptions PushSubscription[]
   messageLinks      MessageLink[]
+  phoneCodes        PhoneCode[]
+
+  @@index([phone])
+}
+
+/// A code texted to confirm a phone number. The number becomes the user's
+/// only when the code is entered (see packages/domain/src/texts.ts).
+model PhoneCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  /// The number being confirmed, E.164.
+  phone     String
+  /// argon2id of the 6-digit code; the code itself is never stored.
+  codeHash  String
+  attempts  Int       @default(0)
+  createdAt DateTime
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([phone, createdAt])
 }
 
 /// See packages/domain/src/links.ts.

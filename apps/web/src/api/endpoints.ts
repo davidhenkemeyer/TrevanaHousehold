@@ -17,6 +17,9 @@ import type {
   NotificationSettings,
   PushPublicKey,
   PushSubscriptionBody,
+  StartPhoneBody,
+  ConfirmPhoneBody,
+  TextsStatus,
   UpdateNotificationSettingsBody,
   CreateGoalBody,
   FamilyGoal,
@@ -228,6 +231,12 @@ export function createApi(http: HttpClient) {
       http.request<void>("POST", "/v1/me/push-subscriptions", body),
     removePushSubscription: (endpoint: string) =>
       http.request<void>("DELETE", "/v1/me/push-subscriptions", { endpoint }),
+    // Daily texts (Pro)
+    textsStatus: () => http.request<TextsStatus>("GET", "/v1/me/texts"),
+    startPhone: (body: StartPhoneBody) => http.request<void>("POST", "/v1/me/phone", body),
+    confirmPhone: (body: ConfirmPhoneBody) =>
+      http.request<TextsStatus>("POST", "/v1/me/phone/verify", body),
+    removePhone: () => http.request<void>("DELETE", "/v1/me/phone"),
     unsubscribeEmail: (token: string) =>
       http.request<{ status: "unsubscribed" }>(
         "POST",

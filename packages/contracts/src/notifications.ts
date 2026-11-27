@@ -39,7 +39,7 @@ export const markReadBodySchema = z.strictObject({
 });
 export type MarkReadBody = z.infer<typeof markReadBodySchema>;
 
-const channelsSchema = z.object({ email: z.boolean(), push: z.boolean() });
+const channelsSchema = z.object({ email: z.boolean(), push: z.boolean(), sms: z.boolean() });
 
 const byTypeSchema = z.partialRecord(z.enum(NOTIFICATION_TYPES), z.enum(DELIVERIES));
 

@@ -1,5 +1,5 @@
 /**
- * The real email and push senders for a configuration. The app, the server's
+ * The real email, push, and text senders for a configuration. The app, the server's
  * jobs, the standalone worker, and run-once jobs all build them here, so
  * they always agree.
  */
@@ -8,12 +8,24 @@ import { createOutbox } from "./email/outbox.js";
 import { createResendEmail } from "./email/resend.js";
 import type { EmailSender } from "./email/types.js";
 import type { PushSender } from "./push/types.js";
+import { createSmsOutbox } from "./sms/outbox.js";
+import { createTwilioSms, unavailableSms } from "./sms/twilio.js";
+import type { SmsSender } from "./sms/types.js";
 import { createWebPush, disabledPush } from "./push/webpush.js";
 
 /** Resend when a key is set; otherwise the in-memory outbox (loadConfig requires a key in production). */
 export function createEmailSender(config: Pick<AppConfig, "email">): EmailSender {
   const { resendApiKey, from } = config.email;
   return resendApiKey ? createResendEmail({ apiKey: resendApiKey, from }) : createOutbox();
+}
+
+/**
+ * Twilio when it's set up. Otherwise texts aren't available, except in
+ * development, where they go to the in-memory outbox (GET /v1/dev/texts).
+ */
+export function createSmsSender(config: Pick<AppConfig, "sms" | "devTools">): SmsSender {
+  if (config.sms) return createTwilioSms(config.sms);
+  return config.devTools ? createSmsOutbox() : unavailableSms;
 }
 
 /** Web Push when VAPID keys are set; otherwise nothing is pushed. */

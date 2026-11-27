@@ -20,11 +20,14 @@ import { createAccessTokenService } from "./lib/accessTokens.js";
 import { createRevenueCatBilling } from "./lib/billing/revenuecat.js";
 import type { Billing } from "./lib/billing/types.js";
 import type { Outbox } from "./lib/email/outbox.js";
-import { createEmailSender, createPushSender } from "./lib/senders.js";
+import { createEmailSender, createPushSender, createSmsSender } from "./lib/senders.js";
+import type { SmsOutbox } from "./lib/sms/outbox.js";
+import type { SmsSender } from "./lib/sms/types.js";
 import type { EmailSender } from "./lib/email/types.js";
 import { devRoutes } from "./modules/dev/routes.js";
 
 const isOutbox = (sender: EmailSender): sender is Outbox => "messages" in sender;
+const isSmsOutbox = (sender: SmsSender): sender is SmsOutbox => "messages" in sender;
 import type { PushSender } from "./lib/push/types.js";
 import { createS3Storage } from "./lib/storage/s3.js";
 import type { PhotoStorage } from "./lib/storage/types.js";
@@ -40,6 +43,7 @@ import { rewardRoutes } from "./modules/rewards/routes.js";
 import { familyRoutes } from "./modules/families/routes.js";
 import { inviteRoutes } from "./modules/invites/routes.js";
 import { billingRoutes, billingWebhookRoutes } from "./modules/billing/routes.js";
+import { textRoutes, textWebhookRoutes } from "./modules/texts/routes.js";
 
 export interface BuildAppOptions {
   config: AppConfig;
@@ -53,6 +57,8 @@ export interface BuildAppOptions {
   billing?: Billing;
   /** Default: Resend when a key is set, else the in-memory dev outbox. Tests pass an outbox. */
   email?: EmailSender;
+  /** Default: Twilio (or the dev outbox, or unavailable). Tests pass an outbox. */
+  sms?: SmsSender;
 }
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
@@ -65,6 +71,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     push: options.push ?? createPushSender(config),
     billing: options.billing ?? createRevenueCatBilling(config.billing.revenueCatSecretKey),
     email: options.email ?? createEmailSender(config),
+    sms: options.sms ?? createSmsSender(config),
     now: options.now ?? (() => new Date()),
   };
 
@@ -141,9 +148,14 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await v1.register(notificationPublicRoutes, { deps });
       await v1.register(billingRoutes, { deps });
       await v1.register(billingWebhookRoutes, { deps });
+      await v1.register(textRoutes, { deps });
+      await v1.register(textWebhookRoutes, { deps });
       // Development only: read emails the outbox kept instead of sending.
       if (config.devTools && isOutbox(deps.email)) {
-        await v1.register(devRoutes, { outbox: deps.email });
+        await v1.register(devRoutes, {
+          outbox: deps.email,
+          ...(isSmsOutbox(deps.sms) && { texts: deps.sms }),
+        });
       }
     },
     { prefix: "/v1" },

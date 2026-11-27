@@ -138,6 +138,11 @@ export function earnsCoins(
   return currency === "POINTS" || allows(plan, "money");
 }
 
+/** Whether daily texts go out. The number and the choice are kept for when Pro returns. */
+export function textsAllowed(plan: Pick<EffectivePlan, "tier">): boolean {
+  return allows(plan, "textMessages");
+}
+
 /** Whether new job-board occurrences are planned. Existing ones stay claimable. */
 export function boardOpen(plan: Pick<EffectivePlan, "tier">): boolean {
   return allows(plan, "jobBoard");

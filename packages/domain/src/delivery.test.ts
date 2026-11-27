@@ -12,15 +12,17 @@ const ID = "0195f3a2-7b1c-7d4e-8f00-123456789abc";
 
 describe("delivery channels", () => {
   it("turns email and browser notifications on by default, and keeps stored choices", () => {
-    expect(resolvePrefs(null).channels).toEqual({ email: true, push: true });
-    expect(resolvePrefs({ channels: { email: false } }).channels).toEqual({
+    expect(resolvePrefs(null).channels).toEqual({ email: true, push: true, sms: false });
+    expect(resolvePrefs({ channels: { email: false, sms: true } }).channels).toEqual({
       email: false,
       push: true,
+      sms: true,
     });
     // Junk never stops notifications.
     expect(resolvePrefs({ channels: { email: "no", push: 0 } }).channels).toEqual({
       email: true,
       push: true,
+      sms: false,
     });
   });
 

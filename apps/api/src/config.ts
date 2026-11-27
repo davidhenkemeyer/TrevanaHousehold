@@ -50,6 +50,12 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default("mailto:hello@trevana.app"),
+  // Daily texts (Pro) through Twilio. All three, or none: without them, texts
+  // aren't available (development keeps texts in the dev outbox instead).
+  // TWILIO_FROM is the sending number (+1...) or a Messaging Service SID (MG...).
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM: z.string().optional(),
 });
 
 export interface StorageConfig {
@@ -105,6 +111,8 @@ export interface AppConfig {
   apiUrl: string;
   /** Web Push keys; unset means browser notifications aren't set up. */
   push?: { publicKey: string; privateKey: string; subject: string };
+  /** Twilio settings; unset means texts aren't available. */
+  sms?: { accountSid: string; authToken: string; from: string };
   /** Development helpers such as GET /v1/dev/outbox. Never on in production. */
   devTools: boolean;
 }
@@ -180,6 +188,10 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
   if (!e.VAPID_PUBLIC_KEY || !e.VAPID_PRIVATE_KEY) {
     problems.push("  VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY: set the Web Push keys (pnpm push:keys)");
   }
+  const twilio = [e.TWILIO_ACCOUNT_SID, e.TWILIO_AUTH_TOKEN, e.TWILIO_FROM].filter(Boolean).length;
+  if (twilio > 0 && twilio < 3) {
+    problems.push("  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM: set all three, or none");
+  }
   if (!e.RESEND_API_KEY) {
     problems.push("  RESEND_API_KEY: set Resend's API key (sign-in links and daily emails)");
   }
@@ -251,6 +263,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           publicKey: e.VAPID_PUBLIC_KEY,
           privateKey: e.VAPID_PRIVATE_KEY,
           subject: e.VAPID_SUBJECT,
+        },
+      }),
+    ...(e.TWILIO_ACCOUNT_SID &&
+      e.TWILIO_AUTH_TOKEN &&
+      e.TWILIO_FROM && {
+        sms: {
+          accountSid: e.TWILIO_ACCOUNT_SID,
+          authToken: e.TWILIO_AUTH_TOKEN,
+          from: e.TWILIO_FROM,
         },
       }),
     devTools: !production,

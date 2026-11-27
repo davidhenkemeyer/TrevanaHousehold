@@ -10,7 +10,8 @@
  *     anything to try again, (parents) what's waiting for review and reward
  *     requests, and how many other updates arrived. It goes to each channel
  *     the person has on: browser notifications, and email to a confirmed
- *     address (with chore names, a one-tap link, and one-click unsubscribe).
+ *     address (with chore names, a one-tap link, and one-click unsubscribe),
+ *     and, on Pro, a text to a confirmed number that hasn't replied STOP.
  *     Nothing on an empty day.
  *
  * Everything is in the inbox regardless; these only decide what's sent.
@@ -24,6 +25,8 @@ import {
   digestDue,
   digestEmail,
   digestPath,
+  digestParts,
+  digestSms,
   digestText,
   inQuietHours,
   instantEmail,
@@ -31,6 +34,7 @@ import {
   instantToPlainTime,
   notificationPath,
   resolvePrefs,
+  textsAllowed,
 } from "@trevana/domain";
 import type { FastifyBaseLogger } from "fastify";
 import type { AppConfig } from "../config.js";
@@ -39,8 +43,10 @@ import { plainToDbDate } from "../lib/dates.js";
 import type { EmailMessage } from "../lib/email/types.js";
 import { unsubscribeHeaders, unsubscribePageUrl } from "../lib/unsubscribe.js";
 import { createLink } from "../modules/auth/links.js";
+import { planOf, planSelect } from "../modules/plans/service.js";
+import { markOptedOut } from "../modules/texts/service.js";
 
-export type JobDeps = Pick<Deps, "db" | "push" | "email" | "now"> & {
+export type JobDeps = Pick<Deps, "db" | "push" | "email" | "sms" | "now"> & {
   config: Pick<AppConfig, "appUrl" | "apiUrl" | "jwtSecret">;
 };
 type Log = Pick<FastifyBaseLogger, "info" | "warn">;
@@ -199,13 +205,23 @@ export async function sendDigests(deps: JobDeps, log: Log): Promise<number> {
       userId: true,
       notificationPrefs: true,
       lastDigestOn: true,
-      user: { select: { displayName: true, email: true, emailVerifiedAt: true } },
-      family: { select: { timeZone: true } },
+      user: {
+        select: {
+          displayName: true,
+          email: true,
+          emailVerifiedAt: true,
+          phone: true,
+          phoneVerifiedAt: true,
+          smsOptedOutAt: true,
+        },
+      },
+      family: { select: { timeZone: true, ...planSelect } },
     },
   });
 
   let digests = 0;
   let emailed = 0;
+  let texted = 0;
   const pushes: PushItem[] = [];
   for (const m of members) {
     const prefs = resolvePrefs(m.notificationPrefs);
@@ -257,11 +273,29 @@ export async function sendDigests(deps: JobDeps, log: Log): Promise<number> {
         emailed++;
       }
     }
+
+    // The daily text (Pro): a confirmed number, the text channel on, not opted out.
+    const phone = m.user.phoneVerifiedAt && !m.user.smsOptedOutAt ? m.user.phone : null;
+    if (prefs.channels.sms && phone && textsAllowed(planOf(m.family, now))) {
+      const url = await createLink(
+        deps,
+        deps.db,
+        { userId: m.userId, purpose: "DIGEST", path },
+        now,
+      );
+      const result = await deps.sms.send(
+        phone,
+        digestSms({ name: m.user.displayName, parts: digestParts(summary), url }),
+      );
+      if (result.optedOut) await markOptedOut(deps, phone);
+      if (result.ok) texted++;
+      else if (!result.optedOut) log.warn({ membershipId: m.id }, "Couldn't send a daily text");
+    }
   }
 
   const reached = await deliverPush(deps, pushes);
   if (digests > 0) {
-    log.info({ digests, pushedTo: reached.size, emailed }, "Sent daily digests");
+    log.info({ digests, pushedTo: reached.size, emailed, texted }, "Sent daily digests");
   }
   return digests;
 }

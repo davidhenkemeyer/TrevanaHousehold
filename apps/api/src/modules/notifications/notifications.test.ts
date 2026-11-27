@@ -21,6 +21,7 @@ describe("notifications", () => {
     db: t.db,
     push: t.push,
     email: t.email,
+    sms: t.sms,
     now: () => currentTime,
     config: {
       appUrl: "http://localhost:8081",
@@ -435,7 +436,11 @@ describe("notifications", () => {
       const settings = await t.request("GET", f(familyId, "/notification-settings"), {
         session: await t.refresh(mom),
       });
-      expect(settings.json<NotificationSettings>().channels).toEqual({ email: false, push: true });
+      expect(settings.json<NotificationSettings>().channels).toEqual({
+        email: false,
+        push: true,
+        sms: false,
+      });
 
       // No more daily emails.
       t.email.clear();

@@ -5,7 +5,7 @@
 import pino from "pino";
 import { loadConfig } from "../config.js";
 import { createDb } from "../db.js";
-import { createEmailSender, createPushSender } from "../lib/senders.js";
+import { createEmailSender, createPushSender, createSmsSender } from "../lib/senders.js";
 import { createRevenueCatBilling } from "../lib/billing/revenuecat.js";
 import { createS3Storage } from "../lib/storage/s3.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
@@ -23,6 +23,7 @@ const deps = {
   storage: createS3Storage(config.storage),
   push: createPushSender(config),
   email: createEmailSender(config),
+  sms: createSmsSender(config),
   billing: createRevenueCatBilling(config.billing.revenueCatSecretKey),
   now: () => new Date(),
 };

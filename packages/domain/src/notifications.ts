@@ -91,12 +91,14 @@ export const NOTIFICATION_INFO: Record<
  * everything). Each is on by default but only applies where it can:
  *   - email: the daily digest by email (and, for parents without browser
  *     notifications, instant alerts), only to a confirmed address;
- *   - push: browser notifications, on each browser that turned them on.
- * (Texts, a Pro feature, arrive in Step 13 part 5.)
+ *   - push: browser notifications, on each browser that turned them on;
+ *   - sms: the daily digest by text (Pro), to a confirmed number. Off until
+ *     the person adds and confirms a number (see texts.ts).
  */
 export interface NotificationChannels {
   email: boolean;
   push: boolean;
+  sms: boolean;
 }
 
 export interface NotificationPrefs {
@@ -115,7 +117,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   quietStart: "21:00",
   quietEnd: "07:00",
   byType: {},
-  channels: { email: true, push: true },
+  channels: { email: true, push: true, sms: false },
 };
 
 /**
@@ -149,6 +151,7 @@ export function resolvePrefs(stored: unknown): NotificationPrefs {
     channels: {
       email: flag(rawChannels.email, DEFAULT_NOTIFICATION_PREFS.channels.email),
       push: flag(rawChannels.push, DEFAULT_NOTIFICATION_PREFS.channels.push),
+      sms: flag(rawChannels.sms, DEFAULT_NOTIFICATION_PREFS.channels.sms),
     },
   };
 }
@@ -309,15 +312,20 @@ export function digestPath(s: Pick<DigestSummary, "waitingForReview" | "rewardRe
 }
 
 /** One morning message, or null when there's nothing to say (no push on an empty day). */
-export function digestText(s: DigestSummary): { title: string; body: string } | null {
+/** The summary's pieces ("3 chores today", "1 to try again", ...), shared by every channel. */
+export function digestParts(s: DigestSummary): string[] {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const parts = [
+  return [
     s.choresToday > 0 ? `${plural(s.choresToday, "chore", "chores")} today` : "",
     s.toTryAgain > 0 ? `${s.toTryAgain} to try again` : "",
     s.waitingForReview > 0 ? `${s.waitingForReview} waiting for review` : "",
     s.rewardRequests > 0 ? plural(s.rewardRequests, "reward request", "reward requests") : "",
     s.updates > 0 ? plural(s.updates, "update", "updates") : "",
   ].filter(Boolean);
+}
+
+export function digestText(s: DigestSummary): { title: string; body: string } | null {
+  const parts = digestParts(s);
   if (parts.length === 0) return null;
   return { title: `Good morning, ${s.name}!`, body: parts.join(" · ") };
 }

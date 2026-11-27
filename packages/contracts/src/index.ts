@@ -17,3 +17,4 @@ export * from "./uploads.js";
 export * from "./rewards.js";
 export * from "./progress.js";
 export * from "./notifications.js";
+export * from "./texts.js";
