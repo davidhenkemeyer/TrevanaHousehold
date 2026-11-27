@@ -17,11 +17,12 @@ const config: ExpoConfig = {
   version: "0.1.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
-  // Generated from assets/brand by `pnpm --filter @trevana/web icons`.
-  icon: "./assets/generated/icon.png",
   web: {
     bundler: "metro",
     output: "single",
+    // Generated from assets/brand by `pnpm --filter @trevana/web icons`, which
+    // also writes the PWA icons and public/manifest.webmanifest. The page
+    // template with the PWA tags is public/index.html.
     favicon: "./assets/generated/favicon.png",
   },
   plugins: ["expo-router", "expo-font"],

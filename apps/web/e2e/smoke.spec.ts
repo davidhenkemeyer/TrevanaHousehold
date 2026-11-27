@@ -771,3 +771,44 @@ test("plans: a new family is on the Pro trial and can see what Pro adds", async 
   await expect(text(page, "Purchases aren't set up in this build of the app yet.")).toBeVisible();
   await shot(page, "70-pro");
 });
+
+test("installable app: manifest, icons, service worker, and opening offline", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await expect(text(page, "Building Habits, Together.")).toBeVisible();
+
+  // The manifest the browser reads to offer "Install", with icons that load.
+  const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+  expect(href).toBe("/manifest.webmanifest");
+  const manifest = (await (await page.request.get(href!)).json()) as {
+    name: string;
+    display: string;
+    icons: { src: string; purpose: string }[];
+  };
+  expect(manifest).toMatchObject({ name: "Trevana Family", display: "standalone" });
+  expect(manifest.icons.map((i) => i.purpose)).toEqual(expect.arrayContaining(["any", "maskable"]));
+  for (const icon of manifest.icons) {
+    expect((await page.request.get(icon.src)).status()).toBe(200);
+  }
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
+    "href",
+    "/icons/apple-touch-icon.png",
+  );
+
+  // The service worker takes over; one more load lets it cache the app.
+  const script = await page.evaluate(() =>
+    navigator.serviceWorker.ready.then((r) => r.active?.scriptURL ?? ""),
+  );
+  expect(script).toMatch(/\/sw\.js$/);
+  await page.reload();
+  await expect(text(page, "Building Habits, Together.")).toBeVisible();
+
+  // Offline, the app still opens (from the cache) instead of a browser error.
+  await context.setOffline(true);
+  await page.reload();
+  await expect(text(page, "Building Habits, Together.")).toBeVisible();
+  await shot(page, "80-offline-shell");
+  await context.setOffline(false);
+});

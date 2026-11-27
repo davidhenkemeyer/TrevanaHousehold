@@ -13,8 +13,12 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { startPwa } from "../src/features/pwa/pwa";
 import { AppProvider } from "../src/state/AppProvider";
 import { colors } from "../src/theme";
+
+// The service worker and the install dialog listener (see src/features/pwa).
+startPwa();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

@@ -19,6 +19,7 @@ import { createHttpClient } from "../api/http";
 import { SessionManager, type StoredSession } from "../auth/session";
 import { type DeviceMode, deviceSettings, sessionStorage } from "../auth/storage";
 import { apiBaseUrl } from "../config";
+import { setAppBadge } from "../features/pwa/pwa";
 
 interface AppContextValue {
   api: Api;
@@ -130,6 +131,7 @@ export function useSession(): {
   const signOut = useCallback(async () => {
     const refreshToken = manager.current?.tokens.refreshToken;
     await manager.signOut();
+    setAppBadge(0); // the next person shouldn't see the last one's count
     // Best effort: also end the session on the server.
     // (On the web there's no token here; the API reads the cookie and clears it.)
     await api.logout(refreshToken).catch(() => undefined);

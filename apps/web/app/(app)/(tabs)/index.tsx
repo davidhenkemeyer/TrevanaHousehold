@@ -33,6 +33,8 @@ import {
 import { GoalBar } from "../../../src/features/progress/ProgressViews";
 import { useProgress } from "../../../src/features/progress/useProgress";
 import { kv } from "../../../src/lib/kv";
+import { badgeCount } from "../../../src/features/pwa/badge";
+import { setAppBadge } from "../../../src/features/pwa/pwa";
 import { useApi, useFamily, useSession } from "../../../src/state/AppProvider";
 import { colors, radii, spacing } from "../../../src/theme";
 
@@ -79,6 +81,12 @@ export default function Today() {
     enabled: familyId !== undefined,
     refetchInterval: 60_000,
   });
+
+  // The number on the installed app's icon: what's left today (plus reviews for a parent).
+  useEffect(() => {
+    if (!agenda.data || membershipId === undefined || !role) return;
+    setAppBadge(badgeCount(agenda.data.items, membershipId, role));
+  }, [agenda.data, membershipId, role]);
 
   const rewards = useRewards();
   // Open jobs this person could take: extra work for extra rewards.

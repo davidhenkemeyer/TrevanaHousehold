@@ -43,4 +43,9 @@ export default tseslint.config(
       "react-hooks/exhaustive-deps": "warn",
     },
   },
+  {
+    // The web app's service worker: plain JS with service-worker globals.
+    files: ["apps/web/public/sw.js"],
+    languageOptions: { sourceType: "script", globals: { ...globals.serviceworker } },
+  },
 );

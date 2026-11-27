@@ -1,0 +1,21 @@
+# Response headers on the static host (Cloudflare Pages / Netlify syntax).
+
+# The service worker and the manifest must never be cached long, or updates
+# to the app take days to reach installed copies.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.webmanifest
+  Cache-Control: no-cache
+  Content-Type: application/manifest+json
+
+# Hashed bundles never change under the same name.
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Everywhere: no framing (clickjacking), no MIME sniffing, and no referrer
+# leaking one-tap sign-in link tokens to other sites.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

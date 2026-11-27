@@ -11,6 +11,7 @@ import { Screen, errorMessage } from "../../../src/components/Screen";
 import { AppText, Avatar, Button, Card, ErrorText } from "../../../src/components/ui";
 import { unregisterPush } from "../../../src/features/notifications/push";
 import { useUnreadCount } from "../../../src/features/notifications/usePush";
+import { InstallCard } from "../../../src/features/pwa/InstallCard";
 import { useApi, useDeviceMode, useFamily, useSession } from "../../../src/state/AppProvider";
 import { colors, spacing } from "../../../src/theme";
 
@@ -53,6 +54,8 @@ export default function Me() {
           )}
         </View>
       </Card>
+
+      <InstallCard />
 
       {isParent && (
         <Card style={{ gap: spacing.md }}>
