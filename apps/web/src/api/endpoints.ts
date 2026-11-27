@@ -53,6 +53,8 @@ import type {
   ReviewResponse,
   SignupBody,
   Plan,
+  BillingPrices,
+  Redirect,
   StarterChoreList,
   AddStarterChoresResult,
   SubmitBody,
@@ -125,6 +127,12 @@ export function createApi(http: HttpClient) {
       http.request<CreateInviteResponse>("POST", `${f(familyId)}/invites`, body),
 
     // Plans
+    // Selling Pro (Stripe)
+    billingPrices: () => http.request<BillingPrices>("GET", "/v1/billing/prices"),
+    startCheckout: (familyId: string, interval: "month" | "year") =>
+      http.request<Redirect>("POST", `${f(familyId)}/billing/checkout`, { interval }),
+    openBillingPortal: (familyId: string) =>
+      http.request<Redirect>("POST", `${f(familyId)}/billing/portal`),
     refreshBilling: (familyId: string) =>
       http.request<Plan>("POST", `${f(familyId)}/billing/refresh`),
 

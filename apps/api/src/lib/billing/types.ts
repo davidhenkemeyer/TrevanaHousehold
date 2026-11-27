@@ -1,26 +1,54 @@
 /**
- * Subscriptions, behind an interface so the API stays testable: the real one
- * asks RevenueCat (revenuecat.ts), tests use an in-memory fake
- * (test/fakeBilling.ts). The RevenueCat customer id is always the family id.
+ * Selling Pro, behind an interface so the API stays testable: the real one
+ * is Stripe (stripe.ts), tests use an in-memory fake (test/fakeBilling.ts).
+ * Each family is one Stripe customer (Family.billingCustomerId).
  */
-export type BillingStoreName = "APP_STORE" | "PLAY_STORE" | "WEB" | "PROMOTIONAL" | "OTHER";
+export type BillingInterval = "month" | "year";
 
-/** A family's Pro entitlement as RevenueCat reports it. */
-export interface ProEntitlement {
-  /** End of the paid period; far in the future for a lifetime grant. */
+export interface PriceInfo {
+  /** In the currency's smallest unit (cents). */
+  amount: number;
+  currency: string;
+  interval: BillingInterval;
+}
+
+/** A customer's Pro subscription as Stripe reports it. */
+export interface ProSubscription {
+  /** End of the paid period (in the past once it has ended). */
   expiresAt: Date;
-  productId: string | null;
-  store: BillingStoreName | null;
-  /** False once they've cancelled or a payment failed. */
+  /** False once cancelled (it still runs to expiresAt) or a payment is failing. */
   willRenew: boolean;
+  /** The Stripe price id. */
+  productId: string | null;
+}
+
+/** What a verified webhook says: only *whom* to look up. */
+export interface BillingEvent {
+  type: string;
+  customerId: string | null;
 }
 
 export interface Billing {
-  /** Whether a RevenueCat key is set. Without one, every family is just "never bought". */
+  /** Whether Stripe is set up. Without it nothing is for sale (trials still work). */
   readonly configured: boolean;
-  /**
-   * The current (or most recent) Pro entitlement of a customer, or null if
-   * they never had one. Throws when RevenueCat can't be reached.
-   */
-  proEntitlement(customerId: string): Promise<ProEntitlement | null>;
+  prices(): Promise<{ monthly: PriceInfo | null; yearly: PriceInfo | null }>;
+  createCustomer(input: {
+    familyId: string;
+    familyName: string;
+    email: string | null;
+  }): Promise<string>;
+  /** A Stripe Checkout page for a subscription; returns its URL. */
+  createCheckout(input: {
+    customerId: string;
+    familyId: string;
+    interval: BillingInterval;
+    successUrl: string;
+    cancelUrl: string;
+  }): Promise<string>;
+  /** Stripe's billing portal (change plan, card, cancel); returns its URL. */
+  createPortal(input: { customerId: string; returnUrl: string }): Promise<string>;
+  /** The customer's current (or most recent) subscription, or null if never subscribed. */
+  subscription(customerId: string): Promise<ProSubscription | null>;
+  /** Checks Stripe's signature over the raw body. Throws if it doesn't match. */
+  readWebhook(rawBody: string, signature: string): BillingEvent;
 }

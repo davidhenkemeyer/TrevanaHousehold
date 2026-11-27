@@ -40,7 +40,7 @@ export interface TestApp {
   storage: FakeStorage;
   /** In-memory Web Push: what jobs would have sent (reset before each test). */
   push: FakePush;
-  /** In-memory RevenueCat: set entitlements by family id (reset before each test). */
+  /** In-memory Stripe: set subscriptions by customer id (reset before each test). */
   billing: FakeBilling;
   /** Emails the API sent (reset before each test). */
   email: Outbox;
@@ -102,8 +102,6 @@ export const PASSWORD = "correct horse battery";
 export const TWILIO_TEST_TOKEN = "twilio-test-auth-token";
 /** The test server's secret (signs access tokens and unsubscribe links). */
 export const TEST_JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
-/** The Authorization value the test server expects on RevenueCat webhooks. */
-export const WEBHOOK_AUTH = "Bearer test-webhook-secret-0123456789";
 export const minutes = (n: number) => n * 60_000;
 export const days = (n: number) => n * 86_400_000;
 
@@ -147,7 +145,6 @@ export function useTestApp(): TestApp {
         TWILIO_AUTH_TOKEN: TWILIO_TEST_TOKEN,
         TWILIO_FROM: "+15005550006",
         LOG_LEVEL: "silent",
-        REVENUECAT_WEBHOOK_AUTH: WEBHOOK_AUTH,
       }),
       rateLimitEnabled: false,
     };
@@ -162,8 +159,7 @@ export function useTestApp(): TestApp {
     storage.deleted.length = 0;
     push.sent.length = 0;
     push.gone.clear();
-    billing.entitlements.clear();
-    billing.lookups.length = 0;
+    billing.reset();
     email.clear();
     email.failing = false;
     sms.clear();

@@ -35,9 +35,10 @@ Roadmap Steps 0–10 and 12 are built, tested, and committed, and Step 11 is don
 | 13.2 | Installable web app (PWA): manifest and icons, service worker with an offline shell, install card, icon badge                  | `0a157ea`                                             |
 | 13.3 | One-tap sign-in links (`/go/<token>`), "Email me a sign-in link", email confirmation, email via Resend (dev outbox)            | `8953097`                                             |
 | 13.4 | Daily email digest (chore names, one-tap link, one-click unsubscribe) and Web Push replacing Expo push; delivery settings      | `7b8cc02`                                             |
-| 13.5 | Daily texts on Pro (Twilio): number with consent and a code, STOP/START webhook, digest by text                                | the Step 13 part 5 commit                             |
+| 13.5 | Daily texts on Pro (Twilio): number with consent and a code, STOP/START webhook, digest by text                                | `c22d74d`                                             |
+| 13.6 | Stripe replaces RevenueCat: Checkout, billing portal, signed webhook, gifts (`grant:pro`)                                      | the Step 13 part 6 commit                             |
 
-Verification for Step 13 part 5: format, lint, typecheck, build, and `export:web` pass; 672 unit and API tests (domain 315, API 252, app 96, contracts 5, tokens 4) and 14 Playwright web tests pass (the new one adds a number with consent, confirms the code from the dev text outbox, and removes it). Part 4: Real Web Push was checked by hand: Edge (a normal, non-private profile) subscribed through the app's settings switch, and Microsoft's push service accepted a push from the API's adapter.
+Verification for Step 13 part 6: format, lint, typecheck, build, and `export:web` pass; 679 unit and API tests (domain 315, API 258, app 97, contracts 5, tokens 4) and 14 Playwright web tests pass. Stripe's webhook signature check is tested with the real Stripe SDK; a real test-mode purchase needs the owner's Stripe account. Part 5 added the daily-text e2e test. Part 4: Real Web Push was checked by hand: Edge (a normal, non-private profile) subscribed through the app's settings switch, and Microsoft's push service accepted a push from the API's adapter.
 
 Verification for Step 12: format, lint, typecheck, and build pass; 621 unit and API tests (domain 297, API 227, app 88, contracts 5, tokens 4) and 10 Playwright web tests pass. `expo prebuild` generates the Android widget; the iPhone widget target can only be generated on macOS (EAS).
 
@@ -45,7 +46,7 @@ Verification for Step 11: The production Docker image was built and run locally 
 
 ## In progress
 
-- **Step 13 (web-only) is in progress:** parts 1 (web-only cleanup), 2 (PWA), 3 (one-tap links, email confirmation), 4 (email digest, Web Push), and 5 (texts on Pro) are done. Next: (6) Stripe replaces RevenueCat, (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
+- **Step 13 (web-only) is in progress:** parts 1 (web-only cleanup), 2 (PWA), 3 (one-tap links, email confirmation), 4 (email digest, Web Push), 5 (texts on Pro), and 6 (Stripe) are done. Next: (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
 - **docs/deploy.md is partly stale:** its EAS, TestFlight, Play, and store-subscription steps no longer apply; it's rewritten in part 7.
 - **Waiting on a decision: R2 or S3 for photos.** Cloudflare R2 doesn't support presigned POST uploads, which the app uses today. Choosing S3 needs no code change. Choosing R2 needs a small switch to presigned PUT (sign the content type and length; the bucket CORS rule already allows PUT).
 

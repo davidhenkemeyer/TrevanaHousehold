@@ -1,29 +1,33 @@
 /**
  * Trevana Pro (parents): the family's plan, what Pro adds, and buying it.
  *
- * Prices come from the store (so they're in the family's currency). After a
- * purchase or restore the API confirms with RevenueCat, and the family's plan
- * (and every lock in the app) updates from that answer. Kids never see this.
+ * Buying happens on Stripe's own pages: "Get Pro" opens Stripe Checkout, and
+ * "Manage subscription" opens Stripe's billing portal (change plan or card,
+ * cancel). Both come back here with ?checkout=done, and the app asks the API
+ * to confirm with Stripe, so the plan (and every lock in the app) updates
+ * right away instead of waiting for Stripe's webhook. Kids never see this.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef } from "react";
 import { View } from "react-native";
-import type { PurchasesPackage } from "react-native-purchases";
 import { GradientHeader } from "../../src/components/brand";
 import { BackLink, Section } from "../../src/components/forms";
 import { Screen, errorMessage } from "../../src/components/Screen";
 import { AppText, Button, Card, ErrorText } from "../../src/components/ui";
-import { BASIC_INCLUDES, PRO_PERKS, planHeadline, yearlyLabel } from "../../src/features/pro/plan";
-import { usePlan } from "../../src/features/pro/ProBadge";
 import {
-  buy,
-  loadPackages,
-  manage,
-  purchasesAvailable,
-  restore,
-} from "../../src/features/pro/purchases";
+  BASIC_INCLUDES,
+  PRO_PERKS,
+  formatPrice,
+  planHeadline,
+  yearlyLabel,
+} from "../../src/features/pro/plan";
+import { usePlan } from "../../src/features/pro/ProBadge";
 import { useApi, useFamily } from "../../src/state/AppProvider";
 import { colors, spacing } from "../../src/theme";
+
+/** Leaves the app for a Stripe page. */
+const goTo = (url: string) => globalThis.location?.assign(url);
 
 export default function Pro() {
   const api = useApi();
@@ -31,38 +35,45 @@ export default function Pro() {
   const queryClient = useQueryClient();
   const { familyId, role } = useFamily();
   const plan = usePlan();
-  const available = purchasesAvailable();
+  const { checkout } = useLocalSearchParams<{ checkout?: string }>();
+  const isParent = role === "PARENT";
 
-  const packages = useQuery({
-    queryKey: ["proPackages", familyId],
-    queryFn: () => loadPackages(familyId!),
-    enabled: familyId !== undefined && available && role === "PARENT",
+  const prices = useQuery({
+    queryKey: ["billingPrices"],
+    queryFn: () => api.billingPrices(),
+    enabled: isParent,
     staleTime: 60 * 60_000,
   });
 
-  /** Asks the API to confirm with RevenueCat, then refreshes everything that depends on the plan. */
-  const confirm = async () => {
-    await api.refreshBilling(familyId!);
-    await queryClient.invalidateQueries({ queryKey: ["family", familyId] });
-  };
-  const purchase = useMutation({
-    mutationFn: async (pkg: PurchasesPackage) => {
-      if (await buy(familyId!, pkg)) await confirm();
+  // Back from Stripe: confirm now, then drop ?checkout from the address.
+  const confirm = useMutation({
+    mutationFn: () => api.refreshBilling(familyId!),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["family", familyId] });
+      router.replace("/pro");
     },
   });
-  const restoring = useMutation({
-    mutationFn: async () => {
-      await restore(familyId!);
-      await confirm();
-    },
-  });
-  const managing = useMutation({ mutationFn: () => manage(familyId!) });
+  const confirmed = useRef(false);
+  useEffect(() => {
+    if (checkout !== "done" || !familyId || !isParent || confirmed.current) return;
+    confirmed.current = true;
+    confirm.mutate();
+  }, [checkout, familyId, isParent, confirm]);
 
-  const subscribed = plan?.reason === "SUBSCRIPTION";
-  const monthly = packages.data?.monthly;
-  const yearly = packages.data?.yearly;
-  const perMonth = yearly?.product.pricePerMonthString ?? null;
-  const busy = purchase.isPending || restoring.isPending;
+  const buy = useMutation({
+    mutationFn: async (interval: "month" | "year") =>
+      goTo((await api.startCheckout(familyId!, interval)).url),
+  });
+  const manage = useMutation({
+    mutationFn: async () => goTo((await api.openBillingPortal(familyId!)).url),
+  });
+
+  const subscribed = plan?.reason === "SUBSCRIPTION" && plan.store === "STRIPE";
+  const gift = plan?.reason === "SUBSCRIPTION" && plan.store === "PROMOTIONAL";
+  const p = prices.data;
+  const yearly = p?.yearly;
+  const monthly = p?.monthly;
+  const busy = buy.isPending || confirm.isPending;
 
   return (
     <Screen
@@ -76,7 +87,7 @@ export default function Pro() {
         </GradientHeader>
       }
     >
-      {role !== "PARENT" ? (
+      {!isParent ? (
         <AppText color={colors.textMuted}>Ask a parent about Trevana Pro.</AppText>
       ) : (
         <>
@@ -89,25 +100,34 @@ export default function Pro() {
             ))}
           </Section>
 
-          {subscribed ? (
+          {confirm.isPending ? (
+            <Card style={{ gap: spacing.sm }}>
+              <AppText variant="h2">Confirming your subscription…</AppText>
+            </Card>
+          ) : subscribed ? (
             <Card style={{ gap: spacing.sm }}>
               <AppText variant="h2">You're on Pro. Thank you!</AppText>
               <AppText color={colors.textMuted}>
-                One subscription covers the whole family, whoever bought it.
+                One subscription covers the whole family, and any parent can manage it.
               </AppText>
-              {available && (
-                <Button
-                  title="Manage subscription"
-                  variant="secondary"
-                  onPress={() => managing.mutate()}
-                  loading={managing.isPending}
-                />
-              )}
+              <Button
+                title="Manage subscription"
+                variant="secondary"
+                onPress={() => manage.mutate()}
+                loading={manage.isPending}
+              />
             </Card>
-          ) : !available ? (
+          ) : gift ? (
+            <Card style={{ gap: spacing.sm }}>
+              <AppText variant="h2">Pro is on us</AppText>
+              <AppText color={colors.textMuted}>
+                Your family has Trevana Pro as a gift. Enjoy!
+              </AppText>
+            </Card>
+          ) : p && !p.available ? (
             <Card style={{ gap: spacing.sm }}>
               <AppText color={colors.textMuted}>
-                Purchases aren't set up in this build of the app yet.
+                Purchases aren't set up on this server yet.
               </AppText>
             </Card>
           ) : (
@@ -115,38 +135,34 @@ export default function Pro() {
               <AppText variant="h2">
                 {plan?.reason === "TRIAL" ? "Keep Pro after your trial" : "Get Pro"}
               </AppText>
-              <ErrorText message={errorMessage(packages.error)} />
+              <ErrorText message={errorMessage(prices.error)} />
               {yearly && (
                 <Button
-                  title={yearlyLabel(yearly.product.priceString, perMonth)}
-                  onPress={() => purchase.mutate(yearly)}
+                  title={yearlyLabel(
+                    formatPrice(yearly.amount, yearly.currency),
+                    formatPrice(Math.round(yearly.amount / 12), yearly.currency),
+                  )}
+                  onPress={() => buy.mutate("year")}
                   disabled={busy}
-                  loading={purchase.isPending && purchase.variables === yearly}
+                  loading={buy.isPending && buy.variables === "year"}
                 />
               )}
               {monthly && (
                 <Button
-                  title={`${monthly.product.priceString} a month`}
+                  title={`${formatPrice(monthly.amount, monthly.currency)} a month`}
                   variant="secondary"
-                  onPress={() => purchase.mutate(monthly)}
+                  onPress={() => buy.mutate("month")}
                   disabled={busy}
-                  loading={purchase.isPending && purchase.variables === monthly}
+                  loading={buy.isPending && buy.variables === "month"}
                 />
               )}
               <AppText variant="caption" color={colors.textMuted}>
-                One subscription covers the whole family. Cancel any time; if Pro ends, nothing is
-                deleted and everyone keeps what they've earned.
+                Secure checkout by Stripe. One subscription covers the whole family. Cancel any
+                time; if Pro ends, nothing is deleted and everyone keeps what they've earned.
               </AppText>
-              <Button
-                title="Restore purchases"
-                variant="ghost"
-                onPress={() => restoring.mutate()}
-                loading={restoring.isPending}
-                disabled={busy}
-              />
             </Card>
           )}
-          <ErrorText message={errorMessage(purchase.error ?? restoring.error ?? managing.error)} />
+          <ErrorText message={errorMessage(buy.error ?? manage.error ?? confirm.error)} />
 
           <Section title="Basic, free forever">
             {BASIC_INCLUDES.map((line) => (

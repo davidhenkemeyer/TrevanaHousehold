@@ -31,12 +31,13 @@ const envSchema = z.object({
   // The web sign-in cookie is Secure (https only) unless this is "false".
   // Defaults to true in production and false in development (http://localhost).
   COOKIE_SECURE: z.enum(["true", "false"]).optional(),
-  // RevenueCat (subscriptions). The secret API key reads a family's Pro status;
-  // the webhook value is the Authorization header RevenueCat sends with events.
-  // Both are required in production; in development, without them nobody is
-  // ever subscribed (trials still work).
-  REVENUECAT_SECRET_KEY: z.string().optional(),
-  REVENUECAT_WEBHOOK_AUTH: z.string().min(16).optional(),
+  // Stripe (selling Pro): the secret key, the webhook's signing secret, and the
+  // two Price ids (monthly, yearly). Required in production; in development,
+  // without them nothing is for sale (trials still work).
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_PRICE_MONTHLY: z.string().optional(),
+  STRIPE_PRICE_YEARLY: z.string().optional(),
   // The web app's address; one-tap links in emails and texts point here.
   APP_URL: z.url().default("http://localhost:8081"),
   // Email (Resend). Without a key, development keeps emails in the dev outbox
@@ -94,11 +95,12 @@ export interface AppConfig {
   cookieSecure: boolean;
   /** Proof photos are deleted this many days after the submission was reviewed. */
   photoRetentionDays: number;
-  billing: {
-    /** RevenueCat secret API key; unset means purchases aren't set up. */
-    revenueCatSecretKey?: string;
-    /** The exact Authorization header RevenueCat's webhook sends. */
-    webhookAuth?: string;
+  /** Stripe settings; unset means nothing is for sale. */
+  billing?: {
+    secretKey: string;
+    webhookSecret: string;
+    priceMonthly: string;
+    priceYearly: string;
   };
   /** The web app's address, without a trailing slash (links point here). */
   appUrl: string;
@@ -171,13 +173,16 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
   } else if (!e.S3_PUBLIC_URL.startsWith("https://")) {
     problems.push("  S3_PUBLIC_URL: must be https in production");
   }
-  if (!e.REVENUECAT_SECRET_KEY) {
-    problems.push("  REVENUECAT_SECRET_KEY: set RevenueCat's secret API key (subscriptions)");
+  for (const name of [
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "STRIPE_PRICE_MONTHLY",
+    "STRIPE_PRICE_YEARLY",
+  ] as const) {
+    if (!e[name]) problems.push(`  ${name}: set it from the Stripe dashboard (selling Pro)`);
   }
-  if (!e.REVENUECAT_WEBHOOK_AUTH) {
-    problems.push(
-      "  REVENUECAT_WEBHOOK_AUTH: set the Authorization value RevenueCat's webhook sends",
-    );
+  if (e.STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
+    problems.push("  STRIPE_SECRET_KEY: use the live key in production, not a test key");
   }
   if (!e.APP_URL.startsWith("https://")) {
     problems.push("  APP_URL: set the web app's https address (e.g. https://trevana.app)");
@@ -247,10 +252,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     trustProxy: parseTrustProxy(e.TRUST_PROXY),
     cookieSecure: e.COOKIE_SECURE ? e.COOKIE_SECURE === "true" : production,
     photoRetentionDays: 90,
-    billing: {
-      ...(e.REVENUECAT_SECRET_KEY && { revenueCatSecretKey: e.REVENUECAT_SECRET_KEY }),
-      ...(e.REVENUECAT_WEBHOOK_AUTH && { webhookAuth: e.REVENUECAT_WEBHOOK_AUTH }),
-    },
+    ...(e.STRIPE_SECRET_KEY &&
+      e.STRIPE_WEBHOOK_SECRET &&
+      e.STRIPE_PRICE_MONTHLY &&
+      e.STRIPE_PRICE_YEARLY && {
+        billing: {
+          secretKey: e.STRIPE_SECRET_KEY,
+          webhookSecret: e.STRIPE_WEBHOOK_SECRET,
+          priceMonthly: e.STRIPE_PRICE_MONTHLY,
+          priceYearly: e.STRIPE_PRICE_YEARLY,
+        },
+      }),
     appUrl: e.APP_URL.replace(/\/+$/, ""),
     email: {
       from: e.EMAIL_FROM,

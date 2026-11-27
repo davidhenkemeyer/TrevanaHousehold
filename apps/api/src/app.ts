@@ -17,10 +17,14 @@ import type { Db } from "./db.js";
 import type { Deps } from "./deps.js";
 import { registerErrorHandling } from "./errors.js";
 import { createAccessTokenService } from "./lib/accessTokens.js";
-import { createRevenueCatBilling } from "./lib/billing/revenuecat.js";
 import type { Billing } from "./lib/billing/types.js";
 import type { Outbox } from "./lib/email/outbox.js";
-import { createEmailSender, createPushSender, createSmsSender } from "./lib/senders.js";
+import {
+  createBilling,
+  createEmailSender,
+  createPushSender,
+  createSmsSender,
+} from "./lib/senders.js";
 import type { SmsOutbox } from "./lib/sms/outbox.js";
 import type { SmsSender } from "./lib/sms/types.js";
 import type { EmailSender } from "./lib/email/types.js";
@@ -53,7 +57,7 @@ export interface BuildAppOptions {
   storage?: PhotoStorage;
   /** Default: Web Push (or nothing, without VAPID keys). Tests pass an in-memory fake. */
   push?: PushSender;
-  /** Default: RevenueCat. Tests pass an in-memory fake. */
+  /** Default: Stripe (or nothing for sale, without its settings). Tests pass an in-memory fake. */
   billing?: Billing;
   /** Default: Resend when a key is set, else the in-memory dev outbox. Tests pass an outbox. */
   email?: EmailSender;
@@ -69,7 +73,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     accessTokens: createAccessTokenService(config.jwtSecret, config.accessTokenTtlSeconds),
     storage: options.storage ?? createS3Storage(config.storage),
     push: options.push ?? createPushSender(config),
-    billing: options.billing ?? createRevenueCatBilling(config.billing.revenueCatSecretKey),
+    billing: options.billing ?? createBilling(config),
     email: options.email ?? createEmailSender(config),
     sms: options.sms ?? createSmsSender(config),
     now: options.now ?? (() => new Date()),

@@ -5,13 +5,18 @@
 import pino from "pino";
 import { loadConfig } from "../config.js";
 import { createDb } from "../db.js";
-import { createEmailSender, createPushSender, createSmsSender } from "../lib/senders.js";
-import { createRevenueCatBilling } from "../lib/billing/revenuecat.js";
+import {
+  createBilling,
+  createEmailSender,
+  createPushSender,
+  createSmsSender,
+} from "../lib/senders.js";
 import { createS3Storage } from "../lib/storage/s3.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
+import { grantPro } from "../modules/billing/service.js";
 
 const job = process.argv[2];
 const config = loadConfig();
@@ -24,7 +29,7 @@ const deps = {
   push: createPushSender(config),
   email: createEmailSender(config),
   sms: createSmsSender(config),
-  billing: createRevenueCatBilling(config.billing.revenueCatSecretKey),
+  billing: createBilling(config),
   now: () => new Date(),
 };
 
@@ -54,9 +59,20 @@ try {
     console.log({ sent: await sendInstantNotifications(deps, log) });
   } else if (job === "send-digests") {
     console.log({ digests: await sendDigests(deps, log) });
+  } else if (job === "grant-pro") {
+    // A gift of Pro (support, friends and family): grant-pro <familyId> <YYYY-MM-DD>.
+    const [familyId, until] = process.argv.slice(3);
+    const end = until ? new Date(`${until}T23:59:59Z`) : null;
+    if (!familyId || !end || Number.isNaN(end.getTime())) {
+      console.error("Usage: grant:pro <familyId> <YYYY-MM-DD>");
+      process.exitCode = 1;
+    } else {
+      await grantPro(deps, familyId, end);
+      console.log({ familyId, proUntil: end.toISOString() });
+    }
   } else {
     console.error(
-      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup>",
+      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup | grant-pro>",
     );
     process.exitCode = 1;
   }

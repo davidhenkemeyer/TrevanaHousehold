@@ -1,7 +1,7 @@
 import type { Plan } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api/http";
-import { daysLeft, isProRequired, planHeadline, yearlyLabel } from "./plan";
+import { daysLeft, formatPrice, isProRequired, planHeadline, yearlyLabel } from "./plan";
 
 const now = new Date("2026-11-11T12:00:00Z");
 const base: Plan = {
@@ -54,5 +54,11 @@ describe("plan wording", () => {
   it("labels the yearly price", () => {
     expect(yearlyLabel("$34.99", "$2.92")).toBe("$34.99 a year (about $2.92 a month)");
     expect(yearlyLabel("$34.99", null)).toBe("$34.99 a year");
+  });
+
+  it("formats Stripe's amounts", () => {
+    expect(formatPrice(3499, "usd")).toBe("$34.99");
+    expect(formatPrice(Math.round(3499 / 12), "usd")).toBe("$2.92");
+    expect(formatPrice(499, "cad")).toBe("CA$4.99");
   });
 });

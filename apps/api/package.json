@@ -27,6 +27,7 @@
     "job:send-instant": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-instant",
     "job:send-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-digests",
     "storage:setup": "tsx --env-file-if-exists=.env src/jobs/run-once.ts storage-setup",
+    "grant:pro": "tsx --env-file-if-exists=.env src/jobs/run-once.ts grant-pro",
     "push:keys": "web-push generate-vapid-keys"
   },
   "dependencies": {
@@ -48,6 +49,7 @@
     "pg-boss": "12.38.0",
     "pino": "10.4.0",
     "prisma": "7.10.1",
+    "stripe": "23.1.0",
     "web-push": "3.6.7",
     "zod": "4.6.7"
   },

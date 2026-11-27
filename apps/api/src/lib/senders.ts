@@ -1,9 +1,11 @@
 /**
- * The real email, push, and text senders for a configuration. The app, the server's
+ * The real email, push, text, and billing services for a configuration. The app, the server's
  * jobs, the standalone worker, and run-once jobs all build them here, so
  * they always agree.
  */
 import type { AppConfig } from "../config.js";
+import { createStripeBilling, unconfiguredBilling } from "./billing/stripe.js";
+import type { Billing } from "./billing/types.js";
 import { createOutbox } from "./email/outbox.js";
 import { createResendEmail } from "./email/resend.js";
 import type { EmailSender } from "./email/types.js";
@@ -31,4 +33,9 @@ export function createSmsSender(config: Pick<AppConfig, "sms" | "devTools">): Sm
 /** Web Push when VAPID keys are set; otherwise nothing is pushed. */
 export function createPushSender(config: Pick<AppConfig, "push">): PushSender {
   return config.push ? createWebPush(config.push) : disabledPush;
+}
+
+/** Stripe when it's set up; otherwise nothing is for sale (trials still work). */
+export function createBilling(config: Pick<AppConfig, "billing">): Billing {
+  return config.billing ? createStripeBilling(config.billing) : unconfiguredBilling;
 }

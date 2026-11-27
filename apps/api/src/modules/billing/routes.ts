@@ -1,41 +1,75 @@
-import { familyParamsSchema, planSchema } from "@trevana/contracts";
+import {
+  billingPricesSchema,
+  checkoutBodySchema,
+  errorResponseSchema,
+  familyParamsSchema,
+  planSchema,
+  redirectSchema,
+} from "@trevana/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
 import { createAuthenticateHook } from "../../plugins/authenticate.js";
 import * as billing from "./service.js";
 
-/** RevenueCat's webhook. Authenticated by its Authorization header, not a user token. */
+/**
+ * Stripe's webhook (Developers → Webhooks), at
+ * https://api.trevana.app/v1/billing/stripe. Stripe signs the exact bytes it
+ * sends, so this route reads the body as raw text, not parsed JSON.
+ */
 export const billingWebhookRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (
   app,
   { deps },
 ) => {
+  app.addContentTypeParser("application/json", { parseAs: "string" }, (_request, body, done) =>
+    done(null, body),
+  );
   app.post(
-    "/billing/revenuecat",
+    "/billing/stripe",
     {
-      schema: {
-        body: z.looseObject({
-          event: z.looseObject({
-            app_user_id: z.string().optional(),
-            original_app_user_id: z.string().optional(),
-            aliases: z.array(z.string()).optional(),
-            transferred_from: z.array(z.string()).optional(),
-            transferred_to: z.array(z.string()).optional(),
-          }),
-        }),
-        response: { 200: z.object({ synced: z.int() }) },
-      },
+      config: { rateLimit: { max: 300, timeWindow: "1 minute" } },
+      schema: { response: { 200: z.object({ synced: z.int() }), 400: errorResponseSchema } },
     },
-    async (request) => ({
-      synced: await billing.handleWebhook(deps, request.headers.authorization, request.body.event),
-    }),
+    async (request) => {
+      const signature = request.headers["stripe-signature"];
+      return billing.handleWebhook(
+        deps,
+        typeof request.body === "string" ? request.body : "",
+        typeof signature === "string" ? signature : undefined,
+      );
+    },
   );
 };
 
 export const billingRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { deps }) => {
   app.addHook("onRequest", createAuthenticateHook(deps));
 
-  /** After a purchase or "Restore purchases": confirm with RevenueCat now. */
+  app.get("/billing/prices", { schema: { response: { 200: billingPricesSchema } } }, async () =>
+    billing.prices(deps),
+  );
+
+  /** Parents: a Stripe Checkout page for Pro. */
+  app.post(
+    "/families/:familyId/billing/checkout",
+    {
+      schema: {
+        params: familyParamsSchema,
+        body: checkoutBodySchema,
+        response: { 200: redirectSchema, 409: errorResponseSchema },
+      },
+    },
+    async (request) =>
+      billing.startCheckout(deps, request.userId, request.params.familyId, request.body.interval),
+  );
+
+  /** Parents: Stripe's billing portal (change plan or card, cancel). */
+  app.post(
+    "/families/:familyId/billing/portal",
+    { schema: { params: familyParamsSchema, response: { 200: redirectSchema } } },
+    async (request) => billing.openPortal(deps, request.userId, request.params.familyId),
+  );
+
+  /** Back from Checkout or the portal: confirm with Stripe now (the webhook may lag). */
   app.post(
     "/families/:familyId/billing/refresh",
     { schema: { params: familyParamsSchema, response: { 200: planSchema } } },

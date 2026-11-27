@@ -21,8 +21,10 @@ describe("production configuration", () => {
     S3_PUBLIC_URL: "https://account.r2.cloudflarestorage.com",
     S3_ACCESS_KEY: "key",
     S3_SECRET_KEY: "a-real-storage-secret",
-    REVENUECAT_SECRET_KEY: "sk_live_example",
-    REVENUECAT_WEBHOOK_AUTH: "Bearer a-long-webhook-secret",
+    STRIPE_SECRET_KEY: "sk_live_example",
+    STRIPE_WEBHOOK_SECRET: "whsec_example",
+    STRIPE_PRICE_MONTHLY: "price_monthly",
+    STRIPE_PRICE_YEARLY: "price_yearly",
     APP_URL: "https://trevana.app/",
     RESEND_API_KEY: "re_example",
     API_URL: "https://api.trevana.app",
@@ -36,8 +38,10 @@ describe("production configuration", () => {
     expect(config.storage.createBucket).toBe(false);
     expect(config.trustProxy).toBe(false);
     expect(config.billing).toEqual({
-      revenueCatSecretKey: "sk_live_example",
-      webhookAuth: "Bearer a-long-webhook-secret",
+      secretKey: "sk_live_example",
+      webhookSecret: "whsec_example",
+      priceMonthly: "price_monthly",
+      priceYearly: "price_yearly",
     });
     expect(config.appUrl).toBe("https://trevana.app");
     expect(config.email.resendApiKey).toBe("re_example");
@@ -58,8 +62,8 @@ describe("production configuration", () => {
         S3_SECRET_KEY: "chores-dev-secret",
         CORS_ORIGINS: "",
         S3_PUBLIC_URL: undefined,
-        REVENUECAT_SECRET_KEY: undefined,
-        REVENUECAT_WEBHOOK_AUTH: undefined,
+        STRIPE_SECRET_KEY: "sk_test_oops",
+        STRIPE_WEBHOOK_SECRET: undefined,
         APP_URL: "http://trevana.app",
         RESEND_API_KEY: undefined,
         API_URL: "http://api.trevana.app",
@@ -70,8 +74,8 @@ describe("production configuration", () => {
     expect(run).toThrow(/VAPID_PUBLIC_KEY/);
     expect(run).toThrow(/APP_URL/);
     expect(run).toThrow(/RESEND_API_KEY/);
-    expect(run).toThrow(/REVENUECAT_SECRET_KEY/);
-    expect(run).toThrow(/REVENUECAT_WEBHOOK_AUTH/);
+    expect(run).toThrow(/not a test key/);
+    expect(run).toThrow(/STRIPE_WEBHOOK_SECRET/);
     expect(run).toThrow(/S3_SECRET_KEY/);
     expect(run).toThrow(/CORS_ORIGINS/);
     expect(run).toThrow(/S3_PUBLIC_URL/);

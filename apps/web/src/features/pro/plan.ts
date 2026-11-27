@@ -63,7 +63,15 @@ export function isProRequired(error: unknown): boolean {
   return error instanceof ApiError && error.code === "PRO_REQUIRED";
 }
 
-/** "$34.99 a year (about $2.92 a month)" from the store's prices. */
+/** "$34.99 a year (about $2.92 a month)". */
 export function yearlyLabel(yearly: string, perMonth: string | null): string {
   return perMonth ? `${yearly} a year (about ${perMonth} a month)` : `${yearly} a year`;
+}
+
+/** A Stripe amount (smallest unit, e.g. cents) as money: 3499, "usd" → "$34.99". */
+export function formatPrice(amount: number, currency: string): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency.toUpperCase(),
+  }).format(amount / 100);
 }

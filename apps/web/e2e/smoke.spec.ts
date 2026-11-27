@@ -774,8 +774,8 @@ test("plans: a new family is on the Pro trial and can see what Pro adds", async 
   await button(page, "See Trevana Pro").click();
   await expect(text(page, "Photo proof", true)).toBeVisible();
   await expect(text(page, "Basic, free forever", true)).toBeVisible();
-  // This local build has no RevenueCat key.
-  await expect(text(page, "Purchases aren't set up in this build of the app yet.")).toBeVisible();
+  // The local API has no Stripe settings.
+  await expect(text(page, "Purchases aren't set up on this server yet.")).toBeVisible();
   await shot(page, "70-pro");
 });
 

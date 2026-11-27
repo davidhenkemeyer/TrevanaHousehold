@@ -8,7 +8,9 @@ import type {
 } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { planAllFamilies } from "../../jobs/planning.js";
-import { T0, WEBHOOK_AUTH, type Session, days, useTestApp } from "../../test/harness.js";
+import { FAKE_WEBHOOK_SIGNATURE } from "../../test/fakeBilling.js";
+import { T0, type Session, days, useTestApp } from "../../test/harness.js";
+import { grantPro } from "../billing/service.js";
 
 describe("plans", () => {
   const t = useTestApp();
@@ -59,12 +61,6 @@ describe("plans", () => {
       const quiet = { info: () => undefined, warn: () => undefined, error: () => undefined };
       const { familyId } = await family("TRIAL");
       const { familyId: paidId } = await family("TRIAL");
-      t.billing.entitlements.set(paidId, {
-        expiresAt: new Date(T0.getTime() + days(40)),
-        productId: "trevana_pro_yearly",
-        store: "WEB",
-        willRenew: true,
-      });
       await t.db.subscription.create({
         data: { familyId: paidId, expiresAt: new Date(T0.getTime() + days(40)), checkedAt: T0 },
       });
@@ -292,69 +288,129 @@ describe("plans", () => {
     });
   });
 
-  describe("subscriptions", () => {
+  describe("subscriptions (Stripe)", () => {
     const pro = {
       expiresAt: new Date(T0.getTime() + days(30)),
-      productId: "trevana_pro_monthly",
-      store: "APP_STORE" as const,
+      productId: "price_monthly",
       willRenew: true,
     };
-
-    it("confirms a purchase with RevenueCat when the app asks", async () => {
-      const { mom, familyId } = await family("BASIC");
-      t.billing.entitlements.set(familyId, pro);
-      const res = await t.request("POST", f(familyId, "/billing/refresh"), { session: mom });
-      expect(res.statusCode).toBe(200);
-      expect(res.json<Plan>()).toMatchObject({
-        tier: "PRO",
-        reason: "SUBSCRIPTION",
-        endsAt: pro.expiresAt.toISOString(),
-        willRenew: true,
-        store: "APP_STORE",
+    const checkout = (session: Session, familyId: string, interval = "year") =>
+      t.request("POST", f(familyId, "/billing/checkout"), { session, body: { interval } });
+    const webhook = (customer: string | null, signature = FAKE_WEBHOOK_SIGNATURE) =>
+      t.app.inject({
+        method: "POST",
+        url: "/v1/billing/stripe",
+        headers: { "content-type": "application/json", "stripe-signature": signature },
+        payload: JSON.stringify({
+          type: "customer.subscription.updated",
+          data: { object: { customer } },
+        }),
       });
-      expect(t.billing.lookups).toEqual([familyId]);
-      // A 4th kid fits now.
-      for (const name of ["A", "B", "C", "D"]) {
-        await t.addChild(mom, familyId, { displayName: name });
-      }
+
+    it("shows the prices", async () => {
+      const { mom } = await family("BASIC");
+      const res = await t.request("GET", "/v1/billing/prices", { session: mom });
+      expect(res.json()).toEqual({
+        available: true,
+        monthly: { amount: 499, currency: "usd", interval: "month" },
+        yearly: { amount: 3499, currency: "usd", interval: "year" },
+      });
+    });
+
+    it("sends a parent to Checkout, with one Stripe customer per family", async () => {
+      const { mom, familyId } = await family("BASIC");
+      const res = await checkout(mom, familyId);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ url: "https://checkout.stripe.test/c/cus_test1/year" });
+      expect(t.billing.customers).toEqual([
+        { id: "cus_test1", familyId, familyName: "The Testers", email: mom.user.email },
+      ]);
+      expect(t.billing.checkouts[0]).toMatchObject({
+        familyId,
+        interval: "year",
+        successUrl: "http://localhost:8081/pro?checkout=done",
+      });
+      // A second try (say, monthly) reuses the customer.
+      await checkout(mom, familyId, "month");
+      expect(t.billing.customers).toHaveLength(1);
     });
 
     it("is for parents only", async () => {
       const { mom, familyId } = await family("BASIC");
       const billy = await t.addChild(mom, familyId, { displayName: "Billy" });
       const kid = await t.switchTo(mom, familyId, billy.id);
+      expect((await checkout(kid, familyId)).statusCode).toBe(403);
       const res = await t.request("POST", f(familyId, "/billing/refresh"), { session: kid });
       expect(res.statusCode).toBe(403);
     });
 
-    it("follows RevenueCat's webhook, checking its Authorization and asking RevenueCat", async () => {
+    it("confirms with Stripe when the parent comes back, then offers the portal instead", async () => {
       const { mom, familyId } = await family("BASIC");
-      const hook = (authorization: string | undefined, appUserId: string) =>
-        t.app.inject({
-          method: "POST",
-          url: "/v1/billing/revenuecat",
-          headers: authorization ? { authorization } : {},
-          payload: { api_version: "1.0", event: { type: "RENEWAL", app_user_id: appUserId } },
-        });
+      // No customer yet: nothing to manage.
+      const early = await t.request("POST", f(familyId, "/billing/portal"), { session: mom });
+      expect(early.statusCode).toBe(404);
 
-      expect((await hook(undefined, familyId)).statusCode).toBe(401);
-      expect((await hook("Bearer wrong", familyId)).statusCode).toBe(401);
+      await checkout(mom, familyId);
+      t.billing.subscriptions.set("cus_test1", pro);
+      const res = await t.request("POST", f(familyId, "/billing/refresh"), { session: mom });
+      expect(res.json<Plan>()).toMatchObject({
+        tier: "PRO",
+        reason: "SUBSCRIPTION",
+        endsAt: pro.expiresAt.toISOString(),
+        willRenew: true,
+        store: "STRIPE",
+      });
+      expect(t.billing.lookups).toEqual(["cus_test1"]);
+      // A 4th kid fits now.
+      for (const name of ["A", "B", "C", "D"]) {
+        await t.addChild(mom, familyId, { displayName: name });
+      }
+
+      // Subscribed: no second Checkout; the portal manages it.
+      const again = await checkout(mom, familyId);
+      expect(again.statusCode).toBe(409);
+      const portal = await t.request("POST", f(familyId, "/billing/portal"), { session: mom });
+      expect(portal.json()).toEqual({ url: "https://billing.stripe.test/p/cus_test1" });
+    });
+
+    it("follows Stripe's webhook, checking its signature and asking Stripe", async () => {
+      const { mom, familyId } = await family("BASIC");
+      await checkout(mom, familyId);
+      t.billing.subscriptions.set("cus_test1", pro);
+
+      const forged = await webhook("cus_test1", "t=1,v1=forged");
+      expect(forged.statusCode).toBe(400);
       expect(t.billing.lookups).toEqual([]);
 
-      t.billing.entitlements.set(familyId, pro);
-      const ok = await hook(WEBHOOK_AUTH, familyId);
-      expect(ok.statusCode).toBe(200);
+      const ok = await webhook("cus_test1");
       expect(ok.json()).toEqual({ synced: 1 });
       expect((await planOf(mom, familyId)).tier).toBe("PRO");
 
-      // Expiry: RevenueCat now reports a past end date.
-      t.billing.entitlements.set(familyId, { ...pro, expiresAt: new Date(T0.getTime() - 1) });
-      await hook(WEBHOOK_AUTH, familyId);
+      // Cancelled and ended: Stripe now reports a past end.
+      t.billing.subscriptions.set("cus_test1", {
+        ...pro,
+        expiresAt: new Date(T0.getTime() - 1),
+        willRenew: false,
+      });
+      await webhook("cus_test1");
       expect((await planOf(mom, familyId)).tier).toBe("BASIC");
 
-      // Anonymous RevenueCat ids and unknown families are ignored.
-      const other = await hook(WEBHOOK_AUTH, "$RCAnonymousID:abc");
-      expect(other.json()).toEqual({ synced: 0 });
+      // Events about customers we don't know (or none) change nothing.
+      expect((await webhook("cus_someone_else")).json()).toEqual({ synced: 0 });
+      expect((await webhook(null)).json()).toEqual({ synced: 0 });
+    });
+
+    it("keeps a gift of Pro that outlasts what Stripe says", async () => {
+      const { mom, familyId } = await family("BASIC");
+      await checkout(mom, familyId);
+      await grantPro({ db: t.db, now: () => T0 }, familyId, new Date("2027-12-31T00:00:00Z"));
+      t.billing.subscriptions.set("cus_test1", {
+        ...pro,
+        expiresAt: new Date(T0.getTime() - 1),
+        willRenew: false,
+      });
+      await webhook("cus_test1");
+      expect(await planOf(mom, familyId)).toMatchObject({ tier: "PRO", store: "PROMOTIONAL" });
     });
   });
 });
