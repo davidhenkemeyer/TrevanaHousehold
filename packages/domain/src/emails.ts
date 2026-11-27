@@ -8,6 +8,8 @@
  * escaped.
  */
 
+import { type DigestSummary, digestText } from "./notifications.js";
+
 export interface EmailContent {
   subject: string;
   text: string;
@@ -31,19 +33,118 @@ const BUTTON = "#047857"; // emerald, AA with white text
 const TEXT = "#0F172A";
 const MUTED = "#475569";
 
-function layout(paragraphs: string[], button: { label: string; url: string }, footer: string) {
+function layout(
+  paragraphs: string[],
+  button: { label: string; url: string },
+  footer: string,
+  extra: { list?: string[]; footerLink?: { label: string; url: string } } = {},
+) {
   const body = paragraphs
     .map((p) => `<p style="margin:0 0 16px;line-height:1.5;color:${TEXT}">${escapeHtml(p)}</p>`)
     .join("");
+  const list =
+    extra.list && extra.list.length > 0
+      ? `<ul style="margin:0 0 16px;padding-left:20px;line-height:1.6;color:${TEXT}">${extra.list
+          .map((item) => `<li>${escapeHtml(item)}</li>`)
+          .join("")}</ul>`
+      : "";
+  const footerLink = extra.footerLink
+    ? ` <a href="${escapeHtml(extra.footerLink.url)}" style="color:${MUTED}">${escapeHtml(extra.footerLink.label)}</a>`
+    : "";
   return [
     `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px">`,
     `<p style="margin:0 0 24px;font-weight:700;font-size:18px;color:${TEXT}">Trevana Family</p>`,
     body,
+    list,
     `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:${BUTTON};color:#FFFFFF;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:12px">${escapeHtml(button.label)}</a></p>`,
     `<p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:${MUTED}">If the button doesn't work, copy this link into your browser:<br><a href="${escapeHtml(button.url)}" style="color:${MUTED};word-break:break-all">${escapeHtml(button.url)}</a></p>`,
-    `<p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:${MUTED}">${escapeHtml(footer)}</p>`,
+    `<p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:${MUTED}">${escapeHtml(footer)}${footerLink}</p>`,
     `</div>`,
   ].join("");
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** At most `max` names, then "and N more". */
+function names(list: readonly string[], total: number, max = 6): string {
+  const shown = list.slice(0, max);
+  const more = total - shown.length;
+  return more > 0 ? `${shown.join(", ")}, and ${more} more` : shown.join(", ");
+}
+
+const DAILY_FOOTER = "You get this because daily emails are on.";
+
+/**
+ * The daily summary by email: the same facts as the morning notification,
+ * with chore names, a one-tap link, and a one-click way to stop them.
+ */
+export function digestEmail(input: {
+  summary: DigestSummary;
+  /** One-tap link into the app (a DIGEST link). */
+  url: string;
+  /** Turns daily emails off without signing in. */
+  unsubscribeUrl: string;
+}): EmailContent | null {
+  const s = input.summary;
+  const short = digestText(s);
+  if (!short) return null;
+  const lines: string[] = [];
+  if (s.choresToday > 0) {
+    const named = s.choreNames?.length ? `: ${names(s.choreNames, s.choresToday)}` : "";
+    lines.push(`${plural(s.choresToday, "chore", "chores")} today${named}`);
+  }
+  if (s.toTryAgain > 0) {
+    const named = s.tryAgainNames?.length ? `: ${names(s.tryAgainNames, s.toTryAgain)}` : "";
+    lines.push(`${s.toTryAgain} to try again${named}`);
+  }
+  if (s.waitingForReview > 0) {
+    lines.push(`${plural(s.waitingForReview, "chore", "chores")} waiting for your review`);
+  }
+  if (s.rewardRequests > 0) {
+    lines.push(plural(s.rewardRequests, "reward request", "reward requests"));
+  }
+  if (s.updates > 0) lines.push(`${plural(s.updates, "update", "updates")} in your inbox`);
+
+  const greeting = `Good morning, ${firstName(s.name)}! Here's your day in Trevana.`;
+  const label = s.waitingForReview > 0 || s.rewardRequests > 0 ? "Review now" : "Open Trevana";
+  return {
+    subject: `Today: ${short.body}`,
+    text: [
+      greeting,
+      lines.map((l) => `- ${l}`).join("\n"),
+      `${label}: ${input.url}`,
+      `${DAILY_FOOTER} Turn them off: ${input.unsubscribeUrl}`,
+    ].join("\n\n"),
+    html: layout([greeting], { label, url: input.url }, DAILY_FOOTER, {
+      list: lines,
+      footerLink: { label: "Turn them off", url: input.unsubscribeUrl },
+    }),
+  };
+}
+
+/** One instant alert by email (parents without browser notifications). */
+export function instantEmail(input: {
+  name: string;
+  title: string;
+  body: string;
+  url: string;
+  unsubscribeUrl: string;
+}): EmailContent {
+  const footer = "You get this because emails are on and this alert is set to instant.";
+  return {
+    subject: input.title,
+    text: [
+      `Hi ${firstName(input.name)},`,
+      `${input.title}. ${input.body}`,
+      `Open: ${input.url}`,
+      `${footer} Turn emails off: ${input.unsubscribeUrl}`,
+    ].join("\n\n"),
+    html: layout(
+      [`Hi ${firstName(input.name)},`, `${input.title}. ${input.body}`],
+      { label: "Open Trevana", url: input.url },
+      footer,
+      { footerLink: { label: "Turn emails off", url: input.unsubscribeUrl } },
+    ),
+  };
 }
 
 /** "Email me a sign-in link". */

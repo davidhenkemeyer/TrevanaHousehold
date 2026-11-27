@@ -1,127 +1,108 @@
 /**
- * Push delivery, run by background jobs (never inside a request):
+ * Delivery, run by background jobs (never inside a request):
  *
  *   sendInstantNotifications — every minute: notifications whose recipient
- *     wants that kind instantly, outside their quiet hours.
- *   sendDigests — every 15 minutes: one morning message per person once
+ *     wants that kind instantly, outside their quiet hours. They go to the
+ *     person's browsers (Web Push); a parent with no browser reached gets an
+ *     email instead (to a confirmed address), with a one-tap link.
+ *   sendDigests — every 15 minutes: one morning summary per person once
  *     their local digest time has passed (default 7:30): today's chores,
  *     anything to try again, (parents) what's waiting for review and reward
- *     requests, and how many other updates arrived. Nothing on an empty day.
+ *     requests, and how many other updates arrived. It goes to each channel
+ *     the person has on: browser notifications, and email to a confirmed
+ *     address (with chore names, a one-tap link, and one-click unsubscribe).
+ *     Nothing on an empty day.
  *
- * Everything is in the inbox regardless; these only decide what's pushed.
- * Tokens Expo reports as no longer registered are deleted, at send time and
- * again from delivery receipts (checkPushReceipts).
+ * Everything is in the inbox regardless; these only decide what's sent.
+ * Browser subscriptions the push service reports as gone are deleted.
  */
 import {
+  type DigestSummary,
+  type PlainDate,
   type NotificationType,
-  digestDue,
-  digestText,
   deliveryFor,
+  digestDue,
+  digestEmail,
+  digestPath,
+  digestText,
   inQuietHours,
+  instantEmail,
   instantToPlainDate,
   instantToPlainTime,
+  notificationPath,
   resolvePrefs,
 } from "@trevana/domain";
 import type { FastifyBaseLogger } from "fastify";
+import type { AppConfig } from "../config.js";
 import type { Deps } from "../deps.js";
-import type { PushMessage } from "../lib/push/types.js";
 import { plainToDbDate } from "../lib/dates.js";
+import type { EmailMessage } from "../lib/email/types.js";
+import { unsubscribeHeaders, unsubscribePageUrl } from "../lib/unsubscribe.js";
+import { createLink } from "../modules/auth/links.js";
 
-type JobDeps = Pick<Deps, "db" | "push" | "now">;
+export type JobDeps = Pick<Deps, "db" | "push" | "email" | "now"> & {
+  config: Pick<AppConfig, "appUrl" | "apiUrl" | "jwtSecret">;
+};
+type Log = Pick<FastifyBaseLogger, "info" | "warn">;
 
 /** Instant notifications older than this are left to the digest instead. */
 const INSTANT_MAX_AGE_MS = 12 * 60 * 60_000;
+/** Chore names listed per line in the digest email. */
+const NAMES_IN_EMAIL = 6;
 
-/** Sends to every device of each user, then forgets dead tokens. */
-async function deliver(
-  deps: JobDeps,
-  messages: readonly (Omit<PushMessage, "to"> & { userId: string })[],
-): Promise<number> {
-  if (messages.length === 0) return 0;
-  const devices = await deps.db.pushDevice.findMany({
-    where: { userId: { in: [...new Set(messages.map((m) => m.userId))] } },
-  });
-  const out: PushMessage[] = messages.flatMap(({ userId, ...m }) =>
-    devices.filter((d) => d.userId === userId).map((d) => ({ ...m, to: d.expoPushToken })),
-  );
-  if (out.length === 0) return 0;
-  const results = await deps.push.send(out);
-  const dead = results.filter((r) => r.unregistered).map((r) => r.to);
-  if (dead.length > 0) {
-    await deps.db.pushDevice.deleteMany({ where: { expoPushToken: { in: dead } } });
-  }
-  // Keep accepted tickets so checkPushReceipts can read their receipts later.
-  const createdAt = deps.now();
-  const tickets = results.flatMap((r) =>
-    r.ok && r.ticketId ? [{ ticketId: r.ticketId, expoPushToken: r.to, createdAt }] : [],
-  );
-  if (tickets.length > 0) {
-    await deps.db.pushTicket.createMany({ data: tickets, skipDuplicates: true });
-  }
-  return results.filter((r) => r.ok).length;
+interface PushItem {
+  userId: string;
+  title: string;
+  body: string;
+  url: string;
+  tag?: string;
 }
-
-/** Expo has receipts ready about 15 minutes after a send... */
-const RECEIPT_READY_MS = 15 * 60_000;
-/** ...and keeps them for a day; older tickets are dropped unread. */
-const RECEIPT_KEPT_MS = 24 * 60 * 60_000;
-/** Tickets read per round (the Expo adapter splits requests further). */
-const RECEIPT_BATCH = 1000;
 
 /**
- * Every 15 minutes: reads delivery receipts for pushes sent at least 15
- * minutes ago and forgets tokens Apple or Google report as dead. A ticket is
- * deleted once its receipt is read, or after a day without one.
+ * Sends to every browser of each user and forgets subscriptions that are
+ * gone. Returns the users at least one browser accepted for.
  */
-export async function checkPushReceipts(
-  deps: JobDeps,
-  log: Pick<FastifyBaseLogger, "info">,
-): Promise<{ checked: number; deadTokens: number }> {
-  const now = deps.now().getTime();
-  await deps.db.pushTicket.deleteMany({
-    where: { createdAt: { lt: new Date(now - RECEIPT_KEPT_MS) } },
+async function deliverPush(deps: JobDeps, items: readonly PushItem[]): Promise<Set<string>> {
+  const reached = new Set<string>();
+  if (items.length === 0) return reached;
+  const subscriptions = await deps.db.pushSubscription.findMany({
+    where: { userId: { in: [...new Set(items.map((i) => i.userId))] } },
   });
-  let checked = 0;
-  let deadTokens = 0;
-  let cursor: string | undefined;
-  for (;;) {
-    const tickets = await deps.db.pushTicket.findMany({
-      where: {
-        createdAt: { lte: new Date(now - RECEIPT_READY_MS) },
-        ...(cursor !== undefined && { id: { gt: cursor } }),
-      },
-      orderBy: { id: "asc" },
-      take: RECEIPT_BATCH,
-    });
-    if (tickets.length === 0) break;
-    cursor = tickets.at(-1)?.id;
-    const receipts = await deps.push.receipts(tickets.map((t) => t.ticketId));
-    const read = tickets.filter((t) => receipts[t.ticketId] !== undefined);
-    const dead = [
-      ...new Set(
-        read.filter((t) => receipts[t.ticketId]?.unregistered).map((t) => t.expoPushToken),
-      ),
-    ];
-    if (dead.length > 0) {
-      const removed = await deps.db.pushDevice.deleteMany({
-        where: { expoPushToken: { in: dead } },
-      });
-      deadTokens += removed.count;
-    }
-    if (read.length > 0) {
-      await deps.db.pushTicket.deleteMany({ where: { id: { in: read.map((t) => t.id) } } });
-    }
-    checked += read.length;
-    if (tickets.length < RECEIPT_BATCH) break;
+  const userByEndpoint = new Map(subscriptions.map((s) => [s.endpoint, s.userId]));
+  const messages = items.flatMap(({ userId, ...item }) =>
+    subscriptions
+      .filter((s) => s.userId === userId)
+      .map((s) => ({ ...item, to: { endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth } })),
+  );
+  if (messages.length === 0) return reached;
+  const results = await deps.push.send(messages);
+  const gone = results.filter((r) => r.gone).map((r) => r.endpoint);
+  if (gone.length > 0) {
+    await deps.db.pushSubscription.deleteMany({ where: { endpoint: { in: gone } } });
   }
-  if (checked > 0) log.info({ checked, deadTokens }, "Checked push receipts");
-  return { checked, deadTokens };
+  for (const r of results) {
+    const userId = userByEndpoint.get(r.endpoint);
+    if (r.ok && userId) reached.add(userId);
+  }
+  return reached;
 }
 
-export async function sendInstantNotifications(
-  deps: JobDeps,
-  log: Pick<FastifyBaseLogger, "info">,
-): Promise<number> {
+/** Sends one email; false (logged) when the provider refuses or is down. */
+async function sendEmail(deps: JobDeps, log: Log, message: EmailMessage): Promise<boolean> {
+  try {
+    await deps.email.send(message);
+    return true;
+  } catch (err) {
+    log.warn({ err }, "Couldn't send a notification email");
+    return false;
+  }
+}
+
+/** The address daily and instant emails go to, or null (none, or not confirmed). */
+const confirmedEmail = (user: { email: string | null; emailVerifiedAt: Date | null }) =>
+  user.email !== null && user.emailVerifiedAt !== null ? user.email : null;
+
+export async function sendInstantNotifications(deps: JobDeps, log: Log): Promise<number> {
   const now = deps.now();
   const waiting = await deps.db.notification.findMany({
     where: {
@@ -133,7 +114,14 @@ export async function sendInstantNotifications(
     take: 500,
     include: {
       membership: {
-        select: { userId: true, notificationPrefs: true, family: { select: { timeZone: true } } },
+        select: {
+          id: true,
+          role: true,
+          userId: true,
+          notificationPrefs: true,
+          family: { select: { timeZone: true } },
+          user: { select: { displayName: true, email: true, emailVerifiedAt: true } },
+        },
       },
     },
   });
@@ -151,25 +139,56 @@ export async function sendInstantNotifications(
     where: { id: { in: ready.map((n) => n.id) }, pushedAt: null },
     data: { pushedAt: now },
   });
-  const sent = await deliver(
+
+  const reached = await deliverPush(
     deps,
-    ready.map((n) => ({
-      userId: n.membership.userId,
+    ready
+      .filter((n) => resolvePrefs(n.membership.notificationPrefs).channels.push)
+      .map((n) => ({
+        userId: n.membership.userId,
+        title: n.title,
+        body: n.body,
+        url: notificationPath(n.data),
+      })),
+  );
+
+  // Parents no browser reached get it by email (kids have no email).
+  let emailed = 0;
+  for (const n of ready) {
+    const m = n.membership;
+    const to = confirmedEmail(m.user);
+    if (reached.has(m.userId) || m.role !== "PARENT" || to === null) continue;
+    if (!resolvePrefs(m.notificationPrefs).channels.email) continue;
+    const url = await createLink(
+      deps,
+      deps.db,
+      { userId: m.userId, purpose: "INSTANT", path: notificationPath(n.data) },
+      now,
+    );
+    const content = instantEmail({
+      name: m.user.displayName,
       title: n.title,
       body: n.body,
-      data: (n.data ?? {}) as Record<string, unknown>,
-    })),
+      url,
+      unsubscribeUrl: unsubscribePageUrl(deps.config, m.id),
+    });
+    const ok = await sendEmail(deps, log, {
+      to,
+      ...content,
+      headers: unsubscribeHeaders(deps.config, m.id),
+    });
+    if (ok) emailed++;
+  }
+  log.info(
+    { instant: ready.length, pushedTo: reached.size, emailed },
+    "Sent instant notifications",
   );
-  if (sent > 0) log.info({ sent }, "Sent instant notifications");
   return ready.length;
 }
 
 const OUTSTANDING = ["NEW", "IN_PROGRESS", "DEFERRED"] as const;
 
-export async function sendDigests(
-  deps: JobDeps,
-  log: Pick<FastifyBaseLogger, "info">,
-): Promise<number> {
+export async function sendDigests(deps: JobDeps, log: Log): Promise<number> {
   const now = deps.now();
   const members = await deps.db.membership.findMany({
     where: { active: true },
@@ -180,14 +199,14 @@ export async function sendDigests(
       userId: true,
       notificationPrefs: true,
       lastDigestOn: true,
-      user: { select: { displayName: true } },
+      user: { select: { displayName: true, email: true, emailVerifiedAt: true } },
       family: { select: { timeZone: true } },
     },
   });
 
   let digests = 0;
-  const messages: { userId: string; title: string; body: string; data: Record<string, unknown> }[] =
-    [];
+  let emailed = 0;
+  const pushes: PushItem[] = [];
   for (const m of members) {
     const prefs = resolvePrefs(m.notificationPrefs);
     const localDate = instantToPlainDate(now, m.family.timeZone);
@@ -206,51 +225,109 @@ export async function sendDigests(
     if (claimed.count === 0) continue;
     digests++;
 
-    const mine = { assignees: { some: { membershipId: m.id } }, board: { not: "OPEN" as const } };
-    const today = plainToDbDate(localDate);
-    const choresToday = await deps.db.choreInstance.count({
-      where: { ...mine, status: { in: [...OUTSTANDING] }, occurrenceDate: { lte: today } },
-    });
-    const toTryAgain = await deps.db.choreInstance.count({
-      where: { ...mine, status: "NEEDS_REWORK" },
-    });
-    const isParent = m.role === "PARENT";
-    const waitingForReview = isParent
-      ? await deps.db.choreInstance.count({
-          where: { familyId: m.familyId, status: "PENDING_REVIEW" },
-        })
-      : 0;
-    const rewardRequests = isParent
-      ? await deps.db.redemption.count({ where: { familyId: m.familyId, status: "REQUESTED" } })
-      : 0;
+    const summary = await summarize(deps, m, localDate, prefs);
+    const text = digestText(summary);
+    if (!text) continue;
+    const path = digestPath(summary);
 
-    // News since the last digest that wasn't pushed on its own.
-    const news = await deps.db.notification.findMany({
-      where: { membershipId: m.id, pushedAt: null, digestedAt: null },
-      select: { id: true, type: true },
-    });
-    const updates = news.filter(
-      (n) => deliveryFor(n.type as NotificationType, prefs) === "DIGEST",
-    ).length;
-    if (news.length > 0) {
-      await deps.db.notification.updateMany({
-        where: { id: { in: news.map((n) => n.id) } },
-        data: { digestedAt: now },
-      });
+    if (prefs.channels.push) {
+      pushes.push({ userId: m.userId, ...text, url: path, tag: "digest" });
     }
-
-    const text = digestText({
-      name: m.user.displayName,
-      choresToday,
-      toTryAgain,
-      waitingForReview,
-      rewardRequests,
-      updates,
-    });
-    if (text) messages.push({ userId: m.userId, ...text, data: { digest: true } });
+    const to = confirmedEmail(m.user);
+    if (prefs.channels.email && to !== null) {
+      const url = await createLink(
+        deps,
+        deps.db,
+        { userId: m.userId, purpose: "DIGEST", path },
+        now,
+      );
+      const content = digestEmail({
+        summary,
+        url,
+        unsubscribeUrl: unsubscribePageUrl(deps.config, m.id),
+      });
+      if (
+        content &&
+        (await sendEmail(deps, log, {
+          to,
+          ...content,
+          headers: unsubscribeHeaders(deps.config, m.id),
+        }))
+      ) {
+        emailed++;
+      }
+    }
   }
 
-  const sent = await deliver(deps, messages);
-  if (digests > 0) log.info({ digests, sent }, "Sent daily digests");
+  const reached = await deliverPush(deps, pushes);
+  if (digests > 0) {
+    log.info({ digests, pushedTo: reached.size, emailed }, "Sent daily digests");
+  }
   return digests;
+}
+
+/** Today's counts for one member, and marks their undelivered news as digested. */
+async function summarize(
+  deps: JobDeps,
+  m: { id: string; familyId: string; role: string; user: { displayName: string } },
+  localDate: PlainDate,
+  prefs: ReturnType<typeof resolvePrefs>,
+): Promise<DigestSummary> {
+  const now = deps.now();
+  const mine = { assignees: { some: { membershipId: m.id } }, board: { not: "OPEN" as const } };
+  const today = plainToDbDate(localDate);
+  const dueWhere = { ...mine, status: { in: [...OUTSTANDING] }, occurrenceDate: { lte: today } };
+  const choresToday = await deps.db.choreInstance.count({ where: dueWhere });
+  const choreNames = (
+    await deps.db.choreInstance.findMany({
+      where: dueWhere,
+      orderBy: { dueAt: "asc" },
+      take: NAMES_IN_EMAIL,
+      select: { chore: { select: { name: true } } },
+    })
+  ).map((i) => i.chore.name);
+  const reworkWhere = { ...mine, status: "NEEDS_REWORK" as const };
+  const toTryAgain = await deps.db.choreInstance.count({ where: reworkWhere });
+  const tryAgainNames = (
+    await deps.db.choreInstance.findMany({
+      where: reworkWhere,
+      take: NAMES_IN_EMAIL,
+      select: { chore: { select: { name: true } } },
+    })
+  ).map((i) => i.chore.name);
+  const isParent = m.role === "PARENT";
+  const waitingForReview = isParent
+    ? await deps.db.choreInstance.count({
+        where: { familyId: m.familyId, status: "PENDING_REVIEW" },
+      })
+    : 0;
+  const rewardRequests = isParent
+    ? await deps.db.redemption.count({ where: { familyId: m.familyId, status: "REQUESTED" } })
+    : 0;
+
+  // News since the last digest that wasn't sent on its own.
+  const news = await deps.db.notification.findMany({
+    where: { membershipId: m.id, pushedAt: null, digestedAt: null },
+    select: { id: true, type: true },
+  });
+  const updates = news.filter(
+    (n) => deliveryFor(n.type as NotificationType, prefs) === "DIGEST",
+  ).length;
+  if (news.length > 0) {
+    await deps.db.notification.updateMany({
+      where: { id: { in: news.map((n) => n.id) } },
+      data: { digestedAt: now },
+    });
+  }
+
+  return {
+    name: m.user.displayName,
+    choresToday,
+    toTryAgain,
+    waitingForReview,
+    rewardRequests,
+    updates,
+    choreNames,
+    tryAgainNames,
+  };
 }

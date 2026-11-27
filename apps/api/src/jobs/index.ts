@@ -15,7 +15,7 @@ import type { AppConfig } from "../config.js";
 import type { Deps } from "../deps.js";
 import { deleteExpiredLinks } from "../modules/auth/links.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
-import { checkPushReceipts, sendDigests, sendInstantNotifications } from "./notifications.js";
+import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
 
@@ -30,8 +30,6 @@ export const JOBS = {
   sendInstant: { name: "send-instant-notifications", cron: "* * * * *" },
   /** Every 15 minutes: each person's daily digest, once their local digest time passes. */
   sendDigests: { name: "send-digests", cron: "*/15 * * * *" },
-  /** Every 15 minutes: delivery receipts, to forget dead push tokens. */
-  checkPushReceipts: { name: "check-push-receipts", cron: "7,22,37,52 * * * *" },
 } as const;
 
 export interface RunningJobs {
@@ -40,8 +38,11 @@ export interface RunningJobs {
 }
 
 export async function startJobs(
-  deps: Pick<Deps, "db" | "now" | "storage" | "push"> & {
-    config: Pick<AppConfig, "databaseUrl" | "photoRetentionDays">;
+  deps: Pick<Deps, "db" | "now" | "storage" | "push" | "email"> & {
+    config: Pick<
+      AppConfig,
+      "databaseUrl" | "photoRetentionDays" | "appUrl" | "apiUrl" | "jwtSecret"
+    >;
   },
   log: FastifyBaseLogger,
   options: { schema?: string } = {},
@@ -56,6 +57,12 @@ export async function startJobs(
   for (const job of Object.values(JOBS)) {
     await boss.createQueue(job.name, { policy: "singleton" });
     await boss.schedule(job.name, job.cron, null, { tz: "UTC" });
+  }
+  // Schedules live in the database, so a job removed from JOBS would keep
+  // firing into a queue nobody works. Remove those.
+  const current = new Set<string>(Object.values(JOBS).map((j) => j.name));
+  for (const schedule of await boss.getSchedules()) {
+    if (!current.has(schedule.name)) await boss.unschedule(schedule.name);
   }
 
   await boss.work(JOBS.planFamilies.name, async () => {
@@ -75,9 +82,6 @@ export async function startJobs(
   });
   await boss.work(JOBS.sendDigests.name, async () => {
     await sendDigests(deps, log);
-  });
-  await boss.work(JOBS.checkPushReceipts.name, async () => {
-    await checkPushReceipts(deps, log);
   });
 
   log.info({ jobs: Object.values(JOBS).map((j) => j.name) }, "Background jobs started");

@@ -8,18 +8,26 @@ import type {
 } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import { markLateInstances } from "../../jobs/lateness.js";
-import {
-  checkPushReceipts,
-  sendDigests,
-  sendInstantNotifications,
-} from "../../jobs/notifications.js";
-import { type Session, days, minutes, useTestApp } from "../../test/harness.js";
+import { sendDigests, sendInstantNotifications } from "../../jobs/notifications.js";
+import { linkIn } from "../../lib/email/outbox.js";
+import { FAKE_PUSH_PUBLIC_KEY } from "../../test/fakePush.js";
+import { type Session, TEST_JWT_SECRET, days, minutes, useTestApp } from "../../test/harness.js";
 
 /** T0 is Tuesday 2026-11-10, 06:00 in Chicago: inside the default quiet hours (21:00–07:00). */
 describe("notifications", () => {
   const t = useTestApp();
-  const quiet = { info: () => undefined };
-  const jobDeps = () => ({ db: t.db, push: t.push, now: () => currentTime });
+  const quiet = { info: () => undefined, warn: () => undefined };
+  const jobDeps = () => ({
+    db: t.db,
+    push: t.push,
+    email: t.email,
+    now: () => currentTime,
+    config: {
+      appUrl: "http://localhost:8081",
+      apiUrl: "http://localhost:3000",
+      jwtSecret: TEST_JWT_SECRET,
+    },
+  });
   let currentTime = new Date();
   /** Moves the app clock and keeps the job clock in step. */
   const advance = (ms: number) => {
@@ -81,11 +89,17 @@ describe("notifications", () => {
       session: parent,
       body,
     });
-  const registerPhone = (session: Session, token: string) =>
-    t.request("POST", "/v1/me/devices", {
+  /** A browser push endpoint (Chrome's push service) for a short name. */
+  const endpoint = (name: string) => `https://fcm.googleapis.com/fcm/send/${name}`;
+  const subscribe = (session: Session, name: string) =>
+    t.request("POST", "/v1/me/push-subscriptions", {
       session,
-      body: { expoPushToken: token, platform: "ios" },
+      body: { endpoint: endpoint(name), keys: { p256dh: `key-${name}`, auth: `auth-${name}` } },
     });
+  /** Confirms a parent's email address (as tapping the sign-up email's link would). */
+  const confirm = (session: Session) =>
+    t.db.user.update({ where: { id: session.user.id }, data: { emailVerifiedAt: new Date() } });
+  const sentTo = (name: string) => t.push.sent.filter((m) => m.to.endpoint === endpoint(name));
 
   describe("what happens creates the right notifications", () => {
     it("tells parents a chore was handed in, and the kid how it went", async () => {
@@ -232,25 +246,48 @@ describe("notifications", () => {
     });
   });
 
-  describe("devices", () => {
-    it("registers a phone, moves it when someone else signs in, and unregisters it", async () => {
+  describe("browser subscriptions", () => {
+    it("saves a browser, moves it when someone else signs in, and removes it", async () => {
       const { mom, billySession } = await setup();
-      const token = "ExponentPushToken[phone-1]";
-      expect((await registerPhone(billySession, token)).statusCode).toBe(204);
-      await registerPhone(mom, token);
-      const device = await t.db.pushDevice.findUniqueOrThrow({ where: { expoPushToken: token } });
-      expect(device.userId).toBe(mom.user.id);
-      expect((await registerPhone(mom, "not-a-token")).statusCode).toBe(400);
+      expect((await subscribe(billySession, "browser-1")).statusCode).toBe(204);
+      await subscribe(mom, "browser-1");
+      const saved = await t.db.pushSubscription.findUniqueOrThrow({
+        where: { endpoint: endpoint("browser-1") },
+      });
+      expect(saved).toMatchObject({ userId: mom.user.id, p256dh: "key-browser-1" });
 
-      await t.request("DELETE", `/v1/me/devices/${encodeURIComponent(token)}`, { session: mom });
-      expect(await t.db.pushDevice.count()).toBe(0);
+      await t.request("DELETE", "/v1/me/push-subscriptions", {
+        session: mom,
+        body: { endpoint: endpoint("browser-1") },
+      });
+      expect(await t.db.pushSubscription.count()).toBe(0);
+    });
+
+    it("accepts only the browsers' push services (the server will send requests there)", async () => {
+      const { mom } = await setup();
+      for (const bad of [
+        "https://169.254.169.254/latest/meta-data",
+        "http://fcm.googleapis.com/fcm/send/x",
+        "https://evil.example.com/push",
+      ]) {
+        const res = await t.request("POST", "/v1/me/push-subscriptions", {
+          session: mom,
+          body: { endpoint: bad, keys: { p256dh: "k", auth: "a" } },
+        });
+        expect(res.statusCode).toBe(400);
+      }
+    });
+
+    it("gives browsers the server's public key", async () => {
+      const res = await t.request("GET", "/v1/push/public-key");
+      expect(res.json()).toEqual({ publicKey: FAKE_PUSH_PUBLIC_KEY });
     });
   });
 
   describe("sending", () => {
-    it("sends instant ones right away, but not in quiet hours", async () => {
+    it("pushes instant ones right away, but not in quiet hours", async () => {
       const { mom, familyId, billy, billySession } = await setup();
-      await registerPhone(billySession, "ExponentPushToken[billy]");
+      await subscribe(billySession, "billy");
       const today = await choreFor(mom, familyId, billy);
       const { submission } = await submit(billySession, familyId, today.id);
       await review(mom, familyId, submission.id, { action: "REQUEST_REWORK" });
@@ -263,10 +300,10 @@ describe("notifications", () => {
       expect(await sendInstantNotifications(jobDeps(), quiet)).toBe(1);
       expect(t.push.sent).toEqual([
         {
-          to: "ExponentPushToken[billy]",
+          to: { endpoint: endpoint("billy"), p256dh: "key-billy", auth: "auth-billy" },
           title: "Try again: Dishes",
           body: "Mom sent it back for another try.",
-          data: { instanceId: today.id },
+          url: `/chore/${today.id}`,
         },
       ]);
       // Sent once. "New chore" is a digest kind, so it waits.
@@ -276,7 +313,7 @@ describe("notifications", () => {
 
     it("follows each person's choice of instant, digest, or off", async () => {
       const { mom, familyId, billy, billySession } = await setup();
-      await registerPhone(billySession, "ExponentPushToken[billy]");
+      await subscribe(billySession, "billy");
       await t.request("PATCH", f(familyId, "/notification-settings"), {
         session: billySession,
         body: { byType: { NEW_CHORE: "INSTANT" } },
@@ -287,25 +324,61 @@ describe("notifications", () => {
       expect(t.push.sent.map((m) => m.title)).toEqual(["New chore: Dishes"]);
     });
 
+    it("emails an instant alert to a parent no browser reached, with a one-tap link", async () => {
+      const { mom, familyId, billy, billySession } = await setup();
+      await confirm(mom);
+      await t.request("PATCH", f(familyId, "/notification-settings"), {
+        session: mom,
+        body: { byType: { SUBMITTED: "INSTANT" } },
+      });
+      const today = await choreFor(mom, familyId, billy);
+      await submit(billySession, familyId, today.id);
+      t.email.clear();
+      advance(minutes(90));
+      await sendInstantNotifications(jobDeps(), quiet);
+
+      const [email] = t.email.messages;
+      expect(email).toMatchObject({ to: mom.user.email, subject: "Billy handed in Dishes" });
+      const link = linkIn(email!)!;
+      const opened = await t.request("POST", "/v1/auth/link", {
+        body: { token: link.slice(link.lastIndexOf("/") + 1) },
+      });
+      expect(opened.json<{ path: string }>().path).toBe(`/chore/${today.id}`);
+
+      // With a browser, it's pushed instead of emailed. (Sessions are refreshed:
+      // the clock moved past the 15-minute access tokens.)
+      const mom2 = await t.refresh(mom);
+      const billy2 = await t.refresh(billySession);
+      await subscribe(mom2, "mom");
+      await submit(billy2, familyId, (await choreFor(mom2, familyId, billy)).id);
+      t.email.clear();
+      await sendInstantNotifications(jobDeps(), quiet);
+      expect(sentTo("mom").map((m) => m.title)).toEqual(["Billy handed in Dishes"]);
+      expect(t.email.messages).toEqual([]);
+    });
+
     it("sends one morning digest per person at their digest time, and nothing on an empty day", async () => {
       const { mom, familyId, billy, billySession, sallySession } = await setup();
-      await registerPhone(billySession, "ExponentPushToken[billy]");
-      await registerPhone(sallySession, "ExponentPushToken[sally]");
-      await registerPhone(mom, "ExponentPushToken[mom]");
+      await subscribe(billySession, "billy");
+      await subscribe(sallySession, "sally");
+      await subscribe(mom, "mom");
       await choreFor(mom, familyId, billy);
 
       // 06:00: not yet.
       expect(await sendDigests(jobDeps(), quiet)).toBe(0);
       advance(minutes(90)); // 07:30
       await sendDigests(jobDeps(), quiet);
-      const byToken = new Map(t.push.sent.map((m) => [m.to, m]));
-      expect(byToken.get("ExponentPushToken[billy]")).toMatchObject({
-        title: "Good morning, Billy!",
-        body: "1 chore today · 1 update",
-      });
+      expect(sentTo("billy")).toEqual([
+        expect.objectContaining({
+          title: "Good morning, Billy!",
+          body: "1 chore today · 1 update",
+          url: "/",
+          tag: "digest",
+        }),
+      ]);
       // Sally had nothing: no push. Mom had nothing waiting either.
-      expect(byToken.has("ExponentPushToken[sally]")).toBe(false);
-      expect(byToken.has("ExponentPushToken[mom]")).toBe(false);
+      expect(sentTo("sally")).toEqual([]);
+      expect(sentTo("mom")).toEqual([]);
 
       // Once a day.
       const count = t.push.sent.length;
@@ -319,62 +392,97 @@ describe("notifications", () => {
       expect(t.push.sent.length).toBeGreaterThan(count);
     });
 
-    it("tells parents what's waiting for review", async () => {
-      const { mom, familyId, billy, billySession } = await setup();
-      await registerPhone(mom, "ExponentPushToken[mom]");
+    it("emails parents their digest, with chore names, a link to Review, and one-click unsubscribe", async () => {
+      const { mom, dad, familyId, billy, billySession, momMember } = await setup();
+      await confirm(mom); // Dad never confirmed his address: no email for him
       const today = await choreFor(mom, familyId, billy);
       await submit(billySession, familyId, today.id);
+      await t.createChore(mom, familyId, {
+        name: "Water the plants",
+        assignMode: "FIXED",
+        eligibleMembershipIds: [momMember.id],
+      });
+      t.email.clear();
       advance(minutes(90));
       await sendDigests(jobDeps(), quiet);
-      expect(t.push.sent).toEqual([
-        expect.objectContaining({
-          to: "ExponentPushToken[mom]",
-          title: "Good morning, Mom!",
-          body: "1 waiting for review · 1 update",
-        }),
-      ]);
-    });
 
-    it("forgets phones that no longer accept notifications", async () => {
-      const { mom, familyId, billy, billySession } = await setup();
-      await registerPhone(billySession, "ExponentPushToken[gone]");
-      t.push.dead.add("ExponentPushToken[gone]");
-      await choreFor(mom, familyId, billy);
-      advance(minutes(90));
-      await sendDigests(jobDeps(), quiet);
-      expect(await t.db.pushDevice.count()).toBe(0);
-    });
-    it("reads delivery receipts later and forgets tokens Apple or Google reject", async () => {
-      const { mom, familyId, billy, billySession } = await setup();
-      // Billy has two phones; one was reset since.
-      await registerPhone(billySession, "ExponentPushToken[old]");
-      await registerPhone(billySession, "ExponentPushToken[new]");
-      await choreFor(mom, familyId, billy);
-      advance(minutes(90)); // 07:30: Billy's digest goes to both
-      await sendDigests(jobDeps(), quiet);
-      const tickets = await t.db.pushTicket.findMany({ orderBy: { ticketId: "asc" } });
-      expect(tickets.map((x) => x.ticketId)).toEqual(["ticket-1", "ticket-2"]);
+      expect(t.email.messages.map((m) => m.to)).toEqual([mom.user.email]);
+      expect(dad.user.email).not.toBe(mom.user.email);
+      const [email] = t.email.messages;
+      // The update is Billy handing in Dishes (Mom made her own chore, so no news of it).
+      expect(email?.subject).toBe("Today: 1 chore today · 1 waiting for review · 1 update");
+      expect(email?.text).toContain("- 1 chore today: Water the plants");
+      expect(email?.text).toContain("- 1 chore waiting for your review");
+      expect(email?.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
 
-      // Receipts aren't ready for 15 minutes: nothing is asked yet.
-      expect(await checkPushReceipts(jobDeps(), quiet)).toEqual({ checked: 0, deadTokens: 0 });
-      expect(t.push.receiptRequests).toEqual([]);
+      // The link opens the review queue.
+      const link = linkIn(email!)!;
+      const opened = await t.request("POST", "/v1/auth/link", {
+        body: { token: link.slice(link.lastIndexOf("/") + 1) },
+      });
+      expect(opened.json<{ path: string }>().path).toBe("/review");
 
-      advance(minutes(15));
-      const oldTicket = tickets.find((x) => x.expoPushToken === "ExponentPushToken[old]")!;
-      const newTicket = tickets.find((x) => x.expoPushToken === "ExponentPushToken[new]")!;
-      t.push.receiptsById.set(oldTicket.ticketId, { ok: false, unregistered: true });
-      // The new phone's receipt isn't ready yet: its ticket waits for the next check.
-      expect(await checkPushReceipts(jobDeps(), quiet)).toEqual({ checked: 1, deadTokens: 1 });
-      expect((await t.db.pushDevice.findMany()).map((d) => d.expoPushToken)).toEqual([
-        "ExponentPushToken[new]",
-      ]);
-      expect((await t.db.pushTicket.findMany()).map((x) => x.id)).toEqual([newTicket.id]);
+      // A mail app's one-click unsubscribe (a form POST to the header's address).
+      const header = email!.headers!["List-Unsubscribe"]!;
+      const url = new URL(header.slice(1, -1));
+      const res = await t.app.inject({
+        method: "POST",
+        url: `${url.pathname}${url.search}`,
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        payload: "List-Unsubscribe=One-Click",
+      });
+      expect(res.json()).toEqual({ status: "unsubscribed" });
+      const settings = await t.request("GET", f(familyId, "/notification-settings"), {
+        session: await t.refresh(mom),
+      });
+      expect(settings.json<NotificationSettings>().channels).toEqual({ email: false, push: true });
 
-      // A day later, a ticket with no receipt is dropped.
+      // No more daily emails.
+      t.email.clear();
       advance(days(1));
-      expect(await checkPushReceipts(jobDeps(), quiet)).toEqual({ checked: 0, deadTokens: 0 });
-      expect(await t.db.pushTicket.count()).toBe(0);
-      expect(await t.db.pushDevice.count()).toBe(1);
+      await sendDigests(jobDeps(), quiet);
+      expect(t.email.messages).toEqual([]);
+    });
+
+    it("refuses unsubscribe links that weren't made by this server", async () => {
+      const { momMember } = await setup();
+      const res = await t.request(
+        "POST",
+        `/v1/email/unsubscribe?token=${momMember.id}.forgedsignature0123456789abcdef`,
+        { body: {} },
+      );
+      expect(res.statusCode).toBe(400);
+    });
+
+    it("lets a person turn email and browser notifications off in settings", async () => {
+      const { mom, familyId, billy } = await setup();
+      await confirm(mom);
+      await subscribe(mom, "mom");
+      await t.request("PATCH", f(familyId, "/notification-settings"), {
+        session: mom,
+        body: { channels: { email: false, push: false } },
+      });
+      // Something waiting for Mom's review, so her digest would have content.
+      await choreFor(mom, familyId, billy);
+      t.email.clear();
+      advance(minutes(90));
+      await sendDigests(jobDeps(), quiet);
+      expect(sentTo("mom")).toEqual([]);
+      expect(t.email.messages).toEqual([]);
+    });
+
+    it("forgets browsers the push service says are gone", async () => {
+      const { mom, familyId, billy, billySession } = await setup();
+      await subscribe(billySession, "gone");
+      await subscribe(billySession, "still-here");
+      t.push.gone.add(endpoint("gone"));
+      await choreFor(mom, familyId, billy);
+      advance(minutes(90));
+      await sendDigests(jobDeps(), quiet);
+      expect((await t.db.pushSubscription.findMany()).map((s) => s.endpoint)).toEqual([
+        endpoint("still-here"),
+      ]);
+      expect(sentTo("still-here")).toHaveLength(1);
     });
   });
 });

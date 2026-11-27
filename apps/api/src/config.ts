@@ -31,8 +31,6 @@ const envSchema = z.object({
   // The web sign-in cookie is Secure (https only) unless this is "false".
   // Defaults to true in production and false in development (http://localhost).
   COOKIE_SECURE: z.enum(["true", "false"]).optional(),
-  // Optional: Expo's push security token, if "enhanced push security" is on for the project.
-  EXPO_ACCESS_TOKEN: z.string().optional(),
   // RevenueCat (subscriptions). The secret API key reads a family's Pro status;
   // the webhook value is the Authorization header RevenueCat sends with events.
   // Both are required in production; in development, without them nobody is
@@ -45,6 +43,13 @@ const envSchema = z.object({
   // (GET /v1/dev/outbox); production requires one.
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Trevana Family <hello@trevana.app>"),
+  // The API's own public address: the one-click unsubscribe link in emails points here.
+  API_URL: z.url().default("http://localhost:3000"),
+  // Browser notifications (Web Push). Generate a pair with `pnpm --filter @trevana/api push:keys`.
+  // Unset in development: browsers can't subscribe and nothing is pushed. Required in production.
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default("mailto:hello@trevana.app"),
 });
 
 export interface StorageConfig {
@@ -77,7 +82,6 @@ export interface AppConfig {
   refreshTokenTtlDays: number;
   inviteTtlDays: number;
   storage: StorageConfig;
-  expoAccessToken?: string;
   /** Fastify's trustProxy: false, true, or the number of proxy hops. */
   trustProxy: boolean | number;
   /** Whether the web refresh-token cookie is marked Secure. */
@@ -97,6 +101,10 @@ export interface AppConfig {
     /** Unset: emails go to the in-memory dev outbox (never in production). */
     resendApiKey?: string;
   };
+  /** The API's public address, without a trailing slash. */
+  apiUrl: string;
+  /** Web Push keys; unset means browser notifications aren't set up. */
+  push?: { publicKey: string; privateKey: string; subject: string };
   /** Development helpers such as GET /v1/dev/outbox. Never on in production. */
   devTools: boolean;
 }
@@ -166,6 +174,12 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
   if (!e.APP_URL.startsWith("https://")) {
     problems.push("  APP_URL: set the web app's https address (e.g. https://trevana.app)");
   }
+  if (!e.API_URL.startsWith("https://")) {
+    problems.push("  API_URL: set the API's https address (e.g. https://api.trevana.app)");
+  }
+  if (!e.VAPID_PUBLIC_KEY || !e.VAPID_PRIVATE_KEY) {
+    problems.push("  VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY: set the Web Push keys (pnpm push:keys)");
+  }
   if (!e.RESEND_API_KEY) {
     problems.push("  RESEND_API_KEY: set Resend's API key (sign-in links and daily emails)");
   }
@@ -230,7 +244,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       from: e.EMAIL_FROM,
       ...(e.RESEND_API_KEY && { resendApiKey: e.RESEND_API_KEY }),
     },
+    apiUrl: e.API_URL.replace(/\/+$/, ""),
+    ...(e.VAPID_PUBLIC_KEY &&
+      e.VAPID_PRIVATE_KEY && {
+        push: {
+          publicKey: e.VAPID_PUBLIC_KEY,
+          privateKey: e.VAPID_PRIVATE_KEY,
+          subject: e.VAPID_SUBJECT,
+        },
+      }),
     devTools: !production,
-    ...(e.EXPO_ACCESS_TOKEN && { expoAccessToken: e.EXPO_ACCESS_TOKEN }),
   };
 }

@@ -1,10 +1,11 @@
 /**
- * Notifications: writing them (`notify`), the inbox, settings, and devices.
+ * Notifications: writing them (`notify`), the inbox, settings, browser push
+ * subscriptions, and unsubscribing from emails.
  *
  * `notify` is the only way a notification is created. It writes inbox rows
  * in the caller's transaction and sends nothing: pushes go out from the
  * background jobs (jobs/notifications.ts), instantly or in the daily digest,
- * per each person's settings. The person who caused an event is never
+ * by browser notification and email, per each person's settings. The person who caused an event is never
  * notified about it.
  */
 import type {
@@ -12,7 +13,7 @@ import type {
   MarkReadBody,
   Notification as NotificationDto,
   NotificationSettings,
-  RegisterDeviceBody,
+  PushSubscriptionBody,
   UpdateNotificationSettingsBody,
 } from "@trevana/contracts";
 import {
@@ -25,6 +26,8 @@ import {
 } from "@trevana/domain";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
+import { badRequest } from "../../errors.js";
+import { readUnsubscribeToken } from "../../lib/unsubscribe.js";
 import type { Notification, Prisma } from "../../generated/prisma/client.js";
 import { decodeCursor, encodeCursor } from "../../lib/cursor.js";
 import { requireMember } from "../access.js";
@@ -173,6 +176,7 @@ function toSettings(stored: unknown): NotificationSettings {
     byType: Object.fromEntries(
       NOTIFICATION_TYPES.map((type) => [type, deliveryFor(type, prefs)]),
     ) as NotificationSettings["byType"],
+    channels: prefs.channels,
   };
 }
 
@@ -198,31 +202,52 @@ export async function updateSettings(
     quietStart: body.quietStart ?? current.quietStart,
     quietEnd: body.quietEnd ?? current.quietEnd,
     byType: { ...current.byType, ...body.byType },
+    channels: { ...current.channels, ...body.channels },
   };
   await deps.db.membership.update({ where: { id: member.id }, data: { notificationPrefs: next } });
   return toSettings(next);
 }
 
-// Devices (per signed-in user, not per family)
+// Browser push subscriptions (per signed-in user, not per family)
 
-export async function registerDevice(
+/**
+ * Saves this browser's subscription for the signed-in user. A browser has one
+ * subscription; if someone else signs in on it, it moves to them.
+ */
+export async function savePushSubscription(
   deps: Deps,
   userId: string,
-  body: RegisterDeviceBody,
+  body: PushSubscriptionBody,
 ): Promise<void> {
-  // A token belongs to one phone; if someone else signs in on it, it moves to them.
-  await deps.db.pushDevice.upsert({
-    where: { expoPushToken: body.expoPushToken },
-    create: {
-      userId,
-      expoPushToken: body.expoPushToken,
-      platform: body.platform,
-      lastSeenAt: deps.now(),
-    },
-    update: { userId, platform: body.platform, lastSeenAt: deps.now() },
+  const now = deps.now();
+  const keys = { p256dh: body.keys.p256dh, auth: body.keys.auth };
+  await deps.db.pushSubscription.upsert({
+    where: { endpoint: body.endpoint },
+    create: { userId, endpoint: body.endpoint, ...keys, createdAt: now, lastSeenAt: now },
+    update: { userId, ...keys, lastSeenAt: now },
   });
 }
 
-export async function unregisterDevice(deps: Deps, userId: string, token: string): Promise<void> {
-  await deps.db.pushDevice.deleteMany({ where: { expoPushToken: token, userId } });
+export async function removePushSubscription(
+  deps: Deps,
+  userId: string,
+  endpoint: string,
+): Promise<void> {
+  await deps.db.pushSubscription.deleteMany({ where: { endpoint, userId } });
+}
+
+// Unsubscribing from emails (from a link in one; no sign-in needed)
+
+/** Turns daily and instant emails off for the membership the token is for. */
+export async function unsubscribeEmail(deps: Deps, token: string): Promise<void> {
+  const membershipId = readUnsubscribeToken(deps.config, token);
+  const member = membershipId
+    ? await deps.db.membership.findUnique({ where: { id: membershipId } })
+    : null;
+  if (!member) throw badRequest("INVALID_TOKEN", "This unsubscribe link doesn't work.");
+  const current = resolvePrefs(member.notificationPrefs);
+  await deps.db.membership.update({
+    where: { id: member.id },
+    data: { notificationPrefs: { ...current, channels: { ...current.channels, email: false } } },
+  });
 }

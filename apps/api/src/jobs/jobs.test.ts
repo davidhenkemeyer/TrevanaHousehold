@@ -135,8 +135,15 @@ describe("background jobs", () => {
           db: t.db,
           storage: t.storage,
           push: t.push,
+          email: t.email,
           now: () => clock,
-          config: { databaseUrl: testDatabaseUrl(), photoRetentionDays: 90 },
+          config: {
+            databaseUrl: testDatabaseUrl(),
+            photoRetentionDays: 90,
+            appUrl: "http://localhost:8081",
+            apiUrl: "http://localhost:3000",
+            jwtSecret: "test-secret-that-is-at-least-32-characters-long",
+          },
         },
         t.app.log,
         { schema: "pgboss_test" },
@@ -150,7 +157,6 @@ describe("background jobs", () => {
             [JOBS.cleanUpPhotos.name, JOBS.cleanUpPhotos.cron],
             [JOBS.sendInstant.name, JOBS.sendInstant.cron],
             [JOBS.sendDigests.name, JOBS.sendDigests.cron],
-            [JOBS.checkPushReceipts.name, JOBS.checkPushReceipts.cron],
           ].sort(),
         );
       } finally {

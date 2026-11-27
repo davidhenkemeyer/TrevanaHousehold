@@ -86,6 +86,19 @@ export const NOTIFICATION_INFO: Record<
   },
 };
 
+/**
+ * How things reach someone, besides the in-app inbox (which always has
+ * everything). Each is on by default but only applies where it can:
+ *   - email: the daily digest by email (and, for parents without browser
+ *     notifications, instant alerts), only to a confirmed address;
+ *   - push: browser notifications, on each browser that turned them on.
+ * (Texts, a Pro feature, arrive in Step 13 part 5.)
+ */
+export interface NotificationChannels {
+  email: boolean;
+  push: boolean;
+}
+
 export interface NotificationPrefs {
   /** Local time of the daily digest, "HH:MM". */
   digestTime: PlainTime;
@@ -94,6 +107,7 @@ export interface NotificationPrefs {
   quietEnd: PlainTime;
   /** Per-kind choices; anything missing uses the kind's default. */
   byType: Partial<Record<NotificationType, Delivery>>;
+  channels: NotificationChannels;
 }
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
@@ -101,6 +115,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   quietStart: "21:00",
   quietEnd: "07:00",
   byType: {},
+  channels: { email: true, push: true },
 };
 
 /**
@@ -121,12 +136,58 @@ export function resolvePrefs(stored: unknown): NotificationPrefs {
       byType[type] = value as Delivery;
     }
   }
+  const rawChannels = (
+    raw.channels && typeof raw.channels === "object" ? raw.channels : {}
+  ) as Record<string, unknown>;
+  const flag = (value: unknown, fallback: boolean) =>
+    typeof value === "boolean" ? value : fallback;
   return {
     digestTime: time(raw.digestTime, DEFAULT_NOTIFICATION_PREFS.digestTime),
     quietStart: time(raw.quietStart, DEFAULT_NOTIFICATION_PREFS.quietStart),
     quietEnd: time(raw.quietEnd, DEFAULT_NOTIFICATION_PREFS.quietEnd),
     byType,
+    channels: {
+      email: flag(rawChannels.email, DEFAULT_NOTIFICATION_PREFS.channels.email),
+      push: flag(rawChannels.push, DEFAULT_NOTIFICATION_PREFS.channels.push),
+    },
   };
+}
+
+/**
+ * The app screen a notification opens (a path allowed by isLinkPath):
+ * its chore, the review queue for a reward request, or the inbox.
+ */
+export function notificationPath(data: unknown): string {
+  const d = (data && typeof data === "object" ? data : {}) as Record<string, unknown>;
+  if (typeof d.instanceId === "string" && /^[0-9a-f-]{36}$/.test(d.instanceId)) {
+    return `/chore/${d.instanceId}`;
+  }
+  if (typeof d.redemptionId === "string") return "/review";
+  return "/notifications";
+}
+
+/**
+ * Browser push services a subscription may point at. The server sends a
+ * request to every subscription's endpoint, so anything else (an internal
+ * address, someone's own server) is refused when a browser registers.
+ */
+export const PUSH_SERVICE_HOSTS: readonly string[] = [
+  "fcm.googleapis.com", // Chrome, Edge on Android, most Chromium browsers
+  "updates.push.services.mozilla.com", // Firefox
+  "web.push.apple.com", // Safari, and iPhone home-screen apps
+  ".notify.windows.com", // Edge on Windows
+  ".push.apple.com",
+];
+
+export function isPushServiceEndpoint(endpoint: string): boolean {
+  // https://<host>/<path>: no user info, no port (the domain package has no
+  // URL class, so this pattern does the parsing, strictly).
+  const match = /^https:\/\/([a-z0-9.-]+)\/[^\s]*$/i.exec(endpoint);
+  if (!match?.[1]) return false;
+  const host = match[1].toLowerCase();
+  return PUSH_SERVICE_HOSTS.some((allowed) =>
+    allowed.startsWith(".") ? host.endsWith(allowed) : host === allowed,
+  );
 }
 
 export function deliveryFor(type: NotificationType, prefs: NotificationPrefs): Delivery {
@@ -237,6 +298,14 @@ export interface DigestSummary {
   rewardRequests: number;
   /** Other news since the last digest (approvals, badges, ...). */
   updates: number;
+  /** For the email: the names behind the counts (a few of each). */
+  choreNames?: string[];
+  tryAgainNames?: string[];
+}
+
+/** Where the digest's link opens: the review queue when a parent has things waiting there. */
+export function digestPath(s: Pick<DigestSummary, "waitingForReview" | "rewardRequests">): string {
+  return s.waitingForReview > 0 || s.rewardRequests > 0 ? "/review" : "/";
 }
 
 /** One morning message, or null when there's nothing to say (no push on an empty day). */

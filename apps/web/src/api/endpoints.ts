@@ -15,7 +15,8 @@ import type {
   CorrectionBody,
   Inbox,
   NotificationSettings,
-  RegisterDeviceBody,
+  PushPublicKey,
+  PushSubscriptionBody,
   UpdateNotificationSettingsBody,
   CreateGoalBody,
   FamilyGoal,
@@ -220,10 +221,20 @@ export function createApi(http: HttpClient) {
       http.request<NotificationSettings>("GET", `${f(familyId)}/notification-settings`),
     updateNotificationSettings: (familyId: string, body: UpdateNotificationSettingsBody) =>
       http.request<NotificationSettings>("PATCH", `${f(familyId)}/notification-settings`, body),
-    registerDevice: (body: RegisterDeviceBody) =>
-      http.request<void>("POST", "/v1/me/devices", body),
-    unregisterDevice: (token: string) =>
-      http.request<void>("DELETE", `/v1/me/devices/${encodeURIComponent(token)}`),
+    // Browser notifications (Web Push) and email unsubscribe
+    pushPublicKey: () =>
+      http.request<PushPublicKey>("GET", "/v1/push/public-key", undefined, { auth: false }),
+    savePushSubscription: (body: PushSubscriptionBody) =>
+      http.request<void>("POST", "/v1/me/push-subscriptions", body),
+    removePushSubscription: (endpoint: string) =>
+      http.request<void>("DELETE", "/v1/me/push-subscriptions", { endpoint }),
+    unsubscribeEmail: (token: string) =>
+      http.request<{ status: "unsubscribed" }>(
+        "POST",
+        `/v1/email/unsubscribe${query({ token })}`,
+        {},
+        { auth: false },
+      ),
 
     // Job board: open jobs the viewer can claim (claim/release go through `act`)
     jobBoard: (familyId: string) => http.request<JobBoard>("GET", `${f(familyId)}/job-board`),

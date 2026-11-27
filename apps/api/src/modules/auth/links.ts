@@ -25,6 +25,7 @@ import {
   signInLinkEmail,
   verifyEmailEmail,
 } from "@trevana/domain";
+import type { AppConfig } from "../../config.js";
 import type { Deps } from "../../deps.js";
 import { AppError, notFound, unauthorized } from "../../errors.js";
 import { randomToken, sha256 } from "../../lib/secrets.js";
@@ -39,7 +40,7 @@ const HOUR_MS = 60 * 60_000;
 
 /** Creates a link and returns its full URL (https://trevana.app/go/<token>). */
 export async function createLink(
-  deps: Pick<Deps, "config">,
+  deps: { config: Pick<AppConfig, "appUrl"> },
   db: LinkDb,
   input: { userId: string; purpose: LinkPurpose; path: string },
   now: Date,

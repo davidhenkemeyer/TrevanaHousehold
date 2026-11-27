@@ -6,13 +6,17 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db.js";
 import { type RunningJobs, startJobs } from "./jobs/index.js";
-import { createExpoPush } from "./lib/push/expo.js";
+import { createEmailSender, createPushSender } from "./lib/senders.js";
 import { createS3Storage } from "./lib/storage/s3.js";
 
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
 const storage = createS3Storage(config.storage);
-const app = await buildApp({ config, db, storage });
+// One of each, shared by the API and its jobs (in development, so the dev
+// outbox shows the jobs' emails too).
+const email = createEmailSender(config);
+const push = createPushSender(config);
+const app = await buildApp({ config, db, storage, email, push });
 let jobs: RunningJobs | undefined;
 
 const shutdown = async (signal: string) => {
@@ -36,10 +40,7 @@ try {
       );
   }
   if (config.runJobs) {
-    jobs = await startJobs(
-      { config, db, storage, push: createExpoPush(config.expoAccessToken), now: () => new Date() },
-      app.log,
-    );
+    jobs = await startJobs({ config, db, storage, push, email, now: () => new Date() }, app.log);
   }
   await app.listen({ port: config.port, host: config.host });
 } catch (error) {

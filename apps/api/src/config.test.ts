@@ -25,6 +25,9 @@ describe("production configuration", () => {
     REVENUECAT_WEBHOOK_AUTH: "Bearer a-long-webhook-secret",
     APP_URL: "https://trevana.app/",
     RESEND_API_KEY: "re_example",
+    API_URL: "https://api.trevana.app",
+    VAPID_PUBLIC_KEY: "BPublicKeyExample",
+    VAPID_PRIVATE_KEY: "privateKeyExample",
   };
 
   it("accepts a complete production setup", () => {
@@ -39,6 +42,12 @@ describe("production configuration", () => {
     expect(config.appUrl).toBe("https://trevana.app");
     expect(config.email.resendApiKey).toBe("re_example");
     expect(config.devTools).toBe(false);
+    expect(config.apiUrl).toBe("https://api.trevana.app");
+    expect(config.push).toEqual({
+      publicKey: "BPublicKeyExample",
+      privateKey: "privateKeyExample",
+      subject: "mailto:hello@trevana.app",
+    });
   });
 
   it("refuses development defaults and missing settings, listing every problem", () => {
@@ -53,8 +62,12 @@ describe("production configuration", () => {
         REVENUECAT_WEBHOOK_AUTH: undefined,
         APP_URL: "http://trevana.app",
         RESEND_API_KEY: undefined,
+        API_URL: "http://api.trevana.app",
+        VAPID_PRIVATE_KEY: undefined,
       });
     expect(run).toThrow(/JWT_SECRET/);
+    expect(run).toThrow(/API_URL/);
+    expect(run).toThrow(/VAPID_PUBLIC_KEY/);
     expect(run).toThrow(/APP_URL/);
     expect(run).toThrow(/RESEND_API_KEY/);
     expect(run).toThrow(/REVENUECAT_SECRET_KEY/);

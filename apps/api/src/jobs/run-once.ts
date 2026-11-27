@@ -1,14 +1,14 @@
 /**
  * Runs one job immediately, without the scheduler. For local development and
- * operations: `pnpm --filter @trevana/api job:plan`, `job:mark-late`, or `job:cleanup-photos`.
+ * operations: `pnpm --filter @trevana/api job:plan`, `job:mark-late`, `job:cleanup-photos`, `job:send-instant`, or `job:send-digests`.
  */
 import pino from "pino";
 import { loadConfig } from "../config.js";
 import { createDb } from "../db.js";
-import { createExpoPush } from "../lib/push/expo.js";
+import { createEmailSender, createPushSender } from "../lib/senders.js";
 import { createRevenueCatBilling } from "../lib/billing/revenuecat.js";
 import { createS3Storage } from "../lib/storage/s3.js";
-import { checkPushReceipts, sendDigests, sendInstantNotifications } from "./notifications.js";
+import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
@@ -21,7 +21,8 @@ const deps = {
   config,
   db,
   storage: createS3Storage(config.storage),
-  push: createExpoPush(config.expoAccessToken),
+  push: createPushSender(config),
+  email: createEmailSender(config),
   billing: createRevenueCatBilling(config.billing.revenueCatSecretKey),
   now: () => new Date(),
 };
@@ -52,11 +53,9 @@ try {
     console.log({ sent: await sendInstantNotifications(deps, log) });
   } else if (job === "send-digests") {
     console.log({ digests: await sendDigests(deps, log) });
-  } else if (job === "check-push-receipts") {
-    console.log(await checkPushReceipts(deps, log));
   } else {
     console.error(
-      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | check-push-receipts | storage-setup>",
+      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup>",
     );
     process.exitCode = 1;
   }

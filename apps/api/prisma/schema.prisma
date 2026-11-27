@@ -21,7 +21,7 @@ enum Role {
 /// created by a parent have neither and are reached by switching profiles on a
 /// family device (see Membership.pinHash).
 model User {
-  id           String   @id @default(uuid(7)) @db.Uuid
+  id              String    @id @default(uuid(7)) @db.Uuid
   /// Stored trimmed and lowercased. Null for kid profiles.
   email           String?   @unique
   /// When the email address was confirmed (by a link sent to it). Daily emails go only to confirmed addresses.
@@ -32,11 +32,11 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  memberships   Membership[]
-  refreshTokens RefreshToken[]
-  invitesSent   Invite[]       @relation("InviteCreatedBy")
-  pushDevices   PushDevice[]
-  messageLinks  MessageLink[]
+  memberships       Membership[]
+  refreshTokens     RefreshToken[]
+  invitesSent       Invite[]           @relation("InviteCreatedBy")
+  pushSubscriptions PushSubscription[]
+  messageLinks      MessageLink[]
 }
 
 /// See packages/domain/src/links.ts.
@@ -207,19 +207,6 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-}
-
-/// A push Expo accepted, waiting for its delivery receipt (ready after about
-/// 15 minutes, kept by Expo for a day). The receipt can report that the
-/// phone's token is dead, which the immediate response doesn't always know.
-model PushTicket {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  /// Expo's receipt id.
-  ticketId      String   @unique
-  expoPushToken String
-  createdAt     DateTime
-
-  @@index([createdAt])
 }
 
 /// A one-time code that signs a kid's own phone in to their profile, so a
@@ -683,14 +670,19 @@ model Notification {
   @@index([pushedAt, digestedAt])
 }
 
-/// A phone that receives push notifications for a user (Expo push token).
-/// Shared family devices don't register.
-model PushDevice {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  userId        String   @db.Uuid
-  expoPushToken String   @unique
-  platform      String
-  lastSeenAt    DateTime
+/// A browser that receives notifications for a user (Web Push). One browser
+/// has one subscription; if someone else signs in there, it moves to them.
+/// Shared family devices don't subscribe.
+model PushSubscription {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @db.Uuid
+  /// The browser push service's address for this browser (an allowed host; see isPushServiceEndpoint).
+  endpoint   String   @unique
+  /// The browser's keys for encrypting messages to it.
+  p256dh     String
+  auth       String
+  createdAt  DateTime
+  lastSeenAt DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

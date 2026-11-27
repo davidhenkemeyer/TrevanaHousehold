@@ -673,6 +673,12 @@ test("notifications: the inbox and per-kind settings", async ({ page }) => {
   // His settings: kids don't see parent-only kinds; "Approved" can be turned off.
   await button(page, "Notification settings").click();
   await expect(text(page, "When someone hands in a chore")).toBeHidden();
+  // How they reach him: kids have no email; this device's notifications have a
+  // switch (the local API has no Web Push keys, and says so).
+  await expect(text(page, "How you get them", true)).toBeVisible();
+  await expect(text(page, "Daily email", true)).toBeHidden();
+  await expect(text(page, "Notifications on this device", true)).toBeVisible();
+  await expect(text(page, "Notifications aren't set up on this server yet.")).toBeVisible();
   await button(page, "When your chore is approved: Off").click();
   await expect(
     visible(page.getByRole("button", { name: "When your chore is approved: Off" })),
@@ -878,4 +884,46 @@ test("one-tap links: confirm the email, then sign in from an emailed link", asyn
   ).toBeVisible();
   await shot(other, "91-used-link");
   await other.close();
+});
+
+test("email settings: confirmed parents control the daily email; bad unsubscribe links explain", async ({
+  page,
+}) => {
+  const email = `e2e-mail-${Date.now()}@example.com`;
+  await page.goto("/");
+  await text(page, "New here? Create a family account").click();
+  await field(page, "Your name").fill("Mom");
+  await field(page, "Email").fill(email);
+  await field(page, "Password (at least 8 characters)").fill("correct horse battery");
+  await button(page, "Create account").click();
+  await field(page, "Family name").fill("The Mailers");
+  await button(page, "Create family").click();
+  await button(page, "Skip").click(); // kids
+  await button(page, "Skip").click(); // rooms
+  await button(page, "Skip").click(); // rewards
+  await button(page, "Invite the other parent").click();
+
+  // Unconfirmed: the daily email can't be turned on yet.
+  await visible(page.getByRole("tab", { name: /Me/ })).click();
+  await button(page, "Notifications").click();
+  await button(page, "Notification settings").click();
+  await expect(text(page, "Confirm your email address first", false)).toBeVisible();
+
+  // Confirmed (the sign-up email's link): it's on, and can be switched off.
+  await page.goto(await emailedLink(email));
+  await expect(text(page, "Hi Mom!", true)).toBeVisible();
+  await visible(page.getByRole("tab", { name: /Me/ })).click();
+  await button(page, "Notifications").click();
+  await button(page, "Notification settings").click();
+  await expect(text(page, `A short summary each morning to ${email}.`)).toBeVisible();
+  const toggle = visible(page.getByRole("switch", { name: "Daily email" }));
+  await expect(toggle).toBeChecked();
+  await shot(page, "92-delivery-settings");
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+
+  // An unsubscribe link that isn't real says so, and how to turn emails off.
+  await page.goto("/unsubscribe?token=0195f3a2-7b1c-7d4e-8f00-123456789abc.forged-signature-000");
+  await expect(text(page, "This link didn't work", true)).toBeVisible();
+  await expect(text(page, "This unsubscribe link doesn't work.", false)).toBeVisible();
 });

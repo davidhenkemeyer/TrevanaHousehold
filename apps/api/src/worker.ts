@@ -7,7 +7,7 @@ import pino from "pino";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db.js";
 import { startJobs } from "./jobs/index.js";
-import { createExpoPush } from "./lib/push/expo.js";
+import { createEmailSender, createPushSender } from "./lib/senders.js";
 import { createS3Storage } from "./lib/storage/s3.js";
 
 const config = loadConfig();
@@ -18,7 +18,8 @@ const jobs = await startJobs(
     config,
     db,
     storage: createS3Storage(config.storage),
-    push: createExpoPush(config.expoAccessToken),
+    push: createPushSender(config),
+    email: createEmailSender(config),
     now: () => new Date(),
   },
   log,

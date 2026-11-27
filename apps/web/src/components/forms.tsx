@@ -225,11 +225,14 @@ export function ToggleRow({
   hint,
   value,
   onChange,
+  disabled = false,
 }: {
   label: string;
   hint?: string;
   value: boolean;
   onChange: (value: boolean) => void;
+  /** Shown but can't be changed (the hint should say why). */
+  disabled?: boolean;
 }) {
   return (
     <View style={styles.stepperRow}>
@@ -245,6 +248,7 @@ export function ToggleRow({
         accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
+        disabled={disabled}
         trackColor={{ true: colors.primary, false: colors.border }}
         thumbColor={colors.surface}
       />

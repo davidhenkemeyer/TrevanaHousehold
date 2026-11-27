@@ -1,37 +1,35 @@
 /**
- * Push delivery, behind an interface so jobs stay testable: the real one uses
- * Expo's push service (expo.ts), tests use an in-memory fake (test/fakePush.ts).
- * Pushes are only ever sent from background jobs, never inside a request.
+ * Browser notifications (Web Push), behind an interface so jobs stay
+ * testable: the real one is webpush.ts, tests use an in-memory fake
+ * (test/fakePush.ts). Pushes are only ever sent from background jobs.
  */
+
+/** Where to send: a browser's push subscription. */
+export interface PushTarget {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
 export interface PushMessage {
-  /** An Expo push token. */
-  to: string;
+  to: PushTarget;
   title: string;
   body: string;
-  /** Read by the app when the notification is tapped. */
-  data?: Record<string, unknown>;
+  /** The app path to open when it's tapped, e.g. "/review" (see public/sw.js). */
+  url: string;
+  /** Notifications with the same tag replace each other (e.g. one digest a day). */
+  tag?: string;
 }
 
 export interface PushResult {
-  to: string;
+  endpoint: string;
   ok: boolean;
-  /** The token no longer works (app uninstalled, token revoked): forget it. */
-  unregistered: boolean;
-  /** When accepted: the id of the delivery receipt to check later. */
-  ticketId?: string;
-}
-
-export interface PushReceipt {
-  ok: boolean;
-  /** Apple or Google says the token is dead. */
-  unregistered: boolean;
+  /** The subscription no longer exists (404/410): forget it. */
+  gone: boolean;
 }
 
 export interface PushSender {
+  /** The VAPID public key browsers subscribe with; null when push isn't set up. */
+  readonly publicKey: string | null;
   send(messages: readonly PushMessage[]): Promise<PushResult[]>;
-  /**
-   * Delivery receipts by ticket id. Receipts that aren't ready yet (or have
-   * expired) are missing from the result.
-   */
-  receipts(ticketIds: readonly string[]): Promise<Record<string, PushReceipt>>;
 }

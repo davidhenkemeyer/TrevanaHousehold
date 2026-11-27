@@ -17,11 +17,10 @@ import type { Db } from "./db.js";
 import type { Deps } from "./deps.js";
 import { registerErrorHandling } from "./errors.js";
 import { createAccessTokenService } from "./lib/accessTokens.js";
-import { createExpoPush } from "./lib/push/expo.js";
 import { createRevenueCatBilling } from "./lib/billing/revenuecat.js";
 import type { Billing } from "./lib/billing/types.js";
-import { type Outbox, createOutbox } from "./lib/email/outbox.js";
-import { createResendEmail } from "./lib/email/resend.js";
+import type { Outbox } from "./lib/email/outbox.js";
+import { createEmailSender, createPushSender } from "./lib/senders.js";
 import type { EmailSender } from "./lib/email/types.js";
 import { devRoutes } from "./modules/dev/routes.js";
 
@@ -35,7 +34,7 @@ import { choreRoutes } from "./modules/chores/routes.js";
 import { instanceRoutes } from "./modules/instances/routes.js";
 import { pairingPublicRoutes, pairingRoutes } from "./modules/pairing/routes.js";
 import { reviewRoutes } from "./modules/reviews/routes.js";
-import { notificationRoutes } from "./modules/notifications/routes.js";
+import { notificationPublicRoutes, notificationRoutes } from "./modules/notifications/routes.js";
 import { progressRoutes } from "./modules/progress/routes.js";
 import { rewardRoutes } from "./modules/rewards/routes.js";
 import { familyRoutes } from "./modules/families/routes.js";
@@ -48,18 +47,12 @@ export interface BuildAppOptions {
   now?: () => Date;
   /** Default: S3-compatible storage from config.storage. Tests pass an in-memory fake. */
   storage?: PhotoStorage;
-  /** Default: Expo push. Tests pass an in-memory fake. */
+  /** Default: Web Push (or nothing, without VAPID keys). Tests pass an in-memory fake. */
   push?: PushSender;
   /** Default: RevenueCat. Tests pass an in-memory fake. */
   billing?: Billing;
   /** Default: Resend when a key is set, else the in-memory dev outbox. Tests pass an outbox. */
   email?: EmailSender;
-}
-
-function defaultEmail(config: AppConfig): EmailSender {
-  const { resendApiKey, from } = config.email;
-  // loadConfig requires a key in production, so the outbox is development-only.
-  return resendApiKey ? createResendEmail({ apiKey: resendApiKey, from }) : createOutbox();
 }
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
@@ -69,9 +62,9 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     db,
     accessTokens: createAccessTokenService(config.jwtSecret, config.accessTokenTtlSeconds),
     storage: options.storage ?? createS3Storage(config.storage),
-    push: options.push ?? createExpoPush(config.expoAccessToken),
+    push: options.push ?? createPushSender(config),
     billing: options.billing ?? createRevenueCatBilling(config.billing.revenueCatSecretKey),
-    email: options.email ?? defaultEmail(config),
+    email: options.email ?? createEmailSender(config),
     now: options.now ?? (() => new Date()),
   };
 
@@ -145,6 +138,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await v1.register(rewardRoutes, { deps });
       await v1.register(progressRoutes, { deps });
       await v1.register(notificationRoutes, { deps });
+      await v1.register(notificationPublicRoutes, { deps });
       await v1.register(billingRoutes, { deps });
       await v1.register(billingWebhookRoutes, { deps });
       // Development only: read emails the outbox kept instead of sending.

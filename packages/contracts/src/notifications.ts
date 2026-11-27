@@ -1,8 +1,9 @@
 /**
- * Notifications: the in-app inbox, per-person settings, and registering a
- * phone for push. Pushes themselves are sent by the server's background jobs.
+ * Notifications: the in-app inbox, per-person settings, browser push
+ * subscriptions, and unsubscribing from emails. Pushes and emails themselves
+ * are sent by the server's background jobs.
  */
-import { DELIVERIES, NOTIFICATION_TYPES } from "@trevana/domain";
+import { DELIVERIES, NOTIFICATION_TYPES, isPushServiceEndpoint } from "@trevana/domain";
 import { z } from "zod";
 import { idSchema, isoDateTimeSchema } from "./common.js";
 
@@ -38,6 +39,8 @@ export const markReadBodySchema = z.strictObject({
 });
 export type MarkReadBody = z.infer<typeof markReadBodySchema>;
 
+const channelsSchema = z.object({ email: z.boolean(), push: z.boolean() });
+
 const byTypeSchema = z.partialRecord(z.enum(NOTIFICATION_TYPES), z.enum(DELIVERIES));
 
 export const notificationSettingsSchema = z.object({
@@ -46,6 +49,8 @@ export const notificationSettingsSchema = z.object({
   quietEnd: timeSchema,
   /** Every kind, with this person's choice (or its default). */
   byType: z.record(z.enum(NOTIFICATION_TYPES), z.enum(DELIVERIES)),
+  /** Email (to a confirmed address) and browser notifications (where turned on). */
+  channels: channelsSchema,
 });
 export type NotificationSettings = z.infer<typeof notificationSettingsSchema>;
 
@@ -55,15 +60,32 @@ export const updateNotificationSettingsBodySchema = z.strictObject({
   quietEnd: timeSchema.optional(),
   /** Only the kinds being changed. */
   byType: byTypeSchema.optional(),
+  channels: channelsSchema.partial().optional(),
 });
 export type UpdateNotificationSettingsBody = z.infer<typeof updateNotificationSettingsBodySchema>;
 
-export const registerDeviceBodySchema = z.strictObject({
-  expoPushToken: z
+/** A browser's push subscription (PushSubscription.toJSON() in the browser). */
+export const pushSubscriptionBodySchema = z.strictObject({
+  endpoint: z
     .string()
-    .max(200)
-    .regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, "Not an Expo push token"),
-  platform: z.enum(["ios", "android"]),
+    .max(1000)
+    .refine(isPushServiceEndpoint, "Not a browser push service address"),
+  keys: z.object({
+    p256dh: z.string().min(1).max(200),
+    auth: z.string().min(1).max(100),
+  }),
 });
-export type RegisterDeviceBody = z.infer<typeof registerDeviceBodySchema>;
-export const deviceParamsSchema = z.object({ token: z.string().max(200) });
+export type PushSubscriptionBody = z.infer<typeof pushSubscriptionBodySchema>;
+
+export const removePushSubscriptionBodySchema = z.strictObject({
+  endpoint: z.string().max(1000),
+});
+export type RemovePushSubscriptionBody = z.infer<typeof removePushSubscriptionBodySchema>;
+
+/** The server's VAPID public key, for PushManager.subscribe; null when push isn't set up. */
+export const pushPublicKeySchema = z.object({ publicKey: z.string().nullable() });
+export type PushPublicKey = z.infer<typeof pushPublicKeySchema>;
+
+/** One-click unsubscribe from emails (the token is in every email's footer link). */
+export const unsubscribeBodySchema = z.strictObject({ token: z.string().min(10).max(300) });
+export type UnsubscribeBody = z.infer<typeof unsubscribeBodySchema>;

@@ -37,7 +37,7 @@ export interface TestApp {
   db: Db;
   /** In-memory photo storage (reset before each test). */
   storage: FakeStorage;
-  /** In-memory push sender: what jobs would have sent (reset before each test). */
+  /** In-memory Web Push: what jobs would have sent (reset before each test). */
   push: FakePush;
   /** In-memory RevenueCat: set entitlements by family id (reset before each test). */
   billing: FakeBilling;
@@ -95,6 +95,8 @@ export const DEFAULT_CHORE = {
 } as const;
 
 export const PASSWORD = "correct horse battery";
+/** The test server's secret (signs access tokens and unsubscribe links). */
+export const TEST_JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
 /** The Authorization value the test server expects on RevenueCat webhooks. */
 export const WEBHOOK_AUTH = "Bearer test-webhook-secret-0123456789";
 export const minutes = (n: number) => n * 60_000;
@@ -134,7 +136,7 @@ export function useTestApp(): TestApp {
     const config: AppConfig = {
       ...loadConfig({
         DATABASE_URL: testDatabaseUrl(),
-        JWT_SECRET: "test-secret-that-is-at-least-32-characters-long",
+        JWT_SECRET: TEST_JWT_SECRET,
         LOG_LEVEL: "silent",
         REVENUECAT_WEBHOOK_AUTH: WEBHOOK_AUTH,
       }),
@@ -150,9 +152,7 @@ export function useTestApp(): TestApp {
     storage.objects.clear();
     storage.deleted.length = 0;
     push.sent.length = 0;
-    push.receiptsById.clear();
-    push.receiptRequests.length = 0;
-    push.dead.clear();
+    push.gone.clear();
     billing.entitlements.clear();
     billing.lookups.length = 0;
     email.clear();

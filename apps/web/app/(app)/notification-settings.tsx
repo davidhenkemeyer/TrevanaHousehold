@@ -1,5 +1,6 @@
 /**
- * Notification settings (your own): when the daily digest arrives, quiet
+ * Notification settings (your own): how they reach you (the daily email,
+ * and notifications on this device), when the daily digest arrives, quiet
  * hours, and for each kind of notification: right away, in the daily digest,
  * or off (it's still in your inbox either way).
  */
@@ -9,12 +10,14 @@ import { type Delivery, type NotificationType, formatTime12h } from "@trevana/do
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { GradientHeader } from "../../src/components/brand";
-import { BackLink, Section, SelectChip, Stepper } from "../../src/components/forms";
+import { BackLink, Section, SelectChip, Stepper, ToggleRow } from "../../src/components/forms";
 import { Screen, errorMessage } from "../../src/components/Screen";
 import { AppText, ErrorText } from "../../src/components/ui";
 import { minutesToTime, timeToMinutes } from "../../src/features/chores/form";
+import { enablePush, readPushStatus, unregisterPush } from "../../src/features/notifications/push";
+import { PUSH_HINTS, canToggle } from "../../src/features/notifications/pushSupport";
 import { describeType, typesFor } from "../../src/features/notifications/settings";
-import { useApi, useFamily } from "../../src/state/AppProvider";
+import { useApi, useDeviceMode, useFamily, useMe } from "../../src/state/AppProvider";
 import { colors, spacing } from "../../src/theme";
 
 const DELIVERY_OPTIONS: { value: Delivery; label: string }[] = [
@@ -46,6 +49,20 @@ export default function NotificationSettingsScreen() {
   });
   const s = settings.data;
 
+  // Notifications on this device (Web Push): what the browser allows right now.
+  const { deviceMode } = useDeviceMode();
+  const pushKey = ["pushStatus", deviceMode];
+  const push = useQuery({
+    queryKey: pushKey,
+    queryFn: () => readPushStatus(api, deviceMode === "shared"),
+  });
+  const togglePush = useMutation({
+    mutationFn: async (on: boolean) => (on ? enablePush(api) : unregisterPush(api)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: pushKey }),
+  });
+  const pushStatus = push.data ?? "off";
+  const user = useMe().data?.user;
+
   return (
     <Screen
       header={
@@ -57,10 +74,33 @@ export default function NotificationSettingsScreen() {
         </GradientHeader>
       }
     >
-      <ErrorText message={errorMessage(settings.error ?? save.error)} />
+      <ErrorText message={errorMessage(settings.error ?? save.error ?? togglePush.error)} />
       <AppText color={colors.textMuted}>Every notification also appears in your inbox.</AppText>
       {s && (
         <>
+          <Section title="How you get them">
+            {user?.email && (
+              <ToggleRow
+                label="Daily email"
+                hint={
+                  user.emailVerified
+                    ? `A short summary each morning to ${user.email}.`
+                    : "Confirm your email address first (the link we sent you), then daily emails start."
+                }
+                value={s.channels.email && user.emailVerified}
+                disabled={!user.emailVerified}
+                onChange={(on) => save.mutate({ channels: { email: on } })}
+              />
+            )}
+            <ToggleRow
+              label="Notifications on this device"
+              hint={PUSH_HINTS[pushStatus]}
+              value={pushStatus === "on"}
+              disabled={!canToggle(pushStatus) || togglePush.isPending}
+              onChange={(on) => togglePush.mutate(on)}
+            />
+          </Section>
+
           <Section
             title="Daily digest"
             hint="One message a day with your chores and what happened. Nothing is sent on a day with nothing to say."
@@ -91,10 +131,7 @@ export default function NotificationSettingsScreen() {
             />
           </Section>
 
-          <Section
-            title="What to send"
-            hint='"Off" only stops the push; it still shows in your inbox.'
-          >
+          <Section title="What to send" hint='"Off" means it only shows in your inbox.'>
             {typesFor(role ?? "CHILD").map((type: NotificationType) => (
               <View key={type} style={{ gap: spacing.xs }}>
                 <AppText>{describeType(type)}</AppText>

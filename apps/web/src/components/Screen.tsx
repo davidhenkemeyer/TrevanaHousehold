@@ -42,8 +42,11 @@ export function Screen({
 }
 
 /** The API's messages are written for people; show them as-is. */
+/** An error from the app itself whose message is written for people (shown as-is). */
+export class UserFacingError extends Error {}
+
 export function errorMessage(error: unknown): string | null {
   if (!error) return null;
-  if (error instanceof ApiError) return error.message;
+  if (error instanceof ApiError || error instanceof UserFacingError) return error.message;
   return "Something went wrong. Please try again.";
 }

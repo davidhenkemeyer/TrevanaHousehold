@@ -33,9 +33,10 @@ Roadmap Steps 0–10 and 12 are built, tested, and committed, and Step 11 is don
 | 12   | Starter chore list by room and age; 4-step setup; Basic vs Pro with a 14-day trial and RevenueCat; home-screen widgets         | `dd06c6d`, `84f8e83`, `1a1aee2`, `21239f4`, plus docs |
 | 13.1 | Web-only: `apps/mobile` → `apps/web`, native code removed (widgets, Expo push, secure storage); Pro `widgets` → `textMessages` | `032056d`                                             |
 | 13.2 | Installable web app (PWA): manifest and icons, service worker with an offline shell, install card, icon badge                  | `0a157ea`                                             |
-| 13.3 | One-tap sign-in links (`/go/<token>`), "Email me a sign-in link", email confirmation, email via Resend (dev outbox)            | the Step 13 part 3 commit                             |
+| 13.3 | One-tap sign-in links (`/go/<token>`), "Email me a sign-in link", email confirmation, email via Resend (dev outbox)            | `8953097`                                             |
+| 13.4 | Daily email digest (chore names, one-tap link, one-click unsubscribe) and Web Push replacing Expo push; delivery settings      | the Step 13 part 4 commit                             |
 
-Verification for Step 13 part 3: format, lint, typecheck, build, and `export:web` pass; 640 unit and API tests (domain 302, API 238, app 91, contracts 5, tokens 4) and 12 Playwright web tests pass (the new one confirms an email and signs in from emailed links read from the dev outbox, including a fresh browser opening a used link).
+Verification for Step 13 part 4: format, lint, typecheck, build, and `export:web` pass; 655 unit and API tests (domain 308, API 242, app 96, contracts 5, tokens 4) and 13 Playwright web tests pass. Real Web Push was checked by hand: Edge (a normal, non-private profile) subscribed through the app's settings switch, and Microsoft's push service accepted a push from the API's adapter.
 
 Verification for Step 12: format, lint, typecheck, and build pass; 621 unit and API tests (domain 297, API 227, app 88, contracts 5, tokens 4) and 10 Playwright web tests pass. `expo prebuild` generates the Android widget; the iPhone widget target can only be generated on macOS (EAS).
 
@@ -43,7 +44,7 @@ Verification for Step 11: The production Docker image was built and run locally 
 
 ## In progress
 
-- **Step 13 (web-only) is in progress:** parts 1 (web-only cleanup), 2 (PWA), and 3 (one-tap links, email confirmation) are done. Next: (4) email digest and Web Push, (5) texts on Pro, (6) Stripe replaces RevenueCat, (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
+- **Step 13 (web-only) is in progress:** parts 1 (web-only cleanup), 2 (PWA), 3 (one-tap links, email confirmation), and 4 (email digest, Web Push) are done. Next: (5) texts on Pro, (6) Stripe replaces RevenueCat, (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
 - **docs/deploy.md is partly stale:** its EAS, TestFlight, Play, and store-subscription steps no longer apply; it's rewritten in part 7.
 - **Waiting on a decision: R2 or S3 for photos.** Cloudflare R2 doesn't support presigned POST uploads, which the app uses today. Choosing S3 needs no code change. Choosing R2 needs a small switch to presigned PUT (sign the content type and length; the bucket CORS rule already allows PUT).
 
@@ -79,6 +80,7 @@ Verification for Step 11: The production Docker image was built and run locally 
 - **Production mode locally:** `NODE_ENV=production` makes the API refuse development secrets and http URLs. To try the image, use an env file like `apps/api/.env.production.example` with throwaway values and https placeholders, and `host.docker.internal` for local Postgres.
 - **Test families are Pro:** `t.createFamily()` gives each test family a promotional subscription, so feature tests don't depend on the trial. Plan tests pass `{ plan: "TRIAL" | "BASIC" }`.
 - **Old local servers:** stopping a background `pnpm start` can leave the `node` process holding port 3000 (or 8081). End-to-end tests then hit the old build. Check with `netstat -ano | grep :3000` and end that process.
+- **Web Push in tests:** Playwright's usual browser contexts are private windows, where Chromium never allows push; use `chromium.launchPersistentContext` (a normal profile) to try it. The local API has no VAPID keys unless you set them, so the settings screen says notifications aren't set up.
 - **Service worker on localhost:8081:** opening a production build (`pnpm --filter @trevana/web serve`) registers `sw.js` for that origin, and the dev server (`pnpm --filter @trevana/web dev`) uses the same port. If the dev app looks stale, unregister the worker (browser dev tools, Application, Service workers) or use a private window.
 - **Web sign-in cookie:** it's scoped to `/v1/auth`. In browser tools and Playwright, look it up for an `/v1/auth/...` URL, not the API root.
 - **The rules that matter most** (details in CLAUDE.md):
