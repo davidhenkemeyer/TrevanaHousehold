@@ -39,7 +39,7 @@ describe("plans", () => {
         reason: "TRIAL",
         endsAt: new Date(T0.getTime() + days(14)).toISOString(),
         trialUsed: false,
-        features: { photos: true, money: true, widgets: true },
+        features: { photos: true, money: true, textMessages: true },
         limits: { maxKids: null },
       });
 

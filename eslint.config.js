@@ -35,7 +35,7 @@ export default tseslint.config(
   },
   {
     // The Expo app: React rules of hooks, browser globals for the web build.
-    files: ["apps/mobile/**/*.{ts,tsx}"],
+    files: ["apps/web/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     languageOptions: { globals: { ...globals.browser } },
     rules: {

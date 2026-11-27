@@ -3,7 +3,7 @@
  *
  * Basic (free) is the whole core loop for a family of up to 2 parents and
  * 3 kids. Pro adds more members, photo proof, real money, the rewards catalog
- * and job board, the family goal, widgets, and full history. Every new family
+ * and job board, the family goal, daily texts, and full history. Every new family
  * gets a 14-day Pro trial.
  *
  * When Pro ends (trial over or subscription lapsed), nothing is deleted and
@@ -33,8 +33,8 @@ export const PRO_FEATURES = [
   "jobBoard",
   /** The shared family goal. */
   "familyGoal",
-  /** Home-screen widgets. */
-  "widgets",
+  /** The daily digest by text message (email stays free). */
+  "textMessages",
   /** History older than 30 days. */
   "fullHistory",
 ] as const;

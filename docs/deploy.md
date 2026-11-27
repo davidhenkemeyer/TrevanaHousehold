@@ -1,5 +1,7 @@
 # Deploying Trevana Family
 
+> **Being rewritten (Step 13):** Trevana Family is now web-only. The steps below for Expo EAS, TestFlight, Google Play, and the store subscriptions no longer apply; the web app, API, database, and storage steps still do. The full web-only runbook (Stripe, email, texts) arrives with Step 13, part 7.
+
 This runbook covers putting the API, database, photo storage, and web app online, and shipping test builds to phones. The code is ready for every step here; each step needs an account, a payment, or a decision, so it's done by the owner. Steps are in order, and each lists what it produces for the next one.
 
 Recommended setup for the beta (any equivalent works, since the API is a plain container):
@@ -78,7 +80,7 @@ Notes:
 ## 5. Web app (Cloudflare Pages)
 
 1. Create a Pages project connected to the GitHub repository.
-2. Build command: `pnpm install --frozen-lockfile && pnpm --filter @trevana/mobile export:web`. Output directory: `apps/mobile/dist`. Environment: `EXPO_PUBLIC_API_URL=https://api.trevana.app` and `NODE_VERSION=24`.
+2. Build command: `pnpm install --frozen-lockfile && pnpm --filter @trevana/web export:web`. Output directory: `apps/web/dist`. Environment: `EXPO_PUBLIC_API_URL=https://api.trevana.app` and `NODE_VERSION=24`.
 3. Add the custom domain `trevana.app`.
 4. Check: sign up on the web app, reload, and confirm you stay signed in. Deep links like `/chore/<id>` load thanks to `public/_redirects`.
 
@@ -118,7 +120,7 @@ Pro is $4.99 a month or $34.99 a year. The 14-day trial is the app's own, so don
 
 ## 10. Before public store listings
 
-- **Icons:** final icons from the icon set go in `assets/brand/trevana-family/`; then run `pnpm --filter @trevana/mobile icons`.
+- **Icons:** final icons from the icon set go in `assets/brand/trevana-family/`; then run `pnpm --filter @trevana/web icons`.
 - **Name:** do a trademark search on "Trevana" and "Trevana Family" (USPTO; classes 9 and 42) before listings and marketing. A quick check in November 2026 found no TREVANA filing. Ask about the closest marks, both outside software: TREVENA (registered, 4652617, a pharmaceutical company) and TRENAVA (pending, 99171009, dietary supplements, class 5).
 - **Privacy policy:** a public URL is required by both stores. The app stores children's names and photos, so the policy should cover what's collected, who sees it (only the family), photo deletion after 90 days, and how to delete an account. Apple's Kids category is optional and adds rules (no third-party analytics or ads); the app doesn't need to be in it.
 - **Store privacy forms:** App Store "App Privacy" and Play "Data safety". The app collects names, email addresses (parents), photos, and push tokens, with no tracking and no ads.

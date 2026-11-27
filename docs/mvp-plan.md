@@ -376,7 +376,7 @@ Adapted rather than copied:
 12. **Starter chores, quick setup, Basic vs Pro, widgets** (from a look at competitors such as Sweepy, Tody, OurHome, and Joon)
     - **Decisions:**
       - **Basic (free), generous:** the whole core loop for up to 2 parents and 3 kids: automatic scheduling, the starter list, review, points, XP, levels, badges, streaks, the daily digest, the web app, and 30 days of history.
-      - **Pro:** more parents and kids, photo proof and reference photos, real-money allowance, the rewards catalog and job board, the family goal, home-screen widgets, and full history.
+      - **Pro:** more parents and kids, photo proof and reference photos, real-money allowance, the rewards catalog and job board, the family goal, home-screen widgets (daily texts since Step 13), and full history.
       - **Price:** $4.99 a month or $34.99 a year (set in the stores, which convert it per country). Every new family gets a **14-day Pro trial**, once.
       - **When Pro ends, nothing is taken away:** nothing is deleted and nobody is removed. Chores keep running; photo chores stop asking for photos (the setting is kept); money stops accruing, but balances stay and payouts still work; no new job-board occurrences (open ones stay claimable); history shows 30 days (balances still count everything). Pro settings can be turned off but not on. This follows the branding rule of never taking away earned progress.
       - **Payments:** RevenueCat on every platform: App Store and Google Play in-app purchases, Stripe (RevenueCat Web Billing) on the web. The RevenueCat customer is the family, so one subscription covers the family whoever bought it. The trial is ours (`Family.trialEndsAt`), not a store offer, so it works the same everywhere.
@@ -388,6 +388,20 @@ Adapted rather than copied:
       - Billing: the RevenueCat webhook (`POST /v1/billing/revenuecat`, checked against `REVENUECAT_WEBHOOK_AUTH`) and `POST /families/:id/billing/refresh` both ask RevenueCat for the truth and store it in `Subscription`. The app's Pro screen uses `react-native-purchases` with prices from the store.
       - Widgets: iPhone (SwiftUI, `apps/mobile/targets/widget`, via `@bacons/apple-targets`) and Android (`react-native-android-widget`), both drawn from a snapshot the Today screen writes. No API calls or tokens in the widget.
     - **Open (owner):** the RevenueCat project and store products, `APPLE_TEAM_ID` for signing the widget, and testing purchases and widgets on real phones. See [deploy.md](deploy.md).
+    - **Superseded by Step 13:** the widgets and the store purchases were removed when the app became web-only.
+
+13. **Web-only: a PWA reached by daily email and text** (decided November 2026)
+    - **Why:** publishing on iOS needs a Mac, the Apple Developer Program, and App Review, for an app that may not earn that back. A web app works on every phone and computer, Stripe keeps about 97% of each payment instead of 70–85%, and the goal is a real production launch for the owner's portfolio.
+    - **Decisions:**
+      - Keep the Expo codebase and ship only its web build (`apps/web`). Native-only code (widgets, Expo push, store purchases, secure storage, haptics) is removed; it's in git history.
+      - People are brought back by a **daily email** (free) or a **daily text** (Pro, since each text costs about a cent), each with a **one-tap sign-in link** to the right screen. **Web Push** covers instant alerts where the browser allows it (Android and desktop; iPhone with iOS 16.4+ once added to the Home Screen).
+      - The **installable PWA** (manifest, service worker, app badge) stands in for the app icon and the widget.
+      - Pro's `widgets` feature becomes `textMessages`.
+      - **Stripe** directly (Checkout, the customer portal, a webhook) replaces RevenueCat. The trial stays ours.
+      - Kids get no email or texts at launch: a kid's own phone pairs with a code, installs the PWA, and can get Web Push; the parent's digest covers what's due.
+    - **Order of work:** (1) web-only cleanup and rename, (2) PWA, (3) sign-in links and email verification, (4) email and Web Push delivery, (5) texts on Pro, (6) Stripe, (7) deploy pipeline, monitoring, demo family, README.
+    - **As built:**
+      - Part 1: `apps/mobile` became `apps/web` (`@trevana/web`); the widgets, Expo push registration, secure storage, splash screen, and haptics are gone (a web vibration helper replaces haptics); `PRO_FEATURES.widgets` is now `textMessages`. The API's Expo push adapter and RevenueCat stay until parts 4 and 6 replace them.
 
 - **Right after the MVP:** freehand drawing and 15-second voice notes in photo review.
 - **Later:** an Alexa skill (`apps/alexa`, Lambda) with OAuth account linking and intents like "what are my chores today" and "mark dishes done". Also Google Assistant/Home, and smarter scheduling (vacations, swapping chores).

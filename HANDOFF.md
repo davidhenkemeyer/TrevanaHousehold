@@ -1,8 +1,8 @@
 # Handoff: Trevana Family
 
-State as of 11 Nov 2026, on `main` (`origin` is https://github.com/davidhenkemeyer/TitanHousehold; the GitHub repo still has the old name). Everything through the rename is pushed; the Step 12 commits are local until the owner says to push.
+State as of 27 Nov 2026, on `main` (`origin` is https://github.com/davidhenkemeyer/TitanHousehold; the GitHub repo still has the old name). Commits after the Trevana rename are local until the owner says to push.
 
-Trevana Family is a family chore and habit app for iOS, Android, and the web. It's the first app of the Trevana suite. Start with these:
+Trevana Family is a family chore and habit **web app** (an installable PWA; the native iOS/Android apps were dropped in Step 13). It's the first app of the Trevana suite. Start with these:
 
 - [CLAUDE.md](CLAUDE.md): stack, architecture rules, layout, commands, and conventions. **Read this first.**
 - [docs/mvp-plan.md](docs/mvp-plan.md): data model, state machine, rules, the roadmap with "as built" notes per step, and every product decision made so far.
@@ -13,24 +13,27 @@ Trevana Family is a family chore and habit app for iOS, Android, and the web. It
 
 Roadmap Steps 0–10 and 12 are built, tested, and committed, and Step 11 is done as far as code goes. One or more commits per step:
 
-| Step | What it added                                                                                                             | Commit(s)                                             |
-| ---- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 0    | Monorepo (pnpm, Turborepo), lint/format/typecheck, docker-compose, CI                                                     | `0c51fea`                                             |
-| 1    | Domain core: recurrence, chore state machine, capacity-based scheduling                                                   | `29ff9b4`                                             |
-| 2    | API foundation: database, auth, families, kid profiles with PINs, invites                                                 | `9fc84c6`                                             |
-| 3    | Chores, planning, submissions, reviews (with the verification spec adopted in `d87a515`)                                  | `5f6fa9d`                                             |
-| —    | Rename to Titan Household, branding, icon SVGs                                                                            | `2428452`, `d0ccfe0`                                  |
-| 4    | Background jobs: rolling planning, late marking                                                                           | `afe8169`                                             |
-| 5    | The app: sign-in, Today view, kid-phone pairing, shared-device mode                                                       | `00ee56f`, `20f6768`                                  |
-| 6    | Parent tools: chore editor, review queue (swipe), week view, daily time                                                   | `7fc63b4`, `3d81ca5`                                  |
-| 7    | Photo proof, reference photos, pin mark-up, 90-day photo cleanup                                                          | `4fd7a64`                                             |
-| 8    | Rewards: money or points, ledger, payouts, catalog, redemptions, job board                                                | `291135b`                                             |
-| 9    | XP, levels, streaks with saves, badges, family goal                                                                       | `de8500e`                                             |
-| 10   | Notifications: in-app inbox, 7:30 AM daily digest, instant pushes, settings                                               | `8b1417f`                                             |
-| 11   | Deploy prep (code only): container, production config checks, web cookie sign-in, bucket setup, push receipts, EAS config | `9658555`, `6f1f84b`, `17ae521`, `6b6b1a8`, `87a38c2` |
-| —    | Rename Titan to Tenara: Tenara Family (this app), Tenara Team, Tenara Focus; `@tenara/*` packages; artwork unchanged      | `4e641ba`                                             |
-| —    | Rename Tenara to Trevana (trademark risk): Trevana Family, Team, Focus; `@trevana/*`; domain `trevana.app`                | the Trevana rename commit                             |
-| 12   | Starter chore list by room and age; 4-step setup; Basic vs Pro with a 14-day trial and RevenueCat; home-screen widgets    | `dd06c6d`, `84f8e83`, `1a1aee2`, `21239f4`, plus docs |
+| Step | What it added                                                                                                                  | Commit(s)                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| 0    | Monorepo (pnpm, Turborepo), lint/format/typecheck, docker-compose, CI                                                          | `0c51fea`                                             |
+| 1    | Domain core: recurrence, chore state machine, capacity-based scheduling                                                        | `29ff9b4`                                             |
+| 2    | API foundation: database, auth, families, kid profiles with PINs, invites                                                      | `9fc84c6`                                             |
+| 3    | Chores, planning, submissions, reviews (with the verification spec adopted in `d87a515`)                                       | `5f6fa9d`                                             |
+| —    | Rename to Titan Household, branding, icon SVGs                                                                                 | `2428452`, `d0ccfe0`                                  |
+| 4    | Background jobs: rolling planning, late marking                                                                                | `afe8169`                                             |
+| 5    | The app: sign-in, Today view, kid-phone pairing, shared-device mode                                                            | `00ee56f`, `20f6768`                                  |
+| 6    | Parent tools: chore editor, review queue (swipe), week view, daily time                                                        | `7fc63b4`, `3d81ca5`                                  |
+| 7    | Photo proof, reference photos, pin mark-up, 90-day photo cleanup                                                               | `4fd7a64`                                             |
+| 8    | Rewards: money or points, ledger, payouts, catalog, redemptions, job board                                                     | `291135b`                                             |
+| 9    | XP, levels, streaks with saves, badges, family goal                                                                            | `de8500e`                                             |
+| 10   | Notifications: in-app inbox, 7:30 AM daily digest, instant pushes, settings                                                    | `8b1417f`                                             |
+| 11   | Deploy prep (code only): container, production config checks, web cookie sign-in, bucket setup, push receipts, EAS config      | `9658555`, `6f1f84b`, `17ae521`, `6b6b1a8`, `87a38c2` |
+| —    | Rename Titan to Tenara: Tenara Family (this app), Tenara Team, Tenara Focus; `@tenara/*` packages; artwork unchanged           | `4e641ba`                                             |
+| —    | Rename Tenara to Trevana (trademark risk): Trevana Family, Team, Focus; `@trevana/*`; domain `trevana.app`                     | the Trevana rename commit                             |
+| 12   | Starter chore list by room and age; 4-step setup; Basic vs Pro with a 14-day trial and RevenueCat; home-screen widgets         | `dd06c6d`, `84f8e83`, `1a1aee2`, `21239f4`, plus docs |
+| 13.1 | Web-only: `apps/mobile` → `apps/web`, native code removed (widgets, Expo push, secure storage); Pro `widgets` → `textMessages` | the Step 13 part 1 commit                             |
+
+Verification for Step 13 part 1: format, lint, typecheck, build, and `export:web` pass; 617 unit and API tests (domain 297, API 227, app 84, contracts 5, tokens 4) and 10 Playwright web tests pass.
 
 Verification for Step 12: format, lint, typecheck, and build pass; 621 unit and API tests (domain 297, API 227, app 88, contracts 5, tokens 4) and 10 Playwright web tests pass. `expo prebuild` generates the Android widget; the iPhone widget target can only be generated on macOS (EAS).
 
@@ -38,23 +41,22 @@ Verification for Step 11: The production Docker image was built and run locally 
 
 ## In progress
 
-- **Steps 11 and 12 are code-complete up to the account steps.** Everything left needs the owner: see [docs/deploy.md](docs/deploy.md), step 0 first. Step 9 there is the subscription setup (RevenueCat and the store products).
+- **Step 13 (web-only) is in progress:** part 1 is done. Next: (2) PWA, (3) one-tap sign-in links and email verification, (4) email digest and Web Push, (5) texts on Pro, (6) Stripe replaces RevenueCat, (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
+- **docs/deploy.md is partly stale:** its EAS, TestFlight, Play, and store-subscription steps no longer apply; it's rewritten in part 7.
 - **Waiting on a decision: R2 or S3 for photos.** Cloudflare R2 doesn't support presigned POST uploads, which the app uses today. Choosing S3 needs no code change. Choosing R2 needs a small switch to presigned PUT (sign the content type and length; the bucket CORS rule already allows PUT).
 
 ## What's next
 
 **Needs the owner's accounts or decisions** (in the order of docs/deploy.md):
 
-1. Register `trevana.app` (decided; the web app at `trevana.app`, the API at `api.trevana.app`; bundle ID `app.trevana.family`), and run the trademark search on "Trevana".
+1. Register `trevana.app` (decided; the web app at `trevana.app`, the API at `api.trevana.app`), and run the trademark search on "Trevana".
 2. Neon, R2 or S3 (then `storage:setup`), Fly.io (`fly launch`, secrets, `fly deploy`), and Cloudflare Pages.
-3. Expo: `eas init` to get the project id, then set `EAS_PROJECT_ID` and the API URL in `eas.json`.
-4. Apple Developer and Google Play accounts (set `APPLE_TEAM_ID` for the widget), then TestFlight and internal testing builds through EAS.
-5. Subscriptions: the store products, RevenueCat (entitlement `pro`), the API's `REVENUECAT_*` secrets, the apps' public keys, and the webhook.
-6. Before listings: final icons, a trademark check on "Trevana" (see docs/deploy.md step 10), a privacy policy, and the store privacy forms.
+3. Accounts for Step 13: Stripe (products, webhook), an email sender (Resend, with DNS records), and Twilio (a number plus US carrier registration for texting). None needs code first.
+4. Before launch: final icons, a privacy policy and terms (children's names and photos, email and text consent), and a trademark check on "Trevana".
 
 **Known gaps and small follow-ups:**
 
-- **Native untested:** nothing has been tried on a real phone: camera and photo-library permissions, uploads from Expo Go, swipe gestures, haptics, pushes, **purchases**, and **both widgets** (the Swift widget has never been compiled).
+- **Untested on real phones:** the web app hasn't been tried in phone browsers yet: camera uploads, swipe gestures, and the vibration on approval (Android only).
 - **Plans:** the app shows PRO badges and the API answers `PRO_REQUIRED`, but a locked control doesn't yet open the Pro screen on its own; the parent sees the API's message and the badge. Members added during the trial stay after it (Basic only blocks adding more).
 - **Missing app screens:** editing a catalog reward (the API supports it), paying out an old money balance after switching to points (the app offers only a correction), and ending a family goal early (starting a new one replaces it).
 - **Seed not re-run:** the demo seed (`db:seed`) was updated for points, a catalog, and a job-board job, but hasn't been re-run against a fresh database.
@@ -75,7 +77,6 @@ Verification for Step 11: The production Docker image was built and run locally 
 - **Production mode locally:** `NODE_ENV=production` makes the API refuse development secrets and http URLs. To try the image, use an env file like `apps/api/.env.production.example` with throwaway values and https placeholders, and `host.docker.internal` for local Postgres.
 - **Test families are Pro:** `t.createFamily()` gives each test family a promotional subscription, so feature tests don't depend on the trial. Plan tests pass `{ plan: "TRIAL" | "BASIC" }`.
 - **Old local servers:** stopping a background `pnpm start` can leave the `node` process holding port 3000 (or 8081). End-to-end tests then hit the old build. Check with `netstat -ano | grep :3000` and end that process.
-- **Widgets and Expo Go:** the widget libraries have no native code in Expo Go, so they're loaded lazily and guarded. Keep it that way, or the app crashes at start in Expo Go on Android.
 - **Web sign-in cookie:** it's scoped to `/v1/auth`. In browser tools and Playwright, look it up for an `/v1/auth/...` URL, not the API root.
 - **The rules that matter most** (details in CLAUDE.md):
   - Business rules live only in `packages/domain`.

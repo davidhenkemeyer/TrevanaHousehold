@@ -72,7 +72,7 @@ describe("limits and features", () => {
   });
 
   it("lists every feature for the app", () => {
-    expect(featureMap(BASIC)).toMatchObject({ photos: false, money: false, widgets: false });
+    expect(featureMap(BASIC)).toMatchObject({ photos: false, money: false, textMessages: false });
     expect(Object.values(featureMap(PRO)).every(Boolean)).toBe(true);
   });
 });

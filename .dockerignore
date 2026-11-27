@@ -10,7 +10,7 @@
 !**/.env.*.example
 .git
 .github
-apps/mobile
+apps/web
 assets
 docs
 coverage

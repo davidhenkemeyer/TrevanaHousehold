@@ -103,7 +103,7 @@ const FEATURE_NAMES: Record<ProFeature, string> = {
   catalog: "The rewards catalog",
   jobBoard: "The job board",
   familyGoal: "The family goal",
-  widgets: "Home-screen widgets",
+  textMessages: "Daily text messages",
   fullHistory: "Full history",
 };
 

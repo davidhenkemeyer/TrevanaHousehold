@@ -2,7 +2,9 @@
 
 ## Overview
 
-**Trevana Family** ("Building Habits, Together.") is a family chore and habit app: recurring tasks, assignments, review, and completion history. It's the first app of the **Trevana suite** (with Trevana Team and Trevana Focus), which will share a common core, the Trevana Engine. See [docs/trevana-suite.md](docs/trevana-suite.md). Packages use the `@trevana/*` npm scope. The domain is `trevana.app` (web app at `trevana.app`, API at `api.trevana.app`), and the bundle ID is `app.trevana.family`.
+**Trevana Family** ("Building Habits, Together.") is a family chore and habit app: recurring tasks, assignments, review, and completion history. It's the first app of the **Trevana suite** (with Trevana Team and Trevana Focus), which will share a common core, the Trevana Engine. See [docs/trevana-suite.md](docs/trevana-suite.md). Packages use the `@trevana/*` npm scope. The domain is `trevana.app` (web app at `trevana.app`, API at `api.trevana.app`).
+
+**It ships as a web app only** (decided November 2026; see the plan's Step 13): an installable PWA, with no iOS or Android store apps. A daily email (free) or text (Pro) with a one-tap sign-in link brings people into the web app, and Web Push covers instant alerts. Subscriptions are sold with Stripe.
 
 ## Core Requirements for Claude
 
@@ -13,8 +15,8 @@
 
 ## Project specification and notes
 
-- Concept: A smartphone app that assigns recurring chores (daily, weekly, monthly, quarterly, annual) across family members, with automatic scheduling based on each person's capacity to work on a given day — so parents get more, young kids get less. Includes notifications, a daily view of what's due, photo proof of completion, and a reward system.
-- Targets: iOS and Android apps, plus a web app usable from a PC. Later: Alexa and other home voice assistants.
+- Concept: A family app (used mostly from phones) that assigns recurring chores (daily, weekly, monthly, quarterly, annual) across family members, with automatic scheduling based on each person's capacity to work on a given day — so parents get more, young kids get less. Includes notifications, a daily view of what's due, photo proof of completion, and a reward system.
+- Targets: a web app that works on any phone or computer, installable to the home screen. (Native iOS/Android apps were built through Step 12 and removed in Step 13; they're in git history.) Later: Alexa and other home voice assistants.
 - Design doc (written a few years ago): https://docs.google.com/document/d/1NUgHOPljbSg3imJQP0QCEWl8fTwJYWRAwgRPFyA8NKY/edit?tab=t.0#heading=h.1dhklcnv7cfk
   - It predates the current stack (it assumed Python/FastAPI/MySQL). Its chore state machine, notification list, and family/PIN model still apply; see the plan for deliberate changes (e.g. "late" is a flag, not a status; the family PIN became per-kid PINs).
 - Parent Verification & API Specification: https://docs.google.com/document/d/1aVgNC2rhS3Ta8D6B6T9meMqAREGB4k2EIgxjSCcQ6Ys/edit
@@ -26,13 +28,13 @@
 ## Tech stack (decided)
 
 - **Monorepo:** pnpm workspaces + Turborepo. Node >= 24 (dev machine runs Node 26).
-- **App:** Expo (React Native + Expo Router + react-native-web), one codebase for iOS/Android/Web. (`apps/mobile`, Step 5)
+- **App:** Expo Router + react-native-web, built as a static single-page web app (`apps/web`, `export:web`). Only the web platform is supported; don't add native-only modules.
 - **API:** Node + Fastify 5 + Zod 4 via `fastify-type-provider-zod`. Request/response schemas live in `packages/contracts`. (ts-rest was dropped: unmaintained, Zod 3 only.)
 - **DB:** PostgreSQL 16 via Prisma 7 (driver adapter `@prisma/adapter-pg`, config in `apps/api/prisma.config.ts`). Jobs via pg-boss (Step 4).
 - **Auth:** argon2id password/PIN hashes (`@node-rs/argon2`), 15-min HS256 access JWTs (`jose`), rotating single-use refresh tokens stored as SHA-256 hashes. The web app gets its refresh token as an httpOnly cookie (`trevana_rt`, path `/v1/auth`) instead of in JSON.
 - **Storage / push:** S3-compatible photo storage (RustFS locally, pinned in docker-compose; MinIO no longer publishes images); Expo Push Notifications.
-- **Payments:** RevenueCat (`react-native-purchases` in the app for App Store, Google Play, and Stripe on the web; its REST API and webhook on the server). **Widgets:** `@bacons/apple-targets` (iPhone, SwiftUI) and `react-native-android-widget`.
-- **Deploy:** `apps/api/Dockerfile` (Node 24, built from the repo root) and `fly.toml`; EAS profiles in `apps/mobile/eas.json`; the web build is static. The runbook is [docs/deploy.md](docs/deploy.md).
+- **Payments:** RevenueCat Web Billing today (`react-native-purchases` in the app; its REST API and webhook on the server); being replaced by Stripe directly (Step 13).
+- **Deploy:** `apps/api/Dockerfile` (Node 24, built from the repo root) and `fly.toml`; the web build is static. The runbook is [docs/deploy.md](docs/deploy.md).
 - **Pinned on purpose:** TypeScript `~6.0` (typescript-eslint doesn't support TS 7 yet). Prisma `7.10.1` (npm's `latest` tag points at an 8.0 release candidate). Prisma 7 officially lists Node 20/22/24 but works on 26.
 
 ## Architecture rules
@@ -44,7 +46,7 @@
 - Family-scoped routes authorize via `requireMember` / `requireParent` (`modules/access.ts`). Non-members get 404, not 403.
 - Database rows become API responses only through `modules/dto.ts` (accounts/families) and `modules/instances/views.ts` (chores), so hashes can't leak and shapes stay consistent.
 - **The app never decides permissions.** Buttons come from each instance's `availableActions`, PIN prompts are hints, and the API enforces everything. Shared-device rules: a parent switches to a kid freely; switching to a parent always needs that parent's PIN; kids' own phones are set up with one-time pairing codes.
-- App screens use the components in `apps/mobile/src/components` and colors/type from `@trevana/tokens` (via `src/theme.ts`); no hard-coded hex values in screens.
+- App screens use the components in `apps/web/src/components` and colors/type from `@trevana/tokens` (via `src/theme.ts`); no hard-coded hex values in screens.
 - Every swipe gesture has a visible button that does the same thing (mouse, keyboard, screen readers). On the web, ignore taps that end a drag (see `features/review/ReviewCard.tsx`).
 - The API lists CORS methods explicitly (`app.ts`). A new HTTP method needs adding there, or the web app can't call it.
 - **Photos:** clients never send or receive storage keys. They upload with a form from `POST /uploads` and refer to the photo by `uploadId`; responses carry signed URLs, made only in `instances/views.ts` (`photoSigner`) and the chore DTO. Storage is `Deps.storage` (`lib/storage`); tests use the in-memory fake (`t.storage`, `t.uploadPhoto`), so CI needs no storage server. Check uploads (`checkUploads`) outside transactions and claim them (`claimUploads`) inside.
@@ -55,7 +57,6 @@
 - **Web tokens:** requests from the web app send `X-Trevana-Client: web`. Routes that issue tokens pass them through `deliverTokens()` (`plugins/webSession.ts`), which turns the refresh token into the cookie; refresh and logout read it with `presentedRefreshToken()`. The web app never stores a token in `localStorage` (`persistable()` in `auth/session.ts`). Services return `IssuedAuth`/`IssuedTokens` (always with the refresh token); only the route decides where it goes.
 - **Plans (Basic vs Pro):** limits, features, the trial, and what pauses when Pro ends live only in `packages/domain/src/plans.ts`. The API enforces them only through `modules/plans/service.ts` (`requirePro`, `requireRoomFor`, which throw `PRO_REQUIRED`) and the downgrade helpers (`photoRequired`, `earnsCoins`, `boardOpen`, `historyStart`) at the places they apply. Pro ending never deletes or deducts anything; turning a Pro setting off is always allowed. The app shows locks from `family.plan` (`ProBadge`) and never decides. Test families are Pro unless `t.createFamily(parent, name, { plan })` says otherwise.
 - **Billing:** the RevenueCat customer id is the family id. `Subscription` rows are written only by `modules/billing/service.ts` (`syncSubscription`), which asks RevenueCat through `Deps.billing`; the webhook body only says whom to look up. Tests use the in-memory fake (`t.billing`).
-- **Widgets:** never call the API or hold a token. The Today screen writes a snapshot (`features/widgets/snapshot.ts`) and `publishWidget()` hands it over (`publish.ios.ts`: App Group; `publish.android.tsx`: storage plus a redraw; web: nothing). Native widget libraries are loaded lazily so Expo Go and the web keep working.
 - **Starter chores:** templates are data in `packages/domain/src/starterChores.ts`; adding them goes through `modules/chores/starter.ts`, which pools each chore to members old enough and skips templates the family already has (`Chore.templateId`).
 - **Production config:** `loadConfig()` refuses development secrets and non-https origins or photo URLs when `NODE_ENV=production`. A new required production setting belongs in `productionProblems()` and `.env.production.example`.
 - **Never update a chore instance's `status` directly.** Use `transition()` in `modules/instances/transitions.ts`: it applies the domain rules, rejects stale concurrent updates, writes the audit event, and releases rewards.
@@ -65,7 +66,7 @@
 ## Layout
 
 ```
-apps/mobile         Expo app (iOS / Android / web), Expo Router
+apps/web            the web app (Expo Router + react-native-web, static build)
   app/              routes: (auth) sign-in, sign-up, pair; (app) onboarding (4-step setup), who,
                     chore/[id], chore-edit/[id] ("new" creates), starter*, pro*, rewards,
                     rewards-settings*;
@@ -77,9 +78,8 @@ apps/mobile         Expo app (iOS / Android / web), Expo Router
   src/features/     screen logic; the pure parts are unit-tested (today/sections, chores/form,
                     review/queue, week/week, photos/pins + upload, rewards/format,
                     progress/celebrate, notifications/settings, starter/selection, setup/flow,
-                    pro/plan, widgets/snapshot)
-  targets/widget/   the iPhone widget (SwiftUI), built by @bacons/apple-targets on EAS
-  index.ts          app entry: Expo Router, plus the Android widget task
+                    pro/plan)
+  src/lib/          kv (localStorage), haptics (web vibration)
   e2e/              Playwright web smoke test (uses installed Edge)
 packages/tokens     Trevana design tokens and per-app themes
 apps/api            Fastify API + background jobs
@@ -117,10 +117,10 @@ docs/               plan, Trevana suite notes
 - `pnpm --filter @trevana/api storage:setup`: apply the photo bucket's CORS and lifecycle rules (production setup; see docs/deploy.md)
 - `docker build -f apps/api/Dockerfile -t trevana-api .`: the production API image (migrations: `npm run db:deploy` inside it)
 - `pnpm --filter @trevana/api worker`: run jobs in a separate process (then set `RUN_JOBS=false` on the API)
-- `pnpm --filter @trevana/mobile start`: Expo dev server (scan the QR code with Expo Go; the phone finds the API on this computer's LAN address). `web` opens it in a browser.
-- `pnpm --filter @trevana/mobile export:web` then `pnpm --filter @trevana/mobile exec expo serve --port 8081`: static web build
-- `pnpm --filter @trevana/mobile e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
-- `pnpm --filter @trevana/mobile icons`: re-export icon PNGs after editing `assets/brand`
+- `pnpm --filter @trevana/web dev`: the web app's dev server, in a browser
+- `pnpm --filter @trevana/web export:web` then `pnpm --filter @trevana/web exec expo serve --port 8081`: static web build
+- `pnpm --filter @trevana/web e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
+- `pnpm --filter @trevana/web icons`: re-export icon PNGs after editing `assets/brand`
 - Single package: `pnpm --filter @trevana/domain test`
 
 API tests need Postgres running. They use a separate `chores_test` database that the test setup creates and migrates automatically, and they wipe it between tests. Use the `useTestApp()` harness; it provides a controllable clock (`t.advance(ms)`). Remember that advancing past 15 minutes expires access tokens, so call `t.refresh(session)` afterwards.
