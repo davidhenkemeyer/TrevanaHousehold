@@ -23,6 +23,8 @@ describe("production configuration", () => {
     S3_SECRET_KEY: "a-real-storage-secret",
     REVENUECAT_SECRET_KEY: "sk_live_example",
     REVENUECAT_WEBHOOK_AUTH: "Bearer a-long-webhook-secret",
+    APP_URL: "https://trevana.app/",
+    RESEND_API_KEY: "re_example",
   };
 
   it("accepts a complete production setup", () => {
@@ -34,6 +36,9 @@ describe("production configuration", () => {
       revenueCatSecretKey: "sk_live_example",
       webhookAuth: "Bearer a-long-webhook-secret",
     });
+    expect(config.appUrl).toBe("https://trevana.app");
+    expect(config.email.resendApiKey).toBe("re_example");
+    expect(config.devTools).toBe(false);
   });
 
   it("refuses development defaults and missing settings, listing every problem", () => {
@@ -46,8 +51,12 @@ describe("production configuration", () => {
         S3_PUBLIC_URL: undefined,
         REVENUECAT_SECRET_KEY: undefined,
         REVENUECAT_WEBHOOK_AUTH: undefined,
+        APP_URL: "http://trevana.app",
+        RESEND_API_KEY: undefined,
       });
     expect(run).toThrow(/JWT_SECRET/);
+    expect(run).toThrow(/APP_URL/);
+    expect(run).toThrow(/RESEND_API_KEY/);
     expect(run).toThrow(/REVENUECAT_SECRET_KEY/);
     expect(run).toThrow(/REVENUECAT_WEBHOOK_AUTH/);
     expect(run).toThrow(/S3_SECRET_KEY/);

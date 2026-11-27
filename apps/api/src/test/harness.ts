@@ -19,6 +19,7 @@ import { buildApp } from "../app.js";
 import type { IssuedAuth, IssuedTokens } from "../modules/auth/sessions.js";
 import { type AppConfig, loadConfig } from "../config.js";
 import { type Db, createDb } from "../db.js";
+import { type Outbox, createOutbox, linkIn } from "../lib/email/outbox.js";
 import { type FakeBilling, createFakeBilling } from "./fakeBilling.js";
 import { type FakePush, createFakePush } from "./fakePush.js";
 import { type FakeStorage, createFakeStorage } from "./fakeStorage.js";
@@ -40,6 +41,10 @@ export interface TestApp {
   push: FakePush;
   /** In-memory RevenueCat: set entitlements by family id (reset before each test). */
   billing: FakeBilling;
+  /** Emails the API sent (reset before each test). */
+  email: Outbox;
+  /** The token of the one-tap link in the latest email to this address. */
+  lastLinkToken(to: string): string;
   /** Moves the app's clock forward. */
   advance(ms: number): void;
   request(
@@ -123,6 +128,7 @@ export function useTestApp(): TestApp {
   const storage = createFakeStorage();
   const push = createFakePush();
   const billing = createFakeBilling();
+  const email = createOutbox({ now: () => now });
 
   beforeAll(async () => {
     const config: AppConfig = {
@@ -135,7 +141,7 @@ export function useTestApp(): TestApp {
       rateLimitEnabled: false,
     };
     db = createDb(config.databaseUrl);
-    app = await buildApp({ config, db, now: () => now, storage, push, billing });
+    app = await buildApp({ config, db, now: () => now, storage, push, billing, email });
     await app.ready();
   });
 
@@ -149,6 +155,8 @@ export function useTestApp(): TestApp {
     push.dead.clear();
     billing.entitlements.clear();
     billing.lookups.length = 0;
+    email.clear();
+    email.failing = false;
     await truncateAll(db);
   });
 
@@ -167,6 +175,13 @@ export function useTestApp(): TestApp {
     storage,
     push,
     billing,
+    email,
+    lastLinkToken(to) {
+      const message = email.messages.filter((m) => m.to === to).at(-1);
+      const link = message ? linkIn(message) : null;
+      if (!link) throw new Error(`No email with a link to ${to}`);
+      return link.slice(link.lastIndexOf("/") + 1);
+    },
     advance(ms) {
       now = new Date(now.getTime() + ms);
     },

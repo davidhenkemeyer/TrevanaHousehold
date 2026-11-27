@@ -33,6 +33,7 @@ import {
 import { GoalBar } from "../../../src/features/progress/ProgressViews";
 import { useProgress } from "../../../src/features/progress/useProgress";
 import { kv } from "../../../src/lib/kv";
+import { VerifyEmailCard } from "../../../src/features/account/VerifyEmailCard";
 import { badgeCount } from "../../../src/features/pwa/badge";
 import { setAppBadge } from "../../../src/features/pwa/pwa";
 import { useApi, useFamily, useSession } from "../../../src/state/AppProvider";
@@ -248,6 +249,7 @@ export default function Today() {
             <Button title="Nice!" variant="ghost" onPress={() => setNews(null)} />
           </Card>
         )}
+        <VerifyEmailCard />
         {showXp && gamify.goal && <GoalBar goal={gamify.goal} />}
         {agenda.isSuccess && sections.length === 0 && jobs.length === 0 && (
           <Card style={{ alignItems: "center", gap: spacing.sm }}>

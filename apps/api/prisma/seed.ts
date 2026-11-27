@@ -54,7 +54,11 @@ try {
             create: {
               displayName: person.displayName,
               avatarColor: defaultAvatarColor(i),
-              ...("email" in person && { email: person.email, passwordHash }),
+              ...("email" in person && {
+                email: person.email,
+                passwordHash,
+                emailVerifiedAt: new Date(), // demo parents count as confirmed
+              }),
             },
           },
         },

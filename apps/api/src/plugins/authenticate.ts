@@ -13,6 +13,17 @@ declare module "fastify" {
   }
 }
 
+/**
+ * Who a request on a public route is signed in as, if anyone: the user id
+ * from a valid access token, or null (no header, or an invalid or expired
+ * token). Never throws.
+ */
+export async function optionalUserId(deps: Deps, request: FastifyRequest): Promise<string | null> {
+  const header = request.headers.authorization;
+  const match = header ? /^Bearer\s+(\S+)$/i.exec(header) : null;
+  return match?.[1] ? deps.accessTokens.verify(match[1], deps.now()) : null;
+}
+
 export function createAuthenticateHook(deps: Deps) {
   return async function authenticate(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
     const header = request.headers.authorization;

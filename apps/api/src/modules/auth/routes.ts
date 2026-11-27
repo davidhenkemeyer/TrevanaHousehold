@@ -1,8 +1,11 @@
 import {
   authResponseSchema,
+  emailLinkBodySchema,
   errorResponseSchema,
   loginBodySchema,
   meResponseSchema,
+  redeemLinkBodySchema,
+  redeemLinkResponseSchema,
   refreshBodySchema,
   signupBodySchema,
   tokensSchema,
@@ -12,13 +15,14 @@ import {
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
-import { createAuthenticateHook } from "../../plugins/authenticate.js";
+import { createAuthenticateHook, optionalUserId } from "../../plugins/authenticate.js";
 import {
   clearRefreshCookie,
   deliverTokens,
   presentedRefreshToken,
 } from "../../plugins/webSession.js";
-import { unauthorized } from "../../errors.js";
+import { AppError, unauthorized } from "../../errors.js";
+import * as links from "./links.js";
 import * as auth from "./service.js";
 
 /** Tight limits on credential endpoints to slow down password guessing. */
@@ -74,6 +78,38 @@ export const authRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { d
     },
   );
 
+  // A one-tap link from an email or text (the web app's /go/<token> page).
+  app.post(
+    "/auth/link",
+    {
+      config: credentialLimit,
+      schema: {
+        body: redeemLinkBodySchema,
+        response: { 200: redeemLinkResponseSchema, 401: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const caller = await optionalUserId(deps, request);
+      const result = await links.redeemLink(deps, request.body.token, caller);
+      if (!result.tokens) return { user: result.user, path: result.path };
+      return { ...result, tokens: deliverTokens(request, reply, deps.config, result.tokens) };
+    },
+  );
+
+  // "Email me a sign-in link". Always 202, so it never says whether an email has an account.
+  app.post(
+    "/auth/email-link",
+    {
+      config: credentialLimit,
+      schema: { body: emailLinkBodySchema, response: { 202: z.null() } },
+    },
+    async (request, reply) => {
+      const outcome = await links.requestSignInLink(deps, request.body.email);
+      if (outcome === "send-failed") request.log.warn("Couldn't send a sign-in link email");
+      return reply.status(202).send(null);
+    },
+  );
+
   app.post(
     "/auth/logout",
     { schema: { body: refreshBodySchema, response: { 204: z.null() } } },
@@ -98,5 +134,30 @@ export const meRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { dep
     "/me",
     { schema: { body: updateMeBodySchema, response: { 200: userSchema } } },
     async (request) => auth.updateMe(deps, request.userId, request.body),
+  );
+
+  // Send the "confirm your email" email again.
+  app.post(
+    "/me/verify-email",
+    {
+      schema: {
+        response: {
+          200: z.object({ status: z.enum(["sent", "already-verified"]) }),
+          429: errorResponseSchema,
+          502: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const status = await links.sendVerification(deps, request.userId, { limit: true });
+      if (status === "send-failed") {
+        throw new AppError(
+          502,
+          "EMAIL_FAILED",
+          "Couldn't send the email. Try again in a few minutes.",
+        );
+      }
+      return { status };
+    },
   );
 };

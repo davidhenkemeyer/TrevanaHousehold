@@ -40,6 +40,7 @@ import type {
   Redemption,
   RedemptionDecisionBody,
   RedemptionList,
+  RedeemLinkResponse,
   RewardItem,
   RewardItemList,
   RewardsSummary,
@@ -86,6 +87,14 @@ export function createApi(http: HttpClient) {
         auth: false,
       }),
     me: () => http.request<MeResponse>("GET", "/v1/me"),
+    // One-tap links (/go/<token>). Sends the access token when there is one,
+    // so opening a used link as the same person still opens the screen.
+    redeemLink: (token: string) =>
+      http.request<RedeemLinkResponse>("POST", "/v1/auth/link", { token }),
+    emailSignInLink: (email: string) =>
+      http.request<void>("POST", "/v1/auth/email-link", { email }, { auth: false }),
+    resendVerification: () =>
+      http.request<{ status: "sent" | "already-verified" }>("POST", "/v1/me/verify-email"),
 
     // Families and members
     createFamily: (body: CreateFamilyBody) =>

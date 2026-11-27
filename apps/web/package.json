@@ -9,6 +9,7 @@
     "dev": "expo start --web",
     "web": "expo start --web",
     "export:web": "expo export --platform web",
+    "serve": "tsx scripts/serve.ts",
     "icons": "tsx scripts/export-icons.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

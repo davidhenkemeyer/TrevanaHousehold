@@ -49,6 +49,8 @@ export const userSchema = z.object({
   id: idSchema,
   /** Null for kid profiles, which sign in by PIN on a family device. */
   email: z.string().nullable(),
+  /** Whether the email address is confirmed (daily emails go only to confirmed ones). */
+  emailVerified: z.boolean(),
   displayName: z.string(),
   avatarColor: z.string(),
 });
@@ -56,6 +58,32 @@ export type User = z.infer<typeof userSchema>;
 
 export const authResponseSchema = z.object({ user: userSchema, tokens: tokensSchema });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+/**
+ * A one-tap link from an email or text (https://trevana.app/go/<token>). The
+ * web app posts the token; the API signs the person in and says which
+ * screen to open.
+ */
+export const redeemLinkBodySchema = z.strictObject({
+  token: z.string().min(20).max(200),
+});
+export type RedeemLinkBody = z.infer<typeof redeemLinkBodySchema>;
+
+export const redeemLinkResponseSchema = z.object({
+  user: userSchema,
+  /**
+   * A new session. Absent when the caller was already signed in as this
+   * person and the link was used or expired: the app just opens `path`.
+   */
+  tokens: tokensSchema.optional(),
+  /** The app screen to open, e.g. "/" or "/review". */
+  path: z.string(),
+});
+export type RedeemLinkResponse = z.infer<typeof redeemLinkResponseSchema>;
+
+/** "Email me a sign-in link". Always answered 202, whether or not the email has an account. */
+export const emailLinkBodySchema = z.strictObject({ email: emailSchema });
+export type EmailLinkBody = z.infer<typeof emailLinkBodySchema>;
 
 export const meResponseSchema = z.object({
   user: userSchema,

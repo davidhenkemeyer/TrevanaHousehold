@@ -248,7 +248,8 @@ test("parent creates a chore, balances time, and reviews the kid's work", async 
   // Mom approves it with a swipe to the right.
   await switchTo("Mom", "4321");
   await tab("Review").click();
-  const card = text(page, "Feed the dog", true);
+  // The review card itself (Today, mounted behind this tab, also says "Feed the dog").
+  const card = visible(page.getByRole("button", { name: "Feed the dog by Billy, details" }));
   await expect(card).toBeVisible();
   const box = (await card.boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + box.height / 2);
@@ -811,4 +812,70 @@ test("installable app: manifest, icons, service worker, and opening offline", as
   await expect(text(page, "Building Habits, Together.")).toBeVisible();
   await shot(page, "80-offline-shell");
   await context.setOffline(false);
+});
+
+/** The one-tap link in the latest email to this address (from the API's dev outbox). */
+async function emailedLink(email: string): Promise<string> {
+  const { messages } = await api<{ messages: { link: string | null }[] }>(
+    `/v1/dev/outbox?to=${encodeURIComponent(email)}`,
+  );
+  const link = messages[0]?.link;
+  if (!link) throw new Error(`No emailed link for ${email}`);
+  return link;
+}
+
+test("one-tap links: confirm the email, then sign in from an emailed link", async ({
+  page,
+  browser,
+}) => {
+  const email = `e2e-link-${Date.now()}@example.com`;
+  await page.goto("/");
+  await text(page, "New here? Create a family account").click();
+  await field(page, "Your name").fill("Mom");
+  await field(page, "Email").fill(email);
+  await field(page, "Password (at least 8 characters)").fill("correct horse battery");
+  await button(page, "Create account").click();
+  await field(page, "Family name").fill("The Links");
+  await button(page, "Create family").click();
+  await button(page, "Skip").click(); // kids
+  await button(page, "Skip").click(); // rooms
+  await button(page, "Skip").click(); // rewards
+  await button(page, "Invite the other parent").click();
+
+  // Until the address is confirmed, Today asks for it.
+  await visible(page.getByRole("tab", { name: /Today/ })).click();
+  await expect(text(page, "Confirm your email", true)).toBeVisible();
+  await shot(page, "90-confirm-email");
+
+  // The link in the sign-up email confirms it and opens the app.
+  await page.goto(await emailedLink(email));
+  await expect(text(page, "Hi Mom!", true)).toBeVisible();
+  await expect(text(page, "Confirm your email", true)).toBeHidden();
+  expect(page.url()).not.toContain("/go/");
+
+  // Signed out, "Email me a sign-in link" signs back in without the password.
+  await visible(page.getByRole("tab", { name: /Me/ })).click();
+  await button(page, "Sign out").click();
+  await text(page, "Forgot your password? Email me a sign-in link").click();
+  await expect(text(page, "No password needed", false)).toBeVisible();
+  await field(page, "Email").fill(email);
+  await button(page, "Email me a link").click();
+  await expect(text(page, "Check your email", true)).toBeVisible();
+  const signInLink = await emailedLink(email);
+  await page.goto(signInLink);
+  await expect(text(page, "Hi Mom!", true)).toBeVisible();
+
+  // Tapping the same link again while signed in just opens the app.
+  await page.goto(signInLink);
+  await expect(text(page, "Hi Mom!", true)).toBeVisible();
+
+  // Anywhere else (signed out), a used link explains what to do.
+  const other = await browser.newPage();
+  await other.goto(signInLink);
+  await expect(text(other, "This link didn't work", true)).toBeVisible();
+  await expect(
+    text(other, "This link was already used. Sign in, or ask for a new link."),
+  ).toBeVisible();
+  await shot(other, "91-used-link");
+  await other.close();
 });

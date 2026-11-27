@@ -11,7 +11,13 @@ const tokens = (n: number): Tokens => ({
 });
 
 const session: StoredSession = {
-  user: { id: "u1", email: null, displayName: "Billy", avatarColor: "#2563EB" },
+  user: {
+    id: "u1",
+    email: null,
+    emailVerified: false,
+    displayName: "Billy",
+    avatarColor: "#2563EB",
+  },
   tokens: tokens(1),
 };
 
@@ -85,7 +91,13 @@ describe("SessionManager", () => {
     const manager = new SessionManager(storage, vi.fn());
     await manager.init();
     await manager.start({
-      user: { id: "u2", email: null, displayName: "Sally", avatarColor: "#DB2777" },
+      user: {
+        id: "u2",
+        email: null,
+        emailVerified: false,
+        displayName: "Sally",
+        avatarColor: "#DB2777",
+      },
       tokens: tokens(9),
     });
     expect(manager.current?.user.displayName).toBe("Sally");

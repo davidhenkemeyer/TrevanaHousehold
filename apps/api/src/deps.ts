@@ -6,6 +6,7 @@ import type { AppConfig } from "./config.js";
 import type { Db } from "./db.js";
 import type { AccessTokenService } from "./lib/accessTokens.js";
 import type { Billing } from "./lib/billing/types.js";
+import type { EmailSender } from "./lib/email/types.js";
 import type { PushSender } from "./lib/push/types.js";
 import type { PhotoStorage } from "./lib/storage/types.js";
 
@@ -18,6 +19,8 @@ export interface Deps {
   push: PushSender;
   /** Subscription status (RevenueCat). */
   billing: Billing;
+  /** Email delivery (Resend; the in-memory outbox in development and tests). */
+  email: EmailSender;
   /** The current time. Never call `new Date()` in services; use this. */
   now: () => Date;
 }

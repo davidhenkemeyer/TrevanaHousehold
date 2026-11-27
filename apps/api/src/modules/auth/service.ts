@@ -10,6 +10,7 @@ import type { Deps } from "../../deps.js";
 import { conflict, isUniqueViolation, notFound, unauthorized } from "../../errors.js";
 import { hashSecret, verifyAgainstDummy, verifySecret } from "../../lib/secrets.js";
 import { toUserDto } from "../dto.js";
+import { sendVerification } from "./links.js";
 import {
   type IssuedAuth,
   type IssuedTokens,
@@ -29,6 +30,9 @@ export async function signup(deps: Deps, body: SignupBody): Promise<IssuedAuth> 
         avatarColor: defaultAvatarColor(0),
       },
     });
+    // "Confirm your email". If the provider is down, sign-up still works and
+    // the app offers to send it again.
+    await sendVerification(deps, user.id, { limit: false });
     return { user: toUserDto(user), tokens: await issueSession(deps, user.id) };
   } catch (error) {
     if (isUniqueViolation(error)) {

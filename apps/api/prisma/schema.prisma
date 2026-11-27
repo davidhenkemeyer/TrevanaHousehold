@@ -23,17 +23,47 @@ enum Role {
 model User {
   id           String   @id @default(uuid(7)) @db.Uuid
   /// Stored trimmed and lowercased. Null for kid profiles.
-  email        String?  @unique
-  passwordHash String?
-  displayName  String
-  avatarColor  String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  email           String?   @unique
+  /// When the email address was confirmed (by a link sent to it). Daily emails go only to confirmed addresses.
+  emailVerifiedAt DateTime?
+  passwordHash    String?
+  displayName     String
+  avatarColor     String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   memberships   Membership[]
   refreshTokens RefreshToken[]
   invitesSent   Invite[]       @relation("InviteCreatedBy")
   pushDevices   PushDevice[]
+  messageLinks  MessageLink[]
+}
+
+/// See packages/domain/src/links.ts.
+enum LinkPurpose {
+  SIGN_IN
+  VERIFY_EMAIL
+  DIGEST
+  INSTANT
+}
+
+/// A one-tap link in an email or text: signs its user in once and opens `path`.
+model MessageLink {
+  id        String      @id @default(uuid(7)) @db.Uuid
+  /// SHA-256 of the token; the token itself is never stored.
+  tokenHash String      @unique
+  userId    String      @db.Uuid
+  purpose   LinkPurpose
+  /// The app screen to open (an allowed path; see isLinkPath).
+  path      String
+  createdAt DateTime
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
 }
 
 model Family {

@@ -13,6 +13,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { PgBoss } from "pg-boss";
 import type { AppConfig } from "../config.js";
 import type { Deps } from "../deps.js";
+import { deleteExpiredLinks } from "../modules/auth/links.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { checkPushReceipts, sendDigests, sendInstantNotifications } from "./notifications.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
@@ -23,7 +24,7 @@ export const JOBS = {
   planFamilies: { name: "plan-families", cron: "5 * * * *" },
   /** Every 5 minutes. */
   markLate: { name: "mark-late", cron: "*/5 * * * *" },
-  /** Daily at 09:15 UTC (the middle of the night in the Americas). */
+  /** Daily at 09:15 UTC (the middle of the night in the Americas); also deletes expired links. */
   cleanUpPhotos: { name: "clean-up-photos", cron: "15 9 * * *" },
   /** Every minute: instant notifications (outside quiet hours). */
   sendInstant: { name: "send-instant-notifications", cron: "* * * * *" },
@@ -66,6 +67,8 @@ export async function startJobs(
   });
   await boss.work(JOBS.cleanUpPhotos.name, async () => {
     await cleanUpPhotos(deps, log);
+    const links = await deleteExpiredLinks(deps);
+    if (links > 0) log.info({ links }, "Deleted expired message links");
   });
   await boss.work(JOBS.sendInstant.name, async () => {
     await sendInstantNotifications(deps, log);

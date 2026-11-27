@@ -55,6 +55,8 @@
 - **Notifications:** created only with `notify()` (`modules/notifications/service.ts`), inside the caller's transaction; it never sends anything and never tells the person who caused the event. Pushes are sent only by jobs (`jobs/notifications.ts`) through `Deps.push`; tests use the in-memory fake (`t.push`). Kinds, defaults, quiet hours, and wording live in `packages/domain/src/notifications.ts`.
 - **Job board:** `OPEN` chores create occurrences with `board: OPEN` and no assignee. `claim` / `release` go through `transition()` like any action; never change `board` or assignees for them anywhere else. Unclaimed jobs expire (`expireOpenInstance`), they don't go late.
 - **Web tokens:** requests from the web app send `X-Trevana-Client: web`. Routes that issue tokens pass them through `deliverTokens()` (`plugins/webSession.ts`), which turns the refresh token into the cookie; refresh and logout read it with `presentedRefreshToken()`. The web app never stores a token in `localStorage` (`persistable()` in `auth/session.ts`). Services return `IssuedAuth`/`IssuedTokens` (always with the refresh token); only the route decides where it goes.
+- **One-tap links:** every link in an email or text is a `MessageLink` made with `createLink()` (`modules/auth/links.ts`): a hashed, single-use, expiring token for one user and one allowed app path (`isLinkPath`, `packages/domain/src/links.ts`), never a raw URL. The web app's `app/go/[token].tsx` POSTs it to `/v1/auth/link` (never a GET, so email scanners can't use links up). A link sent by email also confirms that address (`User.emailVerifiedAt`); daily emails go only to confirmed addresses.
+- **Email:** sent only through `Deps.email` (`lib/email`: Resend in production; the in-memory outbox in development, readable at `GET /v1/dev/outbox`, and in tests as `t.email` with `t.lastLinkToken(to)`). Wording and HTML live in `packages/domain/src/emails.ts`, with inserted text escaped.
 - **Installable app (PWA):** the service worker (`apps/web/public/sw.js`, hand-written) caches only same-origin pages and hashed assets, never the API, so data is always live; bump its `VERSION` when its precache list or rules change. It's registered only in production builds (`startPwa()` in `features/pwa/pwa.ts`). Brand colors in the manifest come from `@trevana/tokens` via `pnpm --filter @trevana/web icons`; don't hand-edit `manifest.webmanifest`. The icon badge is set from the Today screen (`badgeCount`).
 - **Plans (Basic vs Pro):** limits, features, the trial, and what pauses when Pro ends live only in `packages/domain/src/plans.ts`. The API enforces them only through `modules/plans/service.ts` (`requirePro`, `requireRoomFor`, which throw `PRO_REQUIRED`) and the downgrade helpers (`photoRequired`, `earnsCoins`, `boardOpen`, `historyStart`) at the places they apply. Pro ending never deletes or deducts anything; turning a Pro setting off is always allowed. The app shows locks from `family.plan` (`ProBadge`) and never decides. Test families are Pro unless `t.createFamily(parent, name, { plan })` says otherwise.
 - **Billing:** the RevenueCat customer id is the family id. `Subscription` rows are written only by `modules/billing/service.ts` (`syncSubscription`), which asks RevenueCat through `Deps.billing`; the webhook body only says whom to look up. Tests use the in-memory fake (`t.billing`).
@@ -68,7 +70,7 @@
 
 ```
 apps/web            the web app (Expo Router + react-native-web, static build)
-  app/              routes: (auth) sign-in, sign-up, pair; (app) onboarding (4-step setup), who,
+  app/              routes: go/[token] (one-tap links); (auth) sign-in, sign-up, email-link, pair; (app) onboarding (4-step setup), who,
                     chore/[id], chore-edit/[id] ("new" creates), starter*, pro*, rewards,
                     rewards-settings*;
                     (tabs) Today, Review*, Chores*, Family, Me
@@ -88,7 +90,9 @@ apps/web            the web app (Expo Router + react-native-web, static build)
 packages/tokens     Trevana design tokens and per-app themes
 apps/api            Fastify API + background jobs
   prisma/           schema.prisma, migrations/, seed.ts
-  src/modules/      auth, families (members, kid profile switching), invites,
+  src/modules/      auth (+ links.ts: one-tap links, sign-in by email, email confirmation),
+                    dev (the email outbox, development only), families (members, kid profile
+                    switching), invites,
                     chores (+ starter list), instances (planning, agenda, actions, submissions),
                     reviews, plans (Basic vs Pro, trial), billing (RevenueCat webhook, refresh),
                     uploads (photo upload forms, attach checks),
@@ -96,6 +100,7 @@ apps/api            Fastify API + background jobs
                     progress (XP, levels, streaks, badges, family goal),
                     notifications (notify, inbox, settings, devices; hooks.ts maps events)
   src/lib/storage/  PhotoStorage interface + S3 adapter (s3.test.ts runs against local storage)
+  src/lib/email/    EmailSender interface + Resend adapter + in-memory outbox
   src/lib/push/     PushSender interface + Expo adapter
   src/lib/billing/  Billing interface + RevenueCat adapter
   src/jobs/         pg-boss scheduling; planning.ts, lateness.ts, photoCleanup.ts hold the job logic
@@ -122,7 +127,7 @@ docs/               plan, Trevana suite notes
 - `docker build -f apps/api/Dockerfile -t trevana-api .`: the production API image (migrations: `npm run db:deploy` inside it)
 - `pnpm --filter @trevana/api worker`: run jobs in a separate process (then set `RUN_JOBS=false` on the API)
 - `pnpm --filter @trevana/web dev`: the web app's dev server, in a browser
-- `pnpm --filter @trevana/web export:web` then `pnpm --filter @trevana/web exec expo serve --port 8081`: static web build
+- `pnpm --filter @trevana/web export:web` then `pnpm --filter @trevana/web serve`: the static web build on :8081, served like production (SPA fallback for deep links such as `/go/<token>`, plus `_headers`)
 - `pnpm --filter @trevana/web e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
 - `pnpm --filter @trevana/web icons`: re-export the icon PNGs and the web app manifest after editing `assets/brand` or the palette
 - Single package: `pnpm --filter @trevana/domain test`

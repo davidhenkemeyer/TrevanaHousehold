@@ -32,9 +32,10 @@ Roadmap Steps 0–10 and 12 are built, tested, and committed, and Step 11 is don
 | —    | Rename Tenara to Trevana (trademark risk): Trevana Family, Team, Focus; `@trevana/*`; domain `trevana.app`                     | the Trevana rename commit                             |
 | 12   | Starter chore list by room and age; 4-step setup; Basic vs Pro with a 14-day trial and RevenueCat; home-screen widgets         | `dd06c6d`, `84f8e83`, `1a1aee2`, `21239f4`, plus docs |
 | 13.1 | Web-only: `apps/mobile` → `apps/web`, native code removed (widgets, Expo push, secure storage); Pro `widgets` → `textMessages` | `032056d`                                             |
-| 13.2 | Installable web app (PWA): manifest and icons, service worker with an offline shell, install card, icon badge                  | the Step 13 part 2 commit                             |
+| 13.2 | Installable web app (PWA): manifest and icons, service worker with an offline shell, install card, icon badge                  | `0a157ea`                                             |
+| 13.3 | One-tap sign-in links (`/go/<token>`), "Email me a sign-in link", email confirmation, email via Resend (dev outbox)            | the Step 13 part 3 commit                             |
 
-Verification for Step 13 part 2: format, lint, typecheck, and `export:web` pass; 624 unit and API tests (domain 297, API 227, app 91, contracts 5, tokens 4) and 11 Playwright web tests pass (the new one checks the manifest, icons, service worker, and opening offline). The install card was checked in an emulated iPhone.
+Verification for Step 13 part 3: format, lint, typecheck, build, and `export:web` pass; 640 unit and API tests (domain 302, API 238, app 91, contracts 5, tokens 4) and 12 Playwright web tests pass (the new one confirms an email and signs in from emailed links read from the dev outbox, including a fresh browser opening a used link).
 
 Verification for Step 12: format, lint, typecheck, and build pass; 621 unit and API tests (domain 297, API 227, app 88, contracts 5, tokens 4) and 10 Playwright web tests pass. `expo prebuild` generates the Android widget; the iPhone widget target can only be generated on macOS (EAS).
 
@@ -42,7 +43,7 @@ Verification for Step 11: The production Docker image was built and run locally 
 
 ## In progress
 
-- **Step 13 (web-only) is in progress:** parts 1 (web-only cleanup) and 2 (PWA) are done. Next: (3) one-tap sign-in links and email verification, (4) email digest and Web Push, (5) texts on Pro, (6) Stripe replaces RevenueCat, (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
+- **Step 13 (web-only) is in progress:** parts 1 (web-only cleanup), 2 (PWA), and 3 (one-tap links, email confirmation) are done. Next: (4) email digest and Web Push, (5) texts on Pro, (6) Stripe replaces RevenueCat, (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
 - **docs/deploy.md is partly stale:** its EAS, TestFlight, Play, and store-subscription steps no longer apply; it's rewritten in part 7.
 - **Waiting on a decision: R2 or S3 for photos.** Cloudflare R2 doesn't support presigned POST uploads, which the app uses today. Choosing S3 needs no code change. Choosing R2 needs a small switch to presigned PUT (sign the content type and length; the bucket CORS rule already allows PUT).
 
@@ -74,11 +75,11 @@ Verification for Step 11: The production Docker image was built and run locally 
 - **pnpm minimum release age (strict):** new dependency versions must be at least two weeks old. Pin an older version rather than adding exclusions.
 - **Migrations that drop data:** `prisma migrate dev` refuses to run without an interactive terminal when a change could lose data. The workaround is in CLAUDE.md.
 - **Local storage is RustFS** (`rustfs/rustfs:1.0.4`), because MinIO no longer publishes images. Start it with `pnpm db:up`. In development the API signs photo URLs with this computer's Wi-Fi address so phones can reach them, preferring 192.168.x over VPN addresses.
-- **End-to-end tests:** rebuild the API before running them; a stale `dist` fails in confusing ways. Person switching is rate-limited per account (10 a minute), not per IP.
+- **End-to-end tests:** rebuild the API before running them; a stale `dist` fails in confusing ways. Serve the web build with `pnpm --filter @trevana/web serve` (it has the SPA fallback; `expo serve` 404s on deep links). Person switching is rate-limited per account (10 a minute), and sign-up per IP (10 a minute): running the suite twice back to back can hit it, so wait a minute.
 - **Production mode locally:** `NODE_ENV=production` makes the API refuse development secrets and http URLs. To try the image, use an env file like `apps/api/.env.production.example` with throwaway values and https placeholders, and `host.docker.internal` for local Postgres.
 - **Test families are Pro:** `t.createFamily()` gives each test family a promotional subscription, so feature tests don't depend on the trial. Plan tests pass `{ plan: "TRIAL" | "BASIC" }`.
 - **Old local servers:** stopping a background `pnpm start` can leave the `node` process holding port 3000 (or 8081). End-to-end tests then hit the old build. Check with `netstat -ano | grep :3000` and end that process.
-- **Service worker on localhost:8081:** opening a production build (`expo serve`) registers `sw.js` for that origin, and the dev server (`pnpm --filter @trevana/web dev`) uses the same port. If the dev app looks stale, unregister the worker (browser dev tools, Application, Service workers) or use a private window.
+- **Service worker on localhost:8081:** opening a production build (`pnpm --filter @trevana/web serve`) registers `sw.js` for that origin, and the dev server (`pnpm --filter @trevana/web dev`) uses the same port. If the dev app looks stale, unregister the worker (browser dev tools, Application, Service workers) or use a private window.
 - **Web sign-in cookie:** it's scoped to `/v1/auth`. In browser tools and Playwright, look it up for an `/v1/auth/...` URL, not the API root.
 - **The rules that matter most** (details in CLAUDE.md):
   - Business rules live only in `packages/domain`.

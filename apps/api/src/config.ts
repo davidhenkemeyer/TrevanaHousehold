@@ -39,6 +39,12 @@ const envSchema = z.object({
   // ever subscribed (trials still work).
   REVENUECAT_SECRET_KEY: z.string().optional(),
   REVENUECAT_WEBHOOK_AUTH: z.string().min(16).optional(),
+  // The web app's address; one-tap links in emails and texts point here.
+  APP_URL: z.url().default("http://localhost:8081"),
+  // Email (Resend). Without a key, development keeps emails in the dev outbox
+  // (GET /v1/dev/outbox); production requires one.
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default("Trevana Family <hello@trevana.app>"),
 });
 
 export interface StorageConfig {
@@ -84,6 +90,15 @@ export interface AppConfig {
     /** The exact Authorization header RevenueCat's webhook sends. */
     webhookAuth?: string;
   };
+  /** The web app's address, without a trailing slash (links point here). */
+  appUrl: string;
+  email: {
+    from: string;
+    /** Unset: emails go to the in-memory dev outbox (never in production). */
+    resendApiKey?: string;
+  };
+  /** Development helpers such as GET /v1/dev/outbox. Never on in production. */
+  devTools: boolean;
 }
 
 /**
@@ -148,6 +163,12 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
       "  REVENUECAT_WEBHOOK_AUTH: set the Authorization value RevenueCat's webhook sends",
     );
   }
+  if (!e.APP_URL.startsWith("https://")) {
+    problems.push("  APP_URL: set the web app's https address (e.g. https://trevana.app)");
+  }
+  if (!e.RESEND_API_KEY) {
+    problems.push("  RESEND_API_KEY: set Resend's API key (sign-in links and daily emails)");
+  }
   return problems;
 }
 
@@ -204,6 +225,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ...(e.REVENUECAT_SECRET_KEY && { revenueCatSecretKey: e.REVENUECAT_SECRET_KEY }),
       ...(e.REVENUECAT_WEBHOOK_AUTH && { webhookAuth: e.REVENUECAT_WEBHOOK_AUTH }),
     },
+    appUrl: e.APP_URL.replace(/\/+$/, ""),
+    email: {
+      from: e.EMAIL_FROM,
+      ...(e.RESEND_API_KEY && { resendApiKey: e.RESEND_API_KEY }),
+    },
+    devTools: !production,
     ...(e.EXPO_ACCESS_TOKEN && { expoAccessToken: e.EXPO_ACCESS_TOKEN }),
   };
 }

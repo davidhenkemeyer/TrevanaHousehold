@@ -20,6 +20,12 @@ import { createAccessTokenService } from "./lib/accessTokens.js";
 import { createExpoPush } from "./lib/push/expo.js";
 import { createRevenueCatBilling } from "./lib/billing/revenuecat.js";
 import type { Billing } from "./lib/billing/types.js";
+import { type Outbox, createOutbox } from "./lib/email/outbox.js";
+import { createResendEmail } from "./lib/email/resend.js";
+import type { EmailSender } from "./lib/email/types.js";
+import { devRoutes } from "./modules/dev/routes.js";
+
+const isOutbox = (sender: EmailSender): sender is Outbox => "messages" in sender;
 import type { PushSender } from "./lib/push/types.js";
 import { createS3Storage } from "./lib/storage/s3.js";
 import type { PhotoStorage } from "./lib/storage/types.js";
@@ -46,6 +52,14 @@ export interface BuildAppOptions {
   push?: PushSender;
   /** Default: RevenueCat. Tests pass an in-memory fake. */
   billing?: Billing;
+  /** Default: Resend when a key is set, else the in-memory dev outbox. Tests pass an outbox. */
+  email?: EmailSender;
+}
+
+function defaultEmail(config: AppConfig): EmailSender {
+  const { resendApiKey, from } = config.email;
+  // loadConfig requires a key in production, so the outbox is development-only.
+  return resendApiKey ? createResendEmail({ apiKey: resendApiKey, from }) : createOutbox();
 }
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
@@ -57,6 +71,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     storage: options.storage ?? createS3Storage(config.storage),
     push: options.push ?? createExpoPush(config.expoAccessToken),
     billing: options.billing ?? createRevenueCatBilling(config.billing.revenueCatSecretKey),
+    email: options.email ?? defaultEmail(config),
     now: options.now ?? (() => new Date()),
   };
 
@@ -132,6 +147,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await v1.register(notificationRoutes, { deps });
       await v1.register(billingRoutes, { deps });
       await v1.register(billingWebhookRoutes, { deps });
+      // Development only: read emails the outbox kept instead of sending.
+      if (config.devTools && isOutbox(deps.email)) {
+        await v1.register(devRoutes, { outbox: deps.email });
+      }
     },
     { prefix: "/v1" },
   );

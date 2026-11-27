@@ -1,0 +1,74 @@
+/**
+ * One-tap sign-in links ("message links"): the link in an email or text that
+ * signs a person in and opens one screen of the web app, e.g.
+ * https://trevana.app/go/<token> → the review queue.
+ *
+ * Rules:
+ *   - A link signs in only the person it was sent to (it proves they control
+ *     that email address or phone), works once, and expires.
+ *   - It opens one of a short list of app paths (never an arbitrary URL), so a
+ *     link can't be turned into a redirect to another site.
+ *   - Opening a used or expired link while already signed in as that person
+ *     still opens the screen: tapping today's digest twice should just work.
+ *   - Sign-in links can be requested only a few times an hour per account, so
+ *     the endpoint can't be used to flood someone's inbox.
+ */
+
+export const LINK_PURPOSES = [
+  /** Asked for on the sign-in screen ("Email me a sign-in link"). */
+  "SIGN_IN",
+  /** Sent after sign-up (and on request) to confirm the email address. */
+  "VERIFY_EMAIL",
+  /** In the daily digest (email or text). */
+  "DIGEST",
+  /** In an instant alert sent by email or text. */
+  "INSTANT",
+] as const;
+export type LinkPurpose = (typeof LINK_PURPOSES)[number];
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/** How long each kind of link works. */
+export const LINK_TTL_MS: Record<LinkPurpose, number> = {
+  SIGN_IN: 15 * MINUTE,
+  VERIFY_EMAIL: 72 * HOUR,
+  // Until the next morning's digest, with room for a late start.
+  DIGEST: 36 * HOUR,
+  INSTANT: 24 * HOUR,
+};
+
+/** Per account, per hour: sign-in links and verification emails asked for. */
+export const SIGN_IN_LINKS_PER_HOUR = 5;
+export const VERIFICATION_EMAILS_PER_HOUR = 3;
+
+export function linkExpiresAt(purpose: LinkPurpose, now: Date): Date {
+  return new Date(now.getTime() + LINK_TTL_MS[purpose]);
+}
+
+/** The app screens a link may open. Anything else opens Today. */
+const LINK_PATHS: readonly RegExp[] = [
+  /^\/$/,
+  /^\/review$/,
+  /^\/notifications$/,
+  /^\/notification-settings$/,
+  /^\/rewards$/,
+  /^\/pro$/,
+  /^\/chore\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+];
+
+export function isLinkPath(path: string): boolean {
+  return LINK_PATHS.some((pattern) => pattern.test(path));
+}
+
+/** The path to open: the requested one if allowed, otherwise Today. */
+export function safeLinkPath(path: string | null | undefined): string {
+  return path && isLinkPath(path) ? path : "/";
+}
+
+export type LinkState = "valid" | "used" | "expired";
+
+export function linkState(link: { expiresAt: Date; usedAt: Date | null }, now: Date): LinkState {
+  if (link.usedAt !== null) return "used";
+  return link.expiresAt.getTime() > now.getTime() ? "valid" : "expired";
+}
