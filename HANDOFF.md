@@ -1,6 +1,6 @@
 # Handoff: Trevana Family
 
-State as of 27 Nov 2026, on `main` (`origin` is https://github.com/davidhenkemeyer/TitanHousehold; the GitHub repo still has the old name). Commits after the Trevana rename are local until the owner says to push.
+State as of 27 Nov 2026, on `main` (`origin` is https://github.com/davidhenkemeyer/TrevanaHousehold). Everything through Step 13 is pushed, and CI passes on it.
 
 Trevana Family is a family chore and habit **web app** (an installable PWA; the native iOS/Android apps were dropped in Step 13). It's the first app of the Trevana suite. Start with these:
 
