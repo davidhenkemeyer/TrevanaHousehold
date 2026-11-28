@@ -37,6 +37,8 @@ model User {
   smsConsentText  String?
   /// They replied STOP; nothing is texted until they reply START.
   smsOptedOutAt   DateTime?
+  /// The public demo family (read-only, rebuilt nightly; see modules/demo).
+  isDemo          Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

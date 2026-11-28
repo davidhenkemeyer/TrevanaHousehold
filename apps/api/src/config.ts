@@ -57,6 +57,8 @@ const envSchema = z.object({
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM: z.string().optional(),
+  // Error tracking (Sentry). Optional; unset sends nothing anywhere.
+  SENTRY_DSN: z.url().optional(),
 });
 
 export interface StorageConfig {
@@ -115,6 +117,10 @@ export interface AppConfig {
   push?: { publicKey: string; privateKey: string; subject: string };
   /** Twilio settings; unset means texts aren't available. */
   sms?: { accountSid: string; authToken: string; from: string };
+  /** Sentry DSN; unset means errors are only logged. */
+  sentryDsn?: string;
+  /** "production" or "development" (for error reports). */
+  environment: string;
   /** Development helpers such as GET /v1/dev/outbox. Never on in production. */
   devTools: boolean;
 }
@@ -286,6 +292,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           from: e.TWILIO_FROM,
         },
       }),
+    ...(e.SENTRY_DSN && { sentryDsn: e.SENTRY_DSN }),
+    environment: e.NODE_ENV,
     devTools: !production,
   };
 }

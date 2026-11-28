@@ -34,7 +34,7 @@
 - **Auth:** argon2id password/PIN hashes (`@node-rs/argon2`), 15-min HS256 access JWTs (`jose`), rotating single-use refresh tokens stored as SHA-256 hashes. The web app gets its refresh token as an httpOnly cookie (`trevana_rt`, path `/v1/auth`) instead of in JSON.
 - **Storage / push:** S3-compatible photo storage (RustFS locally, pinned in docker-compose; MinIO no longer publishes images); Expo Push Notifications.
 - **Payments:** Stripe (the `stripe` SDK on the server; Checkout and the billing portal are Stripe's own pages, so the app holds no payment code). **Email:** Resend. **Texts:** Twilio. **Browser notifications:** Web Push (`web-push`).
-- **Deploy:** `apps/api/Dockerfile` (Node 24, built from the repo root) and `fly.toml`; the web build is static. The runbook is [docs/deploy.md](docs/deploy.md).
+- **Deploy:** `apps/api/Dockerfile` (Node 24, built from the repo root) and `fly.toml` (migrations as the release command); the web build is static, on Cloudflare Pages. `.github/workflows/deploy.yml` ships `main` after CI (API, then web). The runbook is [docs/deploy.md](docs/deploy.md); the portfolio overview is [README.md](README.md).
 - **Pinned on purpose:** TypeScript `~6.0` (typescript-eslint doesn't support TS 7 yet). Prisma `7.10.1` (npm's `latest` tag points at an 8.0 release candidate). Prisma 7 officially lists Node 20/22/24 but works on 26.
 
 ## Architecture rules
@@ -59,6 +59,8 @@
 - **Web tokens:** requests from the web app send `X-Trevana-Client: web`. Routes that issue tokens pass them through `deliverTokens()` (`plugins/webSession.ts`), which turns the refresh token into the cookie; refresh and logout read it with `presentedRefreshToken()`. The web app never stores a token in `localStorage` (`persistable()` in `auth/session.ts`). Services return `IssuedAuth`/`IssuedTokens` (always with the refresh token); only the route decides where it goes.
 - **One-tap links:** every link in an email or text is a `MessageLink` made with `createLink()` (`modules/auth/links.ts`): a hashed, single-use, expiring token for one user and one allowed app path (`isLinkPath`, `packages/domain/src/links.ts`), never a raw URL. The web app's `app/go/[token].tsx` POSTs it to `/v1/auth/link` (never a GET, so email scanners can't use links up). A link sent by email also confirms that address (`User.emailVerifiedAt`); daily emails go only to confirmed addresses.
 - **Email:** sent only through `Deps.email` (`lib/email`: Resend in production; the in-memory outbox in development, readable at `GET /v1/dev/outbox`, and in tests as `t.email` with `t.lastLinkToken(to)`). Wording and HTML live in `packages/domain/src/emails.ts`, with inserted text escaped.
+- **The public demo:** "The Riveras" (`modules/demo`), built by `resetDemo()` through the real services, at API start-up if missing and nightly (with the cleanup job). Demo users have `User.isDemo`; the authenticate hook refuses every change they make (`DEMO_READ_ONLY`) except switching person and marking the inbox read. Demo addresses aren't confirmed, so nothing is emailed. Deleting a family needs the order `resetDemo` uses (chores, ledger, redemptions, then the family), because several rows point at memberships without cascading.
+- **Error tracking:** only through `reportError()` (`lib/errorTracking.ts`, Sentry when `SENTRY_DSN` is set): unexpected 500s (from the error handler) and failed jobs, tagged with the route pattern or job name. Never send full URLs (they can hold tokens), request bodies, or personal data.
 - **Installable app (PWA):** the service worker (`apps/web/public/sw.js`, hand-written) caches only same-origin pages and hashed assets, never the API, so data is always live; bump its `VERSION` when its precache list or rules change. It's registered only in production builds (`startPwa()` in `features/pwa/pwa.ts`). Brand colors in the manifest come from `@trevana/tokens` via `pnpm --filter @trevana/web icons`; don't hand-edit `manifest.webmanifest`. The icon badge is set from the Today screen (`badgeCount`).
 - **Plans (Basic vs Pro):** limits, features, the trial, and what pauses when Pro ends live only in `packages/domain/src/plans.ts`. The API enforces them only through `modules/plans/service.ts` (`requirePro`, `requireRoomFor`, which throw `PRO_REQUIRED`) and the downgrade helpers (`photoRequired`, `earnsCoins`, `boardOpen`, `historyStart`) at the places they apply. Pro ending never deletes or deducts anything; turning a Pro setting off is always allowed. The app shows locks from `family.plan` (`ProBadge`) and never decides. Test families are Pro unless `t.createFamily(parent, name, { plan })` says otherwise.
 - **Billing:** each family is one Stripe customer (`Family.billingCustomerId`, made at its first checkout), so any parent's purchase covers the family and any parent can manage it. `Subscription` rows are written only by `modules/billing/service.ts`: `syncSubscription` asks Stripe through `Deps.billing` (after Checkout and on every webhook; the webhook body only says whom to look up, and its signature is checked over the raw body), and `grantPro` writes gifts (`PROMOTIONAL`, `pnpm --filter @trevana/api grant:pro <familyId> <YYYY-MM-DD>`), which outlast whatever Stripe says. Which Stripe subscription counts is `pickSubscription` (`lib/billing/stripe.ts`). Tests use the in-memory fake (`t.billing`; webhooks signed with `FAKE_WEBHOOK_SIGNATURE`).
@@ -94,6 +96,7 @@ apps/api            Fastify API + background jobs
   prisma/           schema.prisma, migrations/, seed.ts
   src/modules/      auth (+ links.ts: one-tap links, sign-in by email, email confirmation),
                     texts (phone number, codes, STOP/START webhook),
+                    demo (the public read-only demo family),
                     dev (the email and text outboxes, development only), families (members, kid profile
                     switching), invites,
                     chores (+ starter list), instances (planning, agenda, actions, submissions),
@@ -132,6 +135,7 @@ docs/               plan, Trevana suite notes
 - `pnpm --filter @trevana/api db:seed`: demo family (mom@example.com / dad@example.com, password `chores-demo-password`; Billy PIN 1111, Sally PIN 2222), using points, with a small rewards catalog and a "Wash the car" job on the job board
 - `pnpm --filter @trevana/api job:plan` / `job:mark-late` (also expires unclaimed job-board jobs) / `job:cleanup-photos` / `job:send-instant` / `job:send-digests`: run a background job once, now (in development its emails go to that process's own outbox, so use the API's `/v1/dev/outbox` only for emails the API itself sent)
 - `pnpm --filter @trevana/api push:keys`: print a new Web Push (VAPID) key pair
+- `pnpm --filter @trevana/api demo:reset`: rebuild the public demo family now
 - `pnpm --filter @trevana/api grant:pro <familyId> <YYYY-MM-DD>`: give a family Pro until a date (a gift; never edit `Subscription` rows by hand)
 - `pnpm --filter @trevana/api storage:setup`: apply the photo bucket's CORS and lifecycle rules (production setup; see docs/deploy.md)
 - `docker build -f apps/api/Dockerfile -t trevana-api .`: the production API image (migrations: `npm run db:deploy` inside it)
@@ -144,7 +148,7 @@ docs/               plan, Trevana suite notes
 
 API tests need Postgres running. They use a separate `chores_test` database that the test setup creates and migrates automatically, and they wipe it between tests. Use the `useTestApp()` harness; it provides a controllable clock (`t.advance(ms)`). Remember that advancing past 15 minutes expires access tokens, so call `t.refresh(session)` afterwards.
 
-CI (`.github/workflows/ci.yml`) runs format:check, lint, typecheck, and test on every push/PR, with a Postgres service container.
+CI (`.github/workflows/ci.yml`) runs format:check, lint, typecheck, test, the web build, and the Docker image on every push/PR, with a Postgres service container. Deploys (`deploy.yml`) follow a green CI on `main` and skip themselves until their secrets exist.
 
 ## Conventions
 

@@ -7,7 +7,8 @@ Trevana Family is a family chore and habit **web app** (an installable PWA; the 
 - [CLAUDE.md](CLAUDE.md): stack, architecture rules, layout, commands, and conventions. **Read this first.**
 - [docs/mvp-plan.md](docs/mvp-plan.md): data model, state machine, rules, the roadmap with "as built" notes per step, and every product decision made so far.
 - [docs/trevana-suite.md](docs/trevana-suite.md): what the other Trevana apps will share, and the Trevana Focus AI-coach design.
-- [docs/deploy.md](docs/deploy.md): the deploy and beta runbook (accounts, secrets, store builds).
+- [docs/deploy.md](docs/deploy.md): the production runbook (accounts, DNS, secrets, CD, launch checklist).
+- [README.md](README.md): the project overview and case study (for the owner's portfolio).
 
 ## What's done
 
@@ -36,9 +37,10 @@ Roadmap Steps 0–10 and 12 are built, tested, and committed, and Step 11 is don
 | 13.3 | One-tap sign-in links (`/go/<token>`), "Email me a sign-in link", email confirmation, email via Resend (dev outbox)            | `8953097`                                             |
 | 13.4 | Daily email digest (chore names, one-tap link, one-click unsubscribe) and Web Push replacing Expo push; delivery settings      | `7b8cc02`                                             |
 | 13.5 | Daily texts on Pro (Twilio): number with consent and a code, STOP/START webhook, digest by text                                | `c22d74d`                                             |
-| 13.6 | Stripe replaces RevenueCat: Checkout, billing portal, signed webhook, gifts (`grant:pro`)                                      | the Step 13 part 6 commit                             |
+| 13.6 | Stripe replaces RevenueCat: Checkout, billing portal, signed webhook, gifts (`grant:pro`)                                      | `e42ceb8`                                             |
+| 13.7 | Launch polish: deploy workflow, Sentry (optional), the public read-only demo family, README case study, deploy runbook         | the Step 13 part 7 commit                             |
 
-Verification for Step 13 part 6: format, lint, typecheck, build, and `export:web` pass; 679 unit and API tests (domain 315, API 258, app 97, contracts 5, tokens 4) and 14 Playwright web tests pass. Stripe's webhook signature check is tested with the real Stripe SDK; a real test-mode purchase needs the owner's Stripe account. Part 5 added the daily-text e2e test. Part 4: Real Web Push was checked by hand: Edge (a normal, non-private profile) subscribed through the app's settings switch, and Microsoft's push service accepted a push from the API's adapter.
+Verification for Step 13 part 7: format, lint, typecheck, build, and `export:web` pass; 685 unit and API tests (domain 315, API 262, app 97, contracts 5, tokens 4) and 15 Playwright web tests pass (the new one tries the demo: Today, Review, and a refused change). The deploy workflow can only really run once the owner adds the GitHub secrets. Step 13 part 6: Stripe's webhook signature check is tested with the real Stripe SDK; a real test-mode purchase needs the owner's Stripe account. Part 4: real Web Push was checked by hand in Edge.
 
 Verification for Step 12: format, lint, typecheck, and build pass; 621 unit and API tests (domain 297, API 227, app 88, contracts 5, tokens 4) and 10 Playwright web tests pass. `expo prebuild` generates the Android widget; the iPhone widget target can only be generated on macOS (EAS).
 
@@ -46,25 +48,26 @@ Verification for Step 11: The production Docker image was built and run locally 
 
 ## In progress
 
-- **Step 13 (web-only) is in progress:** parts 1 (web-only cleanup), 2 (PWA), 3 (one-tap links, email confirmation), 4 (email digest, Web Push), 5 (texts on Pro), and 6 (Stripe) are done. Next: (7) deploy pipeline, monitoring, demo family, README. The design is in docs/mvp-plan.md, Step 13.
-- **docs/deploy.md is partly stale:** its EAS, TestFlight, Play, and store-subscription steps no longer apply; it's rewritten in part 7.
+- **Step 13 (web-only) is done in code.** What's left is the owner's accounts and launch steps below.
 - **Waiting on a decision: R2 or S3 for photos.** Cloudflare R2 doesn't support presigned POST uploads, which the app uses today. Choosing S3 needs no code change. Choosing R2 needs a small switch to presigned PUT (sign the content type and length; the bucket CORS rule already allows PUT).
 
 ## What's next
 
 **Needs the owner's accounts or decisions** (in the order of docs/deploy.md):
 
-1. Register `trevana.app` (decided; the web app at `trevana.app`, the API at `api.trevana.app`), and run the trademark search on "Trevana".
-2. Neon, R2 or S3 (then `storage:setup`), Fly.io (`fly launch`, secrets, `fly deploy`), and Cloudflare Pages.
-3. Accounts for Step 13: Stripe (products, webhook), an email sender (Resend, with DNS records), and Twilio (a number plus US carrier registration for texting: toll-free verification or A2P 10DLC, which can take a week or more; texts can launch later, the app shows them as not available until Twilio is set). None needs code first.
-4. Before launch: final icons, a privacy policy and terms (children's names and photos, email and text consent), and a trademark check on "Trevana".
+1. Register `trevana.app` (docs/deploy.md step 1).
+2. Neon, S3 (or R2, after the PUT switch), Resend (with DNS records), Stripe (test mode first), and optionally Twilio (toll-free verification can take a week or more; texts can launch later).
+3. Fly.io (`fly launch`, secrets, `fly deploy`) and Cloudflare Pages; then the GitHub `production` environment's secrets, so every green `main` deploys itself.
+4. Sentry (optional) and an uptime monitor.
+5. Before launch: try it on real phones, a privacy policy and terms, final icons, and the trademark search on "Trevana".
 
 **Known gaps and small follow-ups:**
 
+- **Not built yet:** account deletion (the privacy policy should offer it; today it needs a database operation), and links to the privacy policy and terms inside the app (once those pages exist).
 - **Untested on real phones:** the web app hasn't been tried in phone browsers yet: camera uploads, swipe gestures, and the vibration on approval (Android only).
 - **Plans:** the app shows PRO badges and the API answers `PRO_REQUIRED`, but a locked control doesn't yet open the Pro screen on its own; the parent sees the API's message and the badge. Members added during the trial stay after it (Basic only blocks adding more).
 - **Missing app screens:** editing a catalog reward (the API supports it), paying out an old money balance after switching to points (the app offers only a correction), and ending a family goal early (starting a new one replaces it).
-- **Seed not re-run:** the demo seed (`db:seed`) was updated for points, a catalog, and a job-board job, but hasn't been re-run against a fresh database.
+- **Two demo families:** `db:seed` (Mom, Dad, Billy, Sally; for local development, sign in with a password) and the public demo (`modules/demo`, the Riveras; "Try the demo", read-only, rebuilt nightly). They're separate on purpose.
 - **Some tests can't run in CI:** the storage tests skip in CI because there's no storage server there, and the end-to-end tests need a built API and web app running locally.
 
 **After the MVP** (recorded in the plan): freehand drawing and voice notes in photo review; an Alexa skill; a parent-controlled wish list of real products as rewards.

@@ -18,6 +18,7 @@ export function toUserDto(user: User): UserDto {
     id: user.id,
     email: user.email,
     emailVerified: user.email !== null && user.emailVerifiedAt !== null,
+    isDemo: user.isDemo,
     displayName: user.displayName,
     avatarColor: user.avatarColor,
   };

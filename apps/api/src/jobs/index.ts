@@ -13,6 +13,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { PgBoss } from "pg-boss";
 import type { AppConfig } from "../config.js";
 import type { Deps } from "../deps.js";
+import { reportError } from "../lib/errorTracking.js";
 import { deleteExpiredLinks } from "../modules/auth/links.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
@@ -24,7 +25,7 @@ export const JOBS = {
   planFamilies: { name: "plan-families", cron: "5 * * * *" },
   /** Every 5 minutes. */
   markLate: { name: "mark-late", cron: "*/5 * * * *" },
-  /** Daily at 09:15 UTC (the middle of the night in the Americas); also deletes expired links. */
+  /** Daily at 09:15 UTC (the middle of the night in the Americas); also deletes expired links and rebuilds the demo. */
   cleanUpPhotos: { name: "clean-up-photos", cron: "15 9 * * *" },
   /** Every minute: instant notifications (outside quiet hours). */
   sendInstant: { name: "send-instant-notifications", cron: "* * * * *" },
@@ -45,7 +46,11 @@ export async function startJobs(
     >;
   },
   log: FastifyBaseLogger,
-  options: { schema?: string } = {},
+  options: {
+    schema?: string;
+    /** The public demo: built at start-up if missing, and rebuilt nightly. */
+    demo?: { ensure(): Promise<void>; reset(): Promise<unknown> };
+  } = {},
 ): Promise<RunningJobs> {
   const boss = new PgBoss({
     connectionString: deps.config.databaseUrl,
@@ -53,6 +58,17 @@ export async function startJobs(
   });
   boss.on("error", (error) => log.error({ err: error }, "Job queue error"));
   await boss.start();
+
+  /** Runs a job, reporting a failure (pg-boss also records it and retries next time). */
+  const work = (name: string, run: () => Promise<void>) =>
+    boss.work(name, async () => {
+      try {
+        await run();
+      } catch (err) {
+        reportError(err, { job: name });
+        throw err;
+      }
+    });
 
   for (const job of Object.values(JOBS)) {
     await boss.createQueue(job.name, { policy: "singleton" });
@@ -65,25 +81,35 @@ export async function startJobs(
     if (!current.has(schedule.name)) await boss.unschedule(schedule.name);
   }
 
-  await boss.work(JOBS.planFamilies.name, async () => {
+  await work(JOBS.planFamilies.name, async () => {
     await planAllFamilies(deps, log);
   });
-  await boss.work(JOBS.markLate.name, async () => {
+  await work(JOBS.markLate.name, async () => {
     await markLateInstances(deps, log);
     await expireOpenJobs(deps, log);
   });
-  await boss.work(JOBS.cleanUpPhotos.name, async () => {
+  await work(JOBS.cleanUpPhotos.name, async () => {
     await cleanUpPhotos(deps, log);
     const links = await deleteExpiredLinks(deps);
     if (links > 0) log.info({ links }, "Deleted expired message links");
+    if (options.demo) {
+      await options.demo.reset();
+      log.info("Rebuilt the demo family");
+    }
   });
-  await boss.work(JOBS.sendInstant.name, async () => {
+  await work(JOBS.sendInstant.name, async () => {
     await sendInstantNotifications(deps, log);
   });
-  await boss.work(JOBS.sendDigests.name, async () => {
+  await work(JOBS.sendDigests.name, async () => {
     await sendDigests(deps, log);
   });
 
+  if (options.demo) {
+    // Not fatal: the app works without the demo.
+    await options.demo
+      .ensure()
+      .catch((err: unknown) => log.error({ err }, "Couldn't build the demo"));
+  }
   log.info({ jobs: Object.values(JOBS).map((j) => j.name) }, "Background jobs started");
   return {
     boss,

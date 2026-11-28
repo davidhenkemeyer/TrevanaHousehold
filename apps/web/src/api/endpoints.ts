@@ -80,6 +80,7 @@ export function createApi(http: HttpClient) {
       http.request<AuthResponse>("POST", "/v1/auth/signup", body, { auth: false }),
     login: (body: LoginBody) =>
       http.request<AuthResponse>("POST", "/v1/auth/login", body, { auth: false }),
+    demoSession: () => http.request<AuthResponse>("POST", "/v1/auth/demo", {}, { auth: false }),
     pair: (code: string) =>
       http.request<AuthResponse>("POST", "/v1/auth/pair", { code }, { auth: false }),
     // Native apps send the refresh token; the web app has none (it's an

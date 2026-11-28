@@ -6,6 +6,7 @@
 import type { FastifyError, FastifyInstance } from "fastify";
 import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
 import { Prisma } from "./generated/prisma/client.js";
+import { reportError } from "./lib/errorTracking.js";
 
 export class AppError extends Error {
   constructor(
@@ -65,6 +66,7 @@ export function registerErrorHandling(app: FastifyInstance): void {
       });
     }
     request.log.error({ err: error }, "Unhandled error");
+    reportError(error, { method: request.method, route: request.routeOptions.url ?? "unknown" });
     return reply
       .status(500)
       .send({ error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });

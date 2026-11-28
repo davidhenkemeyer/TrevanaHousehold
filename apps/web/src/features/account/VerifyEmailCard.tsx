@@ -15,7 +15,7 @@ export function VerifyEmailCard() {
   const me = useMe();
   const resend = useMutation({ mutationFn: () => api.resendVerification() });
   const user = me.data?.user;
-  if (!user?.email || user.emailVerified) return null;
+  if (!user?.email || user.emailVerified || user.isDemo) return null;
 
   return (
     <Card style={{ gap: spacing.md }}>

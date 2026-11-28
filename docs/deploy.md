@@ -1,133 +1,154 @@
 # Deploying Trevana Family
 
-> **Being rewritten (Step 13):** Trevana Family is now web-only. The steps below for Expo EAS, TestFlight, Google Play, and the store subscriptions no longer apply; the web app, API, database, and storage steps still do. The full web-only runbook (Stripe, email, texts) arrives with Step 13, part 7.
+This runbook puts Trevana Family online: the API and its jobs, the database, photo storage, the web app, email, browser notifications, payments, and (optionally) texts. The code is ready for every step; each step needs an account, a payment, or a decision, so it's done by the owner. Steps are in order, and each lists what it produces for the next one. Every API setting is explained in [apps/api/.env.production.example](../apps/api/.env.production.example).
 
-This runbook covers putting the API, database, photo storage, and web app online, and shipping test builds to phones. The code is ready for every step here; each step needs an account, a payment, or a decision, so it's done by the owner. Steps are in order, and each lists what it produces for the next one.
+Recommended setup (any equivalent works; the API is a plain container):
 
-Recommended setup for the beta (any equivalent works, since the API is a plain container):
+| Piece                 | Service                                | Cost at small scale                        |
+| --------------------- | -------------------------------------- | ------------------------------------------ |
+| Domain                | `trevana.app` (Cloudflare Registrar)   | about $15/year                             |
+| API and jobs          | Fly.io, one machine                    | about $5/month                             |
+| Database              | Neon Postgres 16 (Launch plan)         | about $19/month                            |
+| Photos                | AWS S3 (or Cloudflare R2; see step 3)  | pennies at first                           |
+| Web app               | Cloudflare Pages                       | free                                       |
+| Email                 | Resend                                 | free up to about 3,000 emails a month      |
+| Browser notifications | Web Push                               | free                                       |
+| Payments              | Stripe                                 | about 2.9% + 30¢ per charge                |
+| Texts (Pro, optional) | Twilio, toll-free number               | about $2.15/month plus about 1.2¢ per text |
+| Errors and uptime     | Sentry (free tier), any uptime monitor | free                                       |
 
-| Piece        | Service                                | Cost at beta scale                      |
-| ------------ | -------------------------------------- | --------------------------------------- |
-| Domain       | Any registrar (Cloudflare is simplest) | about $10/year                          |
-| API and jobs | Fly.io, one machine                    | a few dollars a month                   |
-| Database     | Neon Postgres 16 (Launch plan)         | about $19/month                         |
-| Photos       | Cloudflare R2 (or AWS S3; see step 3)  | free tier                               |
-| Web app      | Cloudflare Pages                       | free                                    |
-| Phone builds | Expo EAS                               | free tier                               |
-| iOS beta     | Apple Developer Program                | $99/year                                |
-| Android beta | Google Play Console                    | $25 once                                |
-| Payments     | RevenueCat                             | free to $2.5k/month in revenue, then 1% |
+The database isn't free: the background-job queue checks it every few seconds, so it never sleeps, and a month of the smallest size is about 180 compute-hours (Neon's free plan has 100). A cheaper alternative is Postgres on a small Fly machine with a volume (a few dollars a month; backups are then up to you). Check current prices when signing up.
 
-The database isn't free: the background-job queue checks it every few seconds, so it never pauses, and a month of the smallest size is about 180 compute-hours (Neon's free plan has 100). A cheaper alternative is Postgres on a small Fly machine with a volume (a few dollars a month, with backups up to you). The stores keep 15% of subscription revenue for small businesses (Apple's Small Business Program and Google's 15% tier both need signing up for).
+## 0. Decided
 
-## 0. Decisions to make first
+- **Domain: `trevana.app`.** The web app lives at `trevana.app` and the API at `api.trevana.app`. The web app's sign-in cookie only works reliably when both share a parent domain (Safari blocks cookies between unrelated domains such as `*.fly.dev` and `*.pages.dev`). `.app` domains are https-only, which the app needs anyway. `trevana.com` is taken.
+- **Web only:** no app stores (see the plan's Step 13). People install the web app to their home screen.
 
-1. **Domain: `trevana.app` (decided).** Register it (about $15/year; `trevana.com` is taken). The web app lives at `trevana.app` and the API at `api.trevana.app`: the web app's sign-in cookie only works reliably when both share a parent domain, and Safari blocks cookies between unrelated domains such as `*.fly.dev` and `*.pages.dev`. `.app` domains are https-only, which the app needs anyway.
-2. **Bundle ID: `app.trevana.family` (decided, from the domain).** It can't change after the first store release. It's `BUNDLE_ID` in [apps/mobile/app.config.ts](../apps/mobile/app.config.ts).
-3. **Photo uploads on R2.** The app uploads photos with presigned POST forms, which AWS S3 supports and Cloudflare R2 doesn't. Either use S3, or have the code switched to presigned PUT uploads first. That switch is small, and CORS already allows PUT.
+## 1. Domain
 
-## 1. Database (Neon)
+Register `trevana.app` (Cloudflare Registrar is simplest, since Pages and DNS are there too). Everything below adds DNS records to it.
+
+## 2. Database (Neon)
 
 1. Create a Neon project with Postgres 16, in the region closest to your Fly region.
-2. Copy two connection strings: the **pooled** one becomes the API's `DATABASE_URL`. Keep the **direct** one for running migrations by hand if you ever need to.
-3. Make sure both end with `?sslmode=require`.
+2. Copy the **pooled** connection string: it becomes `DATABASE_URL`. Keep the **direct** one for running migrations by hand if you ever need to. Both end with `?sslmode=require`.
 
 Produces: `DATABASE_URL`.
 
-## 2. Secrets you generate
+## 3. Photo storage (S3, or R2)
 
-- `JWT_SECRET`: `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Never reuse the development value; the API refuses it in production.
+The app uploads photos with presigned POST forms, which AWS S3 supports and Cloudflare R2 doesn't. **Use S3** (no code change), or ask for the small switch to presigned PUT uploads before choosing R2 (the bucket's CORS rule already allows PUT).
 
-## 3. Photo storage (R2 or S3)
-
-1. Create a private bucket named `trevana-photos` (never public: photos are only reached through signed URLs).
-2. Create an API token or access key that can read and write that bucket only.
-3. Endpoint and region: on R2, the endpoint is `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` and the region is `auto`. On S3, the endpoint is `https://s3.<region>.amazonaws.com` and the region is your bucket's region.
-4. Apply the bucket's CORS and lifecycle rules once, from this computer:
+1. Create a **private** bucket named `trevana-photos` (never public: photos are only reached through signed URLs).
+2. Create an access key that can read and write that bucket only.
+3. Endpoint and region: S3: `https://s3.<region>.amazonaws.com` and the bucket's region. R2: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` and `auto`.
+4. After step 4's secrets exist, apply the bucket's CORS and lifecycle rules once, from this computer:
 
    ```sh
    cd apps/api
-   # A temporary env file with the API's production values (step 4's secrets,
-   # including S3_*, CORS_ORIGINS, DATABASE_URL, JWT_SECRET). Never commit it; delete it after.
+   # A temporary env file with the production values. Never commit it; delete it after.
    npx tsx --env-file=prod.env src/jobs/run-once.ts storage-setup
    ```
 
-   This allows the web origin to upload and view photos, expires submission photos after 120 days (a backstop: the cleanup job deletes them 90 days after review), and aborts stale multipart uploads.
+   This lets the web app upload and view photos, expires proof photos after 120 days (a backstop: the cleanup job deletes them 90 days after review), and aborts stale uploads.
 
 Produces: `S3_ENDPOINT`, `S3_PUBLIC_URL` (usually the same as the endpoint), `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
 
-## 4. API (Fly.io)
+## 4. Keys you generate
 
-The image is built from [apps/api/Dockerfile](../apps/api/Dockerfile), and [fly.toml](../fly.toml) at the repo root configures it. Every variable is explained in [apps/api/.env.production.example](../apps/api/.env.production.example).
+- `JWT_SECRET`: `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. It also signs email unsubscribe links, so keep it stable.
+- `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`: `pnpm --filter @trevana/api push:keys`. **Keep them forever**: a new pair cuts off every browser that turned notifications on.
+
+## 5. Email (Resend)
+
+1. Create a Resend account, add the domain `trevana.app`, and add the DNS records it shows (SPF and DKIM). Add a DMARC record too, starting with `v=DMARC1; p=none; rua=mailto:<you>`. Wait until Resend says the domain is verified.
+2. Create an API key with sending access.
+3. Check after launch: sign up, confirm the email from the inbox (not spam), and use "Email me a sign-in link".
+
+Produces: `RESEND_API_KEY`; `EMAIL_FROM` (default `Trevana Family <hello@trevana.app>`).
+
+## 6. Payments (Stripe)
+
+Pro is $4.99 a month or $34.99 a year, after the app's own 14-day trial (no card needed, so don't add a Stripe trial).
+
+1. Create a Stripe account. Work in **test mode** first.
+2. Products: one product "Trevana Pro" with two recurring prices, $4.99 monthly and $34.99 yearly. Copy both Price ids (`price_...`).
+3. Customer portal (Settings > Billing > Customer portal): allow cancelling, updating the card, and switching between the two prices. Add your support email and links to the privacy policy and terms.
+4. Webhook (Developers > Webhooks): endpoint `https://api.trevana.app/v1/billing/stripe`, events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Copy its signing secret (`whsec_...`).
+5. API key: a restricted key with write access to Customers, Checkout Sessions, Customer portal, and read access to Prices and Subscriptions (or the standard secret key).
+6. Sales tax: Stripe doesn't collect it unless you turn on Stripe Tax. Whether you need to depends on where you sell; decide that before switching to live mode.
+7. Check in test mode: on a family past its trial, buy Pro with the card `4242 4242 4242 4242`; the Pro screen should say "Pro · renews ...". Open "Manage subscription", cancel, come back: "Pro · ends ...". Then repeat steps 2, 4, and 5 in **live mode** (the API refuses a test key in production).
+8. Gifts (friends, family, support): `pnpm --filter @trevana/api grant:pro <familyId> <YYYY-MM-DD>`, run with the production env file. Never edit `Subscription` rows by hand.
+
+Produces: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`.
+
+## 7. Texts (Twilio, optional)
+
+The app works without texts: until Twilio is set, "Daily text" says texts aren't available yet. US carriers deliver texts only from a registered sender, and registration can take a week or more, so start early.
+
+1. Create a Twilio account and buy a **toll-free number** (simplest for a small sender), then submit **toll-free verification** for it: describe the daily chore summary, link the opt-in screen (Notification settings > Daily text, with its consent wording) and your privacy policy. (The alternative is a local number on an A2P 10DLC sole-proprietor campaign: $4.50 + $15 once, then $2/month.)
+2. Messaging > Advanced Opt-Out: leave Twilio's standard STOP, START, and HELP replies on; set the HELP reply to name Trevana Family and your support email.
+3. On the number (or its Messaging Service): "A message comes in" webhook, `https://api.trevana.app/v1/sms/twilio`, HTTP POST. The API checks Twilio's signature against `API_URL`.
+
+Produces: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` (the number, `+1...`, or a Messaging Service id `MG...`).
+
+## 8. API (Fly.io)
+
+The image is built from [apps/api/Dockerfile](../apps/api/Dockerfile); [fly.toml](../fly.toml) configures it, and its release command applies database migrations before each new version takes traffic.
 
 ```sh
-fly launch --no-deploy --copy-config   # from the repo root; pick an app name and region, then update fly.toml
-fly secrets set DATABASE_URL=... JWT_SECRET=... CORS_ORIGINS=https://trevana.app \
-  S3_ENDPOINT=... S3_PUBLIC_URL=... S3_BUCKET=trevana-photos S3_REGION=auto \
-  S3_ACCESS_KEY=... S3_SECRET_KEY=...
-fly deploy                             # runs `npm run db:deploy` (migrations) before switching over
+fly launch --no-deploy --copy-config      # from the repo root; pick the app name and region, update fly.toml
+fly secrets set DATABASE_URL=... JWT_SECRET=... \
+  CORS_ORIGINS=https://trevana.app APP_URL=https://trevana.app API_URL=https://api.trevana.app \
+  S3_ENDPOINT=... S3_PUBLIC_URL=... S3_BUCKET=trevana-photos S3_REGION=... S3_ACCESS_KEY=... S3_SECRET_KEY=... \
+  RESEND_API_KEY=... VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... \
+  STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=... STRIPE_PRICE_MONTHLY=... STRIPE_PRICE_YEARLY=...
+# Optional: TWILIO_ACCOUNT_SID=... TWILIO_AUTH_TOKEN=... TWILIO_FROM=... SENTRY_DSN=...
+fly deploy
 fly certs add api.trevana.app             # then add the DNS record Fly shows
 curl https://api.trevana.app/health       # {"status":"ok"}
 ```
 
-Notes:
+- The API refuses to start in production with a missing or development value, a Stripe test key, or a non-https address, and lists every problem.
+- One machine runs the API and the background jobs (`RUN_JOBS=true`), including the nightly demo rebuild. To scale out, run `node dist/worker.js` as a separate process and set `RUN_JOBS=false` on the web machines.
+- Health checks: `/health` checks the database; `/health/live` only that the process answers.
 
-- One machine runs the API and the background jobs (`RUN_JOBS=true`). To scale beyond one machine, run the jobs as a separate Fly process with `node dist/worker.js`, and set `RUN_JOBS=false` on the web machines.
-- The API refuses to start in production with development secrets, an empty or non-https `CORS_ORIGINS`, or a missing or non-https `S3_PUBLIC_URL`. The error lists every problem.
-- Health checks: `/health` checks the database; `/health/live` only checks that the process answers.
-- Railway or Render: use the same Dockerfile, set the same variables, set the release or pre-deploy command to `npm run db:deploy`, and keep `TRUST_PROXY=1`.
+## 9. Web app (Cloudflare Pages)
 
-## 5. Web app (Cloudflare Pages)
+1. Create a Pages project named `trevana` ("Direct upload": the deploy workflow in step 10 uploads each build).
+2. Add the custom domain `trevana.app`.
+3. The first deploy happens from GitHub Actions (step 10). To deploy by hand instead: `EXPO_PUBLIC_API_URL=https://api.trevana.app pnpm --filter @trevana/web export:web`, then `npx wrangler pages deploy apps/web/dist --project-name=trevana`.
+4. Check: open `https://trevana.app`, sign up, reload (you stay signed in), and open a deep link such as `/review` in a new tab. `public/_redirects` and `public/_headers` handle routing and caching.
 
-1. Create a Pages project connected to the GitHub repository.
-2. Build command: `pnpm install --frozen-lockfile && pnpm --filter @trevana/web export:web`. Output directory: `apps/web/dist`. Environment: `EXPO_PUBLIC_API_URL=https://api.trevana.app` and `NODE_VERSION=24`.
-3. Add the custom domain `trevana.app`.
-4. Check: sign up on the web app, reload, and confirm you stay signed in. Deep links like `/chore/<id>` load thanks to `public/_redirects`.
+## 10. Continuous deployment (GitHub Actions)
 
-## 6. Expo and push notifications
+[.github/workflows/deploy.yml](../.github/workflows/deploy.yml) runs after CI passes on `main`: it deploys the API to Fly (migrations first), then the web app to Pages. Each half skips itself until its secrets exist.
 
-1. Create a free Expo account. In `apps/mobile`, run `npx eas init`. It prints a project id: set it as `EAS_PROJECT_ID` in `app.config.ts` (or as an EAS environment variable). Push tokens need it.
-2. In [apps/mobile/eas.json](../apps/mobile/eas.json), replace `https://api.example.com` with `https://api.trevana.app` in each profile.
-3. Android push testing: `npx eas build --profile development --platform android`, then install it on a phone (Expo Go on Android no longer receives remote pushes). On iPhone, Expo Go receives pushes once the project id exists.
-4. Optional: if you turn on "enhanced push security" for the Expo project, add `EXPO_ACCESS_TOKEN` to the API's secrets.
+In the GitHub repository, Settings > Environments, create `production` and add:
 
-## 7. iOS beta (TestFlight)
+- Secrets: `FLY_API_TOKEN` (`fly tokens create deploy`), `CLOUDFLARE_API_TOKEN` (a token with "Cloudflare Pages: Edit"), `CLOUDFLARE_ACCOUNT_ID`.
+- Variables (optional): `API_URL` (default `https://api.trevana.app`), `PAGES_PROJECT` (default `trevana`).
 
-1. Join the Apple Developer Program, then create the app in App Store Connect with the bundle ID from step 0.
-2. Set `APPLE_TEAM_ID` (Apple Developer > Membership) as an EAS environment variable: the home-screen widget is a separate target that needs it to be signed. Both the app and the widget use the App Group `group.app.trevana.family`; EAS registers it when asked.
-3. Run `npx eas build --platform ios --profile production`. EAS creates the signing certificates (app and widget) and the push key (APNs) when asked.
-4. Run `npx eas submit --platform ios`, then add testers in TestFlight. Internal testers need no review; external testers need a short beta review.
+"Run workflow" in the Actions tab redeploys `main` by hand.
 
-## 8. Android beta (Play internal testing)
+## 11. Errors and uptime
 
-1. Create a Google Play Console account and the app.
-2. Push on Android needs Firebase Cloud Messaging: create a Firebase project and add the Android app with the same package name. Upload the FCM V1 service-account key to EAS (`npx eas credentials`).
-3. Run `npx eas build --platform android --profile production`, then `npx eas submit --platform android` to the internal testing track.
-4. New personal developer accounts must run a closed test with at least 12 testers for 14 days before a production release.
+- **Sentry** (optional): create a Node project and set `SENTRY_DSN` on the API. It reports unexpected server errors and failed jobs, with the route pattern only (no URLs, request bodies, or personal data).
+- **Uptime:** add two checks in any uptime monitor (UptimeRobot and Better Stack have free plans): `https://api.trevana.app/health` (expects `{"status":"ok"}`) and `https://trevana.app`. Fly also restarts the machine if `/health` fails.
+- **Logs:** `fly logs`.
 
-## 9. Subscriptions (RevenueCat)
+## 12. Before launch
 
-Pro is $4.99 a month or $34.99 a year. The 14-day trial is the app's own, so don't add a store free-trial offer.
-
-1. **App Store Connect:** create a subscription group "Trevana Pro" with two auto-renewing subscriptions, `trevana_pro_monthly` ($4.99, 1 month) and `trevana_pro_yearly` ($34.99, 1 year). Fill in their display names and review screenshots (the Pro screen). Join the Small Business Program (15% instead of 30%).
-2. **Google Play Console:** create subscriptions with the same product ids and base plans (monthly and yearly).
-3. **RevenueCat:** create a project with an iOS app, an Android app, and a Web Billing app (connect Stripe for the web). Add the products, an entitlement named exactly `pro` attached to both, and a default offering with a Monthly and an Annual package.
-4. **Keys:**
-   - The API: `REVENUECAT_SECRET_KEY` (a secret API key) and `REVENUECAT_WEBHOOK_AUTH` (make up a long value such as `Bearer <random>`), with `fly secrets set`. The API won't start in production without them.
-   - The apps: the public SDK keys as `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` in `eas.json`, and `EXPO_PUBLIC_REVENUECAT_WEB_KEY` (the Web Billing key) in the web host's build settings.
-5. **Webhook:** in RevenueCat, Integrations > Webhooks: URL `https://api.trevana.app/v1/billing/revenuecat`, Authorization header exactly the `REVENUECAT_WEBHOOK_AUTH` value.
-6. **Check:** in a TestFlight build (a sandbox account) and on the web (Stripe test mode), buy Pro on a family past its trial, and confirm the Family tab says "Pro · renews ...". Cancel, and confirm it says "Pro · ends ...". Give a friend-and-family account Pro with a RevenueCat "promotional" grant, never in the database.
-
-## 10. Before public store listings
-
-- **Icons:** final icons from the icon set go in `assets/brand/trevana-family/`; then run `pnpm --filter @trevana/web icons`.
-- **Name:** do a trademark search on "Trevana" and "Trevana Family" (USPTO; classes 9 and 42) before listings and marketing. A quick check in November 2026 found no TREVANA filing. Ask about the closest marks, both outside software: TREVENA (registered, 4652617, a pharmaceutical company) and TRENAVA (pending, 99171009, dietary supplements, class 5).
-- **Privacy policy:** a public URL is required by both stores. The app stores children's names and photos, so the policy should cover what's collected, who sees it (only the family), photo deletion after 90 days, and how to delete an account. Apple's Kids category is optional and adds rules (no third-party analytics or ads); the app doesn't need to be in it.
-- **Store privacy forms:** App Store "App Privacy" and Play "Data safety". The app collects names, email addresses (parents), photos, and push tokens, with no tracking and no ads.
+- **Real phones:** install on an iPhone (Safari, Share, Add to Home Screen) and an Android phone; take and upload a photo; turn on notifications; tap through an email and a text link.
+- **Privacy policy and terms**, at public URLs, linked from the Stripe portal and Twilio's verification (and from the app's sign-up screen: ask for those links to be added once the pages exist). The app stores children's names and photos: cover what's collected, who sees it (only the family), photo deletion after 90 days, emails and texts (consent, STOP), payments (Stripe), and how to delete an account.
+- **Name:** a trademark search on "Trevana" and "Trevana Family" (USPTO, classes 9 and 42). A quick check in November 2026 found no TREVANA filing; ask about the closest marks, both outside software: TREVENA (registered, 4652617, pharmaceuticals) and TRENAVA (pending, 99171009, dietary supplements).
+- **Icons:** final icons go in `assets/brand/trevana-family/`, then `pnpm --filter @trevana/web icons`.
+- **The demo:** `https://trevana.app`, Try the demo. It's built when the API starts and rebuilt nightly; `pnpm --filter @trevana/api demo:reset` rebuilds it now.
 
 ## Don'ts
 
-- Don't run `db:seed` against production; the real family signs up in the app.
+- Don't run `db:seed` against production; real families sign up in the app.
 - Don't commit env files with real values (`.gitignore` blocks `.env*` except the examples).
 - Don't make the photo bucket public.
-- Don't edit `Subscription` rows or `trialEndsAt` by hand to give someone Pro; grant it in RevenueCat, and the webhook does the rest.
+- Don't change `VAPID_*` or `JWT_SECRET` casually: the first cuts off browser notifications, the second breaks unsubscribe links in emails already sent (and signs everyone out of their 15-minute sessions).
+- Don't edit `Subscription` rows or `trialEndsAt` by hand; use Stripe, or `grant:pro` for gifts.

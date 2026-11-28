@@ -16,7 +16,9 @@ import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
+import { createDeps } from "../app.js";
 import { grantPro } from "../modules/billing/service.js";
+import { resetDemo } from "../modules/demo/service.js";
 
 const job = process.argv[2];
 const config = loadConfig();
@@ -59,6 +61,8 @@ try {
     console.log({ sent: await sendInstantNotifications(deps, log) });
   } else if (job === "send-digests") {
     console.log({ digests: await sendDigests(deps, log) });
+  } else if (job === "reset-demo") {
+    console.log({ demoFamily: await resetDemo(createDeps(deps)) });
   } else if (job === "grant-pro") {
     // A gift of Pro (support, friends and family): grant-pro <familyId> <YYYY-MM-DD>.
     const [familyId, until] = process.argv.slice(3);
@@ -72,7 +76,7 @@ try {
     }
   } else {
     console.error(
-      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup | grant-pro>",
+      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup | grant-pro | reset-demo>",
     );
     process.exitCode = 1;
   }

@@ -65,9 +65,13 @@ export interface BuildAppOptions {
   sms?: SmsSender;
 }
 
-export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
+/**
+ * Everything services need, from the options (anything not given is built
+ * from config). The server also uses this for its background jobs.
+ */
+export function createDeps(options: BuildAppOptions): Deps {
   const { config, db } = options;
-  const deps: Deps = {
+  return {
     config,
     db,
     accessTokens: createAccessTokenService(config.jwtSecret, config.accessTokenTtlSeconds),
@@ -78,6 +82,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     sms: options.sms ?? createSmsSender(config),
     now: options.now ?? (() => new Date()),
   };
+}
+
+export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
+  const { config, db } = options;
+  const deps = createDeps(options);
 
   const app = Fastify({
     // Behind a hosting proxy, request.ip is the real client (rate limits, logs).

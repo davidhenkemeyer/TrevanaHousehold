@@ -4,7 +4,7 @@
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Deps } from "../deps.js";
-import { unauthorized } from "../errors.js";
+import { forbidden, unauthorized } from "../errors.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -36,5 +36,31 @@ export function createAuthenticateHook(deps: Deps) {
       throw unauthorized("INVALID_ACCESS_TOKEN", "Your session has expired. Sign in again.");
     }
     request.userId = userId;
+    await refuseDemoChanges(deps, request);
   };
+}
+
+/** Changes a demo visitor may still make: switching person, and marking the inbox read. */
+const DEMO_ALLOWED = [/\/members\/:membershipId\/session$/, /\/notifications\/read$/];
+
+/**
+ * The public demo is read-only (modules/demo): any change by a demo user is
+ * refused, so visitors can't send email or texts, upload photos, or change
+ * what the next visitor sees. Reads cost nothing extra; only writes look up
+ * the user.
+ */
+async function refuseDemoChanges(deps: Deps, request: FastifyRequest): Promise<void> {
+  if (request.method === "GET" || request.method === "HEAD") return;
+  const route = request.routeOptions.url ?? "";
+  if (DEMO_ALLOWED.some((pattern) => pattern.test(route))) return;
+  const user = await deps.db.user.findUnique({
+    where: { id: request.userId },
+    select: { isDemo: true },
+  });
+  if (user?.isDemo) {
+    throw forbidden(
+      "DEMO_READ_ONLY",
+      "This is the demo, so changes are turned off. Sign up free to use Trevana with your family.",
+    );
+  }
 }

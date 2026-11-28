@@ -22,6 +22,7 @@ import {
   presentedRefreshToken,
 } from "../../plugins/webSession.js";
 import { AppError, unauthorized } from "../../errors.js";
+import * as demo from "../demo/service.js";
 import * as links from "./links.js";
 import * as auth from "./service.js";
 
@@ -92,6 +93,19 @@ export const authRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { d
       const caller = await optionalUserId(deps, request);
       const result = await links.redeemLink(deps, request.body.token, caller);
       if (!result.tokens) return { user: result.user, path: result.path };
+      return { ...result, tokens: deliverTokens(request, reply, deps.config, result.tokens) };
+    },
+  );
+
+  // "Try the demo": a session in the public, read-only demo family.
+  app.post(
+    "/auth/demo",
+    {
+      config: credentialLimit,
+      schema: { response: { 200: authResponseSchema, 404: errorResponseSchema } },
+    },
+    async (request, reply) => {
+      const result = await demo.demoSession(deps);
       return { ...result, tokens: deliverTokens(request, reply, deps.config, result.tokens) };
     },
   );

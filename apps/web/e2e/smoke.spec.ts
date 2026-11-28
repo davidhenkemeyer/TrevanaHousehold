@@ -972,3 +972,21 @@ test("daily texts (Pro): add a number with consent, confirm the code, then remov
   await button(page, "Remove my number").click();
   await expect(field(page, "Mobile number (US or Canada)")).toBeVisible();
 });
+
+test("the public demo: look around a family without signing up; changes are turned off", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await button(page, "Try the demo").click();
+  await expect(text(page, "Hi Alex!", true)).toBeVisible();
+  await expect(text(page, "You're looking at a demo family.", false)).toBeVisible();
+  await shot(page, "95-demo-today");
+
+  // Work waits for review (the kids handed some in), but approving is turned off.
+  await visible(page.getByRole("tab", { name: /Review/ })).click();
+  await expect(text(page, "Reward requests · 1", true)).toBeVisible();
+  await expect(text(page, "Practice piano", true)).toBeVisible();
+  await visible(page.getByRole("button", { name: /^Approve .+ by (Maya|Leo)$/ })).click();
+  await expect(text(page, "This is the demo, so changes are turned off.", false)).toBeVisible();
+  await shot(page, "96-demo-review");
+});

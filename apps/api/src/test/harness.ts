@@ -15,7 +15,8 @@ import type {
 import type { AgeGroup } from "@trevana/domain";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, beforeEach } from "vitest";
-import { buildApp } from "../app.js";
+import { buildApp, createDeps } from "../app.js";
+import type { Deps } from "../deps.js";
 import type { IssuedAuth, IssuedTokens } from "../modules/auth/sessions.js";
 import { type AppConfig, loadConfig } from "../config.js";
 import { type Db, createDb } from "../db.js";
@@ -48,6 +49,8 @@ export interface TestApp {
   sms: SmsOutbox;
   /** The token of the one-tap link in the latest email to this address. */
   lastLinkToken(to: string): string;
+  /** The same services the test app uses (its clock, database, and fakes), for calling services directly. */
+  deps(): Deps;
   /** Moves the app's clock forward. */
   advance(ms: number): void;
   request(
@@ -127,6 +130,7 @@ async function truncateAll(db: Db): Promise<void> {
 /** Call inside a describe block. Each test starts with an empty database at time T0. */
 export function useTestApp(): TestApp {
   let app: FastifyInstance;
+  let config: AppConfig;
   let db: Db;
   let now = T0;
   let emailCounter = 0;
@@ -137,7 +141,7 @@ export function useTestApp(): TestApp {
   const sms = createSmsOutbox({ now: () => now });
 
   beforeAll(async () => {
-    const config: AppConfig = {
+    config = {
       ...loadConfig({
         DATABASE_URL: testDatabaseUrl(),
         JWT_SECRET: TEST_JWT_SECRET,
@@ -188,6 +192,9 @@ export function useTestApp(): TestApp {
       const link = message ? linkIn(message) : null;
       if (!link) throw new Error(`No email with a link to ${to}`);
       return link.slice(link.lastIndexOf("/") + 1);
+    },
+    deps() {
+      return createDeps({ config, db, now: () => now, storage, push, billing, email, sms });
     },
     advance(ms) {
       now = new Date(now.getTime() + ms);

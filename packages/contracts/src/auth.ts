@@ -51,6 +51,8 @@ export const userSchema = z.object({
   email: z.string().nullable(),
   /** Whether the email address is confirmed (daily emails go only to confirmed ones). */
   emailVerified: z.boolean(),
+  /** The public demo: read-only, rebuilt every night. */
+  isDemo: z.boolean(),
   displayName: z.string(),
   avatarColor: z.string(),
 });

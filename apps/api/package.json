@@ -27,6 +27,7 @@
     "job:send-instant": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-instant",
     "job:send-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-digests",
     "storage:setup": "tsx --env-file-if-exists=.env src/jobs/run-once.ts storage-setup",
+    "demo:reset": "tsx --env-file-if-exists=.env src/jobs/run-once.ts reset-demo",
     "grant:pro": "tsx --env-file-if-exists=.env src/jobs/run-once.ts grant-pro",
     "push:keys": "web-push generate-vapid-keys"
   },
@@ -40,6 +41,7 @@
     "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@sentry/node": "11.11.0",
     "@trevana/contracts": "workspace:*",
     "@trevana/domain": "workspace:*",
     "expo-server-sdk": "8.0.0",

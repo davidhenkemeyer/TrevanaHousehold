@@ -8,6 +8,7 @@ import { Redirect, Stack, usePathname, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, AppState, View } from "react-native";
 import { SHARED_DEVICE_IDLE_MS } from "../../src/config";
+import { DemoBanner } from "../../src/features/demo/DemoBanner";
 import { usePushRegistration } from "../../src/features/notifications/usePush";
 import { useDeviceMode, useMe, useSession } from "../../src/state/AppProvider";
 import { colors } from "../../src/theme";
@@ -67,6 +68,7 @@ export default function AppLayout() {
         lastActive.current = Date.now();
       }}
     >
+      <DemoBanner />
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
       />

@@ -17,6 +17,11 @@ export default function SignIn() {
     mutationFn: () => api.login({ email, password }),
     onSuccess: (auth) => start(auth),
   });
+  // The public demo family (read-only), for a look around without signing up.
+  const demo = useMutation({
+    mutationFn: () => api.demoSession(),
+    onSuccess: (auth) => start(auth),
+  });
 
   return (
     <Screen header={<BrandHeader subtitle="Building Habits, Together." />}>
@@ -45,6 +50,19 @@ export default function SignIn() {
           onPress={() => signIn.mutate()}
           loading={signIn.isPending}
           disabled={!email || !password}
+        />
+      </Card>
+      <Card style={{ gap: spacing.sm }}>
+        <AppText variant="h2">Just looking?</AppText>
+        <AppText color={colors.textMuted}>
+          Look around a demo family: chores, reviews, rewards, and progress. No sign-up needed.
+        </AppText>
+        <ErrorText message={errorMessage(demo.error)} />
+        <Button
+          title="Try the demo"
+          variant="secondary"
+          onPress={() => demo.mutate()}
+          loading={demo.isPending}
         />
       </Card>
       <View style={{ gap: spacing.md, alignItems: "center" }}>
