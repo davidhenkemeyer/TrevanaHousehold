@@ -78,7 +78,8 @@ Pro is $4.99 a month or $34.99 a year, after the app's own 14-day trial (no card
 5. API key: a restricted key with write access to Customers, Checkout Sessions, Customer portal, and read access to Prices and Subscriptions (or the standard secret key).
 6. Sales tax: Stripe doesn't collect it unless you turn on Stripe Tax. Whether you need to depends on where you sell; decide that before switching to live mode.
 7. Check in test mode: on a family past its trial, buy Pro with the card `4242 4242 4242 4242`; the Pro screen should say "Pro · renews ...". Open "Manage subscription", cancel, come back: "Pro · ends ...". Then repeat steps 2, 4, and 5 in **live mode** (the API refuses a test key in production).
-8. Gifts (friends, family, support): `pnpm --filter @trevana/api grant:pro <familyId> <YYYY-MM-DD>`, run with the production env file. Never edit `Subscription` rows by hand.
+8. Discount codes: create a coupon and a promotion code in Stripe (Products > Coupons), e.g. `FRIENDS50` for 50% off, with an expiry, a usage limit, or first-time customers only. Checkout accepts them, and a 100%-off code skips the card.
+9. Free Pro (friends, family, testers): `pnpm --filter @trevana/api gift:code --days 365 --uses 5 --note "Beta testers"` (run with the production env file) prints a code like `ABCD-2345-EFGH`, redeemed on the Pro screen under "Have a code?". Or give one family Pro directly: `grant:pro <familyId> <YYYY-MM-DD>`. Never edit `Subscription` rows by hand.
 
 Produces: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`.
 

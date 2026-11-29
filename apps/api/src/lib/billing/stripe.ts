@@ -95,6 +95,8 @@ export function createStripeBilling(config: StripeConfig, client?: Stripe): Bill
         line_items: [{ price: priceFor(interval), quantity: 1 }],
         subscription_data: { metadata: { familyId } },
         allow_promotion_codes: true,
+        // A promotion code that makes it free shouldn't ask for a card.
+        payment_method_collection: "if_required",
         success_url: successUrl,
         cancel_url: cancelUrl,
       });

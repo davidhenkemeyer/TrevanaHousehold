@@ -138,6 +138,21 @@ export function earnsCoins(
   return currency === "POINTS" || allows(plan, "money");
 }
 
+// Gift codes: free Pro for a number of days (friends, family, testers).
+
+/** The longest a single gift code can give. */
+export const MAX_GIFT_DAYS = 3650;
+export const MAX_GIFT_USES = 10_000;
+
+/**
+ * When a gift of `days` ends: added to any gift already running (so two
+ * codes stack), otherwise counted from now.
+ */
+export function giftEndsAt(currentGiftEnd: Date | null, now: Date, days: number): Date {
+  const from = currentGiftEnd && currentGiftEnd.getTime() > now.getTime() ? currentGiftEnd : now;
+  return new Date(from.getTime() + days * 24 * 60 * 60_000);
+}
+
 /** Whether daily texts go out. The number and the choice are kept for when Pro returns. */
 export function textsAllowed(plan: Pick<EffectivePlan, "tier">): boolean {
   return allows(plan, "textMessages");

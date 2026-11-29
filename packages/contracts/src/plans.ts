@@ -1,6 +1,7 @@
 import { PLAN_TIERS, PRO_FEATURES } from "@trevana/domain";
 import { z } from "zod";
 import { isoDateTimeSchema } from "./common.js";
+import { PAIRING_ALPHABET, normalizePairingCode } from "./pairing.js";
 
 /** A family's plan, as the app shows it. The API decides everything; this is for display. */
 export const planSchema = z.object({
@@ -48,3 +49,20 @@ export type CheckoutBody = z.infer<typeof checkoutBodySchema>;
 /** Where to send the browser next: Stripe Checkout or the billing portal. */
 export const redirectSchema = z.object({ url: z.url() });
 export type Redirect = z.infer<typeof redirectSchema>;
+
+/** Gift codes use the pairing codes' easy-to-read letters: XXXX-XXXX-XXXX. */
+export const GIFT_CODE_LENGTH = 12;
+
+export const redeemGiftBodySchema = z.strictObject({
+  code: z
+    .string()
+    .max(30)
+    .transform(normalizePairingCode)
+    .pipe(
+      z
+        .string()
+        .length(GIFT_CODE_LENGTH, "Gift codes have 12 letters and numbers")
+        .regex(new RegExp(`^[${PAIRING_ALPHABET}]+$`), "That doesn't look like a gift code"),
+    ),
+});
+export type RedeemGiftBody = z.infer<typeof redeemGiftBodySchema>;

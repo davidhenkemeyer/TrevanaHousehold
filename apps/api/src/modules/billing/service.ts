@@ -15,9 +15,17 @@
  * Gifts (PROMOTIONAL rows, `grant:pro`) are kept while they outlast whatever
  * Stripe says.
  */
-import type { BillingPrices, Plan } from "@trevana/contracts";
+import { randomInt } from "node:crypto";
+import {
+  type BillingPrices,
+  GIFT_CODE_LENGTH,
+  PAIRING_ALPHABET,
+  type Plan,
+} from "@trevana/contracts";
+import { MAX_GIFT_DAYS, MAX_GIFT_USES, giftEndsAt } from "@trevana/domain";
 import type { Deps } from "../../deps.js";
-import { AppError, badRequest, conflict, notFound } from "../../errors.js";
+import { AppError, badRequest, conflict, isUniqueViolation, notFound } from "../../errors.js";
+import { sha256 } from "../../lib/secrets.js";
 import type { BillingInterval } from "../../lib/billing/types.js";
 import { requireParent } from "../access.js";
 import { planOf, planSelect, toPlanDto } from "../plans/service.js";
@@ -198,4 +206,103 @@ export async function grantPro(
     create: { familyId, ...data },
     update: data,
   });
+}
+
+// Gift codes: free Pro for a number of days.
+
+const GIFT_ALPHABET = PAIRING_ALPHABET;
+
+function newGiftCode(): string {
+  let code = "";
+  for (let i = 0; i < GIFT_CODE_LENGTH; i++) code += GIFT_ALPHABET[randomInt(GIFT_ALPHABET.length)];
+  return code;
+}
+
+/** "ABCD2345EFGH" → "ABCD-2345-EFGH". */
+const displayGiftCode = (code: string) => code.match(/.{1,4}/g)?.join("-") ?? code;
+
+/** Makes a gift code (`pnpm gift:code`). Returns it as XXXX-XXXX-XXXX; it's never shown again. */
+export async function createGiftCode(
+  deps: Pick<Deps, "db" | "now">,
+  input: { days: number; uses: number; expiresAt: Date | null; note: string },
+): Promise<string> {
+  if (!Number.isInteger(input.days) || input.days < 1 || input.days > MAX_GIFT_DAYS) {
+    throw new Error(`days must be a whole number from 1 to ${MAX_GIFT_DAYS}`);
+  }
+  if (!Number.isInteger(input.uses) || input.uses < 1 || input.uses > MAX_GIFT_USES) {
+    throw new Error(`uses must be a whole number from 1 to ${MAX_GIFT_USES}`);
+  }
+  const code = newGiftCode();
+  await deps.db.giftCode.create({
+    data: {
+      codeHash: sha256(code),
+      note: input.note,
+      days: input.days,
+      maxUses: input.uses,
+      expiresAt: input.expiresAt,
+      createdAt: deps.now(),
+    },
+  });
+  return displayGiftCode(code);
+}
+
+/** A parent enters a gift code on the Pro screen. Returns the family's new plan. */
+export async function redeemGiftCode(
+  deps: Deps,
+  userId: string,
+  familyId: string,
+  code: string,
+): Promise<Plan> {
+  await requireParent(deps.db, familyId, userId);
+  const now = deps.now();
+  const gift = await deps.db.giftCode.findUnique({ where: { codeHash: sha256(code) } });
+  if (!gift)
+    throw badRequest("INVALID_GIFT_CODE", "That code doesn't work. Check it and try again.");
+  if (gift.expiresAt && gift.expiresAt <= now) {
+    throw badRequest("GIFT_CODE_EXPIRED", "That code has expired.");
+  }
+  const family = await deps.db.family.findUniqueOrThrow({
+    where: { id: familyId },
+    select: planSelect,
+  });
+  if (planOf(family, now).reason === "SUBSCRIPTION" && family.subscription?.store === "STRIPE") {
+    throw conflict(
+      "ALREADY_SUBSCRIBED",
+      "Your family already pays for Pro, so this code isn't needed. Thank you!",
+    );
+  }
+
+  try {
+    await deps.db.$transaction(async (tx) => {
+      // Claim one use; a parallel redemption of the last use can't also win.
+      const claimed = await tx.giftCode.updateMany({
+        where: { id: gift.id, uses: { lt: gift.maxUses } },
+        data: { uses: { increment: 1 } },
+      });
+      if (claimed.count === 0) throw badRequest("GIFT_CODE_USED_UP", "That code has been used up.");
+      await tx.giftRedemption.create({
+        data: { giftCodeId: gift.id, familyId, redeemedAt: now },
+      });
+      const sub = await tx.subscription.findUnique({ where: { familyId } });
+      const running = sub?.store === "PROMOTIONAL" ? sub.expiresAt : null;
+      const data = {
+        store: "PROMOTIONAL" as const,
+        productId: null,
+        expiresAt: giftEndsAt(running, now, gift.days),
+        willRenew: false,
+        checkedAt: now,
+      };
+      await tx.subscription.upsert({
+        where: { familyId },
+        create: { familyId, ...data },
+        update: data,
+      });
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw conflict("GIFT_ALREADY_USED", "Your family has already used this code.");
+    }
+    throw error;
+  }
+  return planFor(deps, familyId);
 }

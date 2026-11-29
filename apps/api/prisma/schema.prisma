@@ -117,18 +117,19 @@ model Family {
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 
-  memberships   Membership[]
-  invites       Invite[]
-  chores        Chore[]
-  instances     ChoreInstance[]
-  uploads       Upload[]
-  ledger        LedgerEntry[]
-  rewardItems   RewardItem[]
-  redemptions   Redemption[]
-  xpEntries     XpEntry[]
-  goals         FamilyGoal[]
-  notifications Notification[]
-  subscription  Subscription?
+  memberships     Membership[]
+  invites         Invite[]
+  chores          Chore[]
+  instances       ChoreInstance[]
+  uploads         Upload[]
+  ledger          LedgerEntry[]
+  rewardItems     RewardItem[]
+  redemptions     Redemption[]
+  xpEntries       XpEntry[]
+  goals           FamilyGoal[]
+  notifications   Notification[]
+  subscription    Subscription?
+  giftRedemptions GiftRedemption[]
 }
 
 /// Where a Pro subscription was bought.
@@ -721,4 +722,35 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// A code that gives a family free Pro for a number of days (friends, family,
+/// testers). Made with `pnpm --filter @trevana/api gift:code`; redeemed on the
+/// Pro screen. Only the code's SHA-256 is stored.
+model GiftCode {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  codeHash  String    @unique
+  /// Who or what it's for, for your own records ("Beta testers", "Aunt Sue").
+  note      String    @default("")
+  days      Int
+  maxUses   Int
+  uses      Int       @default(0)
+  /// Can't be redeemed after this; null means no deadline.
+  expiresAt DateTime?
+  createdAt DateTime
+
+  redemptions GiftRedemption[]
+}
+
+/// A family used a gift code (each family can use a given code once).
+model GiftRedemption {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  giftCodeId String   @db.Uuid
+  familyId   String   @db.Uuid
+  redeemedAt DateTime
+
+  giftCode GiftCode @relation(fields: [giftCodeId], references: [id], onDelete: Cascade)
+  family   Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([giftCodeId, familyId])
 }

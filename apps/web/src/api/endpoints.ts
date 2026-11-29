@@ -134,6 +134,8 @@ export function createApi(http: HttpClient) {
       http.request<Redirect>("POST", `${f(familyId)}/billing/checkout`, { interval }),
     openBillingPortal: (familyId: string) =>
       http.request<Redirect>("POST", `${f(familyId)}/billing/portal`),
+    redeemGiftCode: (familyId: string, code: string) =>
+      http.request<Plan>("POST", `${f(familyId)}/billing/redeem`, { code }),
     refreshBilling: (familyId: string) =>
       http.request<Plan>("POST", `${f(familyId)}/billing/refresh`),
 

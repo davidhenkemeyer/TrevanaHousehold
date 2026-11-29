@@ -17,7 +17,7 @@ import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
 import { createDeps } from "../app.js";
-import { grantPro } from "../modules/billing/service.js";
+import { createGiftCode, grantPro } from "../modules/billing/service.js";
 import { resetDemo } from "../modules/demo/service.js";
 
 const job = process.argv[2];
@@ -61,6 +61,21 @@ try {
     console.log({ sent: await sendInstantNotifications(deps, log) });
   } else if (job === "send-digests") {
     console.log({ digests: await sendDigests(deps, log) });
+  } else if (job === "gift-code") {
+    // gift:code --days 365 [--uses 1] [--expires YYYY-MM-DD] [--note "Beta testers"]
+    const args = process.argv.slice(3);
+    const opt = (name: string) => {
+      const i = args.indexOf(`--${name}`);
+      return i >= 0 ? args[i + 1] : undefined;
+    };
+    const expires = opt("expires");
+    const code = await createGiftCode(deps, {
+      days: Number(opt("days")),
+      uses: Number(opt("uses") ?? 1),
+      expiresAt: expires ? new Date(`${expires}T23:59:59Z`) : null,
+      note: opt("note") ?? "",
+    });
+    console.log(`Gift code: ${code}  (enter it on the Pro screen under "Have a code?")`);
   } else if (job === "reset-demo") {
     console.log({ demoFamily: await resetDemo(createDeps(deps)) });
   } else if (job === "grant-pro") {
@@ -76,7 +91,7 @@ try {
     }
   } else {
     console.error(
-      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup | grant-pro | reset-demo>",
+      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup | grant-pro | gift-code | reset-demo>",
     );
     process.exitCode = 1;
   }

@@ -5,6 +5,7 @@ import {
   earnsCoins,
   effectivePlan,
   featureMap,
+  giftEndsAt,
   historyStart,
   photoRequired,
   trialEndsAtFor,
@@ -96,5 +97,17 @@ describe("after Pro ends", () => {
     expect(boardOpen(BASIC)).toBe(false);
     expect(historyStart(PRO, now)).toBeNull();
     expect(historyStart(BASIC, now)).toEqual(days(-30));
+  });
+});
+
+describe("gift codes", () => {
+  const now = new Date("2026-11-10T12:00:00Z");
+  const day = 86_400_000;
+  it("counts from now, or adds to a gift that's still running", () => {
+    expect(giftEndsAt(null, now, 30).getTime()).toBe(now.getTime() + 30 * day);
+    const running = new Date(now.getTime() + 10 * day);
+    expect(giftEndsAt(running, now, 30).getTime()).toBe(now.getTime() + 40 * day);
+    const ended = new Date(now.getTime() - day);
+    expect(giftEndsAt(ended, now, 30).getTime()).toBe(now.getTime() + 30 * day);
   });
 });

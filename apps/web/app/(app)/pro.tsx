@@ -9,12 +9,12 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { GradientHeader } from "../../src/components/brand";
 import { BackLink, Section } from "../../src/components/forms";
 import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, Card, ErrorText } from "../../src/components/ui";
+import { AppText, Button, Card, ErrorText, TextField } from "../../src/components/ui";
 import {
   BASIC_INCLUDES,
   PRO_PERKS,
@@ -66,6 +66,15 @@ export default function Pro() {
   });
   const manage = useMutation({
     mutationFn: async () => goTo((await api.openBillingPortal(familyId!)).url),
+  });
+
+  const [code, setCode] = useState("");
+  const redeem = useMutation({
+    mutationFn: () => api.redeemGiftCode(familyId!, code),
+    onSuccess: async () => {
+      setCode("");
+      await queryClient.invalidateQueries({ queryKey: ["family", familyId] });
+    },
   });
 
   const subscribed = plan?.reason === "SUBSCRIPTION" && plan.store === "STRIPE";
@@ -163,6 +172,37 @@ export default function Pro() {
             </Card>
           )}
           <ErrorText message={errorMessage(buy.error ?? manage.error ?? confirm.error)} />
+
+          {!subscribed && (
+            <Card style={{ gap: spacing.md }}>
+              <AppText variant="h2">Have a code?</AppText>
+              {redeem.isSuccess && plan?.endsAt ? (
+                <AppText variant="bodyStrong" color={colors.primary}>
+                  {`Thanks! Your family has Pro until ${new Date(plan.endsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.`}
+                </AppText>
+              ) : (
+                <>
+                  <TextField
+                    label="Gift code"
+                    value={code}
+                    onChangeText={(v) => setCode(v.toUpperCase())}
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    placeholder="ABCD-2345-EFGH"
+                    onSubmitEditing={() => redeem.mutate()}
+                  />
+                  <ErrorText message={errorMessage(redeem.error)} />
+                  <Button
+                    title="Redeem"
+                    variant="secondary"
+                    onPress={() => redeem.mutate()}
+                    loading={redeem.isPending}
+                    disabled={code.replace(/[^A-Za-z0-9]/g, "").length !== 12}
+                  />
+                </>
+              )}
+            </Card>
+          )}
 
           <Section title="Basic, free forever">
             {BASIC_INCLUDES.map((line) => (

@@ -4,6 +4,7 @@ import {
   errorResponseSchema,
   familyParamsSchema,
   planSchema,
+  redeemGiftBodySchema,
   redirectSchema,
 } from "@trevana/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -67,6 +68,21 @@ export const billingRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, 
     "/families/:familyId/billing/portal",
     { schema: { params: familyParamsSchema, response: { 200: redirectSchema } } },
     async (request) => billing.openPortal(deps, request.userId, request.params.familyId),
+  );
+
+  /** Parents: a gift code for free Pro (works without Stripe too). */
+  app.post(
+    "/families/:familyId/billing/redeem",
+    {
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: {
+        params: familyParamsSchema,
+        body: redeemGiftBodySchema,
+        response: { 200: planSchema, 400: errorResponseSchema, 409: errorResponseSchema },
+      },
+    },
+    async (request) =>
+      billing.redeemGiftCode(deps, request.userId, request.params.familyId, request.body.code),
   );
 
   /** Back from Checkout or the portal: confirm with Stripe now (the webhook may lag). */
