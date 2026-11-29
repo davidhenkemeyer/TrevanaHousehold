@@ -165,3 +165,17 @@ describe("app basics", () => {
     expect(res.json().error.code).toBe("VALIDATION_ERROR");
   });
 });
+
+describe("what the server can do", () => {
+  const t = useTestApp();
+  it("tells the app which services are set up", async () => {
+    const res = await t.request("GET", "/v1/features");
+    expect(res.json()).toEqual({
+      email: true,
+      browserNotifications: true,
+      ntfy: true,
+      texts: true,
+      payments: true,
+    });
+  });
+});

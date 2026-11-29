@@ -14,6 +14,8 @@ export interface EmailMessage {
 }
 
 export interface EmailSender {
+  /** False when no email service is set (self-hosted without Resend): nothing can be sent. */
+  readonly available: boolean;
   /** Sends one email. Throws when the provider refuses it or can't be reached. */
   send(message: EmailMessage): Promise<void>;
 }

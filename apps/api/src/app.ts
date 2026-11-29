@@ -11,6 +11,7 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod";
+import { serverFeaturesSchema } from "@trevana/contracts";
 import { z } from "zod";
 import type { AppConfig } from "./config.js";
 import type { Db } from "./db.js";
@@ -137,6 +138,15 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     { schema: { response: { 200: z.object({ status: z.literal("ok") }) } } },
     async () => ({ status: "ok" as const }),
   );
+
+  // What this server can do (the app hides the rest).
+  app.get("/v1/features", { schema: { response: { 200: serverFeaturesSchema } } }, async () => ({
+    email: deps.email.available,
+    browserNotifications: deps.push.publicKey !== null,
+    ntfy: deps.ntfy.available,
+    texts: deps.sms.available,
+    payments: deps.billing.configured,
+  }));
 
   // Readiness: also checks the database.
   app.get(

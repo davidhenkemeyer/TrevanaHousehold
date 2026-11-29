@@ -6,11 +6,13 @@ import { BrandHeader } from "../../src/components/brand";
 import { Screen, errorMessage } from "../../src/components/Screen";
 import { AppText, Button, Card, ErrorText, TextField } from "../../src/components/ui";
 import { useApi, useSession } from "../../src/state/AppProvider";
+import { useServerFeatures } from "../../src/state/serverFeatures";
 import { colors, spacing } from "../../src/theme";
 
 export default function SignIn() {
   const api = useApi();
   const { start } = useSession();
+  const features = useServerFeatures();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const signIn = useMutation({
@@ -66,11 +68,13 @@ export default function SignIn() {
         />
       </Card>
       <View style={{ gap: spacing.md, alignItems: "center" }}>
-        <Link href="/email-link">
-          <AppText variant="bodyStrong" color={colors.primary}>
-            Forgot your password? Email me a sign-in link
-          </AppText>
-        </Link>
+        {features.email && (
+          <Link href="/email-link">
+            <AppText variant="bodyStrong" color={colors.primary}>
+              Forgot your password? Email me a sign-in link
+            </AppText>
+          </Link>
+        )}
         <Link href="/sign-up" style={{ color: colors.primary }}>
           <AppText variant="bodyStrong" color={colors.primary}>
             New here? Create a family account

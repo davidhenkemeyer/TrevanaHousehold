@@ -20,6 +20,7 @@ import { describeType, typesFor } from "../../src/features/notifications/setting
 import { NtfySettings } from "../../src/features/notifications/NtfySettings";
 import { TextSettings } from "../../src/features/notifications/TextSettings";
 import { useApi, useDeviceMode, useFamily, useMe } from "../../src/state/AppProvider";
+import { useServerFeatures } from "../../src/state/serverFeatures";
 import { colors, spacing } from "../../src/theme";
 
 const DELIVERY_OPTIONS: { value: Delivery; label: string }[] = [
@@ -64,6 +65,7 @@ export default function NotificationSettingsScreen() {
   });
   const pushStatus = push.data ?? "off";
   const user = useMe().data?.user;
+  const features = useServerFeatures();
 
   return (
     <Screen
@@ -81,7 +83,7 @@ export default function NotificationSettingsScreen() {
       {s && (
         <>
           <Section title="How you get them">
-            {user?.email && (
+            {user?.email && features.email && (
               <ToggleRow
                 label="Daily email"
                 hint={

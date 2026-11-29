@@ -81,6 +81,32 @@ describe("production configuration", () => {
     expect(run).toThrow(/S3_PUBLIC_URL/);
   });
 
+  it("self-hosted: payments, email, and push keys are optional; real secrets and https aren't", () => {
+    const selfHosted = {
+      NODE_ENV: "production",
+      SELF_HOSTED: "true",
+      DATABASE_URL: "postgresql://u:p@postgres:5432/trevana",
+      JWT_SECRET: "a-real-production-secret-of-at-least-32-chars",
+      CORS_ORIGINS: "https://trevana.home.example",
+      APP_URL: "https://trevana.home.example",
+      API_URL: "https://trevana.home.example",
+      S3_ENDPOINT: "http://storage:9000",
+      S3_PUBLIC_URL: "https://trevana.home.example:8443",
+      S3_SECRET_KEY: "a-real-storage-secret",
+    };
+    const config = loadConfig(selfHosted);
+    expect(config.selfHosted).toBe(true);
+    expect(config.storage.createBucket).toBe(true);
+    expect(config.billing).toBeUndefined();
+    expect(config.devTools).toBe(false);
+    expect(() => loadConfig({ ...selfHosted, APP_URL: "http://trevana.home.example" })).toThrow(
+      /APP_URL/,
+    );
+    expect(() =>
+      loadConfig({ ...selfHosted, JWT_SECRET: "dev-only-secret-change-me-0123456789abcdef" }),
+    ).toThrow(/JWT_SECRET/);
+  });
+
   it("treats texts as optional, but refuses half a Twilio setup", () => {
     expect(loadConfig(good).sms).toBeUndefined();
     const full = {

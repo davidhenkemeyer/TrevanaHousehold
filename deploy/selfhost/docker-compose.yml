@@ -1,0 +1,85 @@
+# Trevana Family on your own machine. See docs/self-host.md.
+#
+#   cp deploy/selfhost/.env.example deploy/selfhost/.env   # then fill it in
+#   docker compose -f deploy/selfhost/docker-compose.yml up -d --build
+#
+# Four containers: Postgres, photo storage (RustFS), the API (with its
+# background jobs), and Caddy serving the web app and passing /v1 to the API.
+# Put HTTPS in front of ports 8080 (the app) and 9000 (photos) with Tailscale
+# or a Cloudflare Tunnel; the app needs real HTTPS (installing, notifications,
+# the sign-in cookie).
+name: trevana
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: trevana
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: trevana
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trevana -d trevana"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible photo storage (pinned, like docker-compose.yml at the repo root).
+  storage:
+    image: rustfs/rustfs:1.0.4
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: trevana
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET:?set STORAGE_SECRET in .env}
+    ports:
+      # Browsers upload and view photos here (through your HTTPS front: PHOTOS_URL).
+      - "${BIND_ADDRESS:-127.0.0.1}:9000:9000"
+    volumes:
+      - storagedata:/data
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Apply any new database migrations, then start (the API also runs the jobs).
+    command: ["sh", "-c", "npm run db:deploy && node dist/server.js"]
+    env_file:
+      # Optional services (email, notifications, payments, texts): see .env.example.
+      - .env
+    environment:
+      NODE_ENV: production
+      SELF_HOSTED: "true"
+      DATABASE_URL: postgresql://trevana:${POSTGRES_PASSWORD}@postgres:5432/trevana
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      # The web app and the API share one address (Caddy passes /v1 through).
+      APP_URL: ${PUBLIC_URL:?set PUBLIC_URL in .env}
+      API_URL: ${PUBLIC_URL}
+      CORS_ORIGINS: ${PUBLIC_URL}
+      S3_ENDPOINT: http://storage:9000
+      S3_PUBLIC_URL: ${PHOTOS_URL:?set PHOTOS_URL in .env}
+      S3_BUCKET: trevana-photos
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: trevana
+      S3_SECRET_KEY: ${STORAGE_SECRET}
+      # Behind Caddy and your HTTPS front, on your own network.
+      TRUST_PROXY: "true"
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/selfhost/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:8080:8080"
+
+volumes:
+  pgdata:
+  storagedata:

@@ -9,6 +9,7 @@ Trevana Family is a family chore and habit **web app** (an installable PWA; the 
 - [docs/trevana-suite.md](docs/trevana-suite.md): what the other Trevana apps will share, and the Trevana Focus AI-coach design.
 - [docs/deploy.md](docs/deploy.md): the production runbook (accounts, DNS, secrets, CD, launch checklist).
 - [README.md](README.md): the project overview and case study (for the owner's portfolio).
+- [docs/self-host.md](docs/self-host.md): running it on your own machine (`deploy/selfhost`).
 
 ## What's done
 

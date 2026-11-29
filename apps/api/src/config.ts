@@ -16,6 +16,9 @@ const envSchema = z.object({
   // Run scheduled jobs in this process. Set "false" when a separate worker (src/worker.ts) runs them.
   RUN_JOBS: z.enum(["true", "false"]).default("true"),
   NODE_ENV: z.string().default("development"),
+  // Running on your own machine (deploy/selfhost): in production, Stripe, Resend,
+  // and Web Push keys become optional, and the photo bucket is created on start.
+  SELF_HOSTED: z.enum(["true", "false"]).default("false"),
   // Photo storage (S3 or S3-compatible; RustFS from docker-compose locally).
   S3_ENDPOINT: z.url().default("http://localhost:9000"),
   // The address apps use for uploads and photos. Unset in development: this
@@ -128,6 +131,8 @@ export interface AppConfig {
   sentryDsn?: string;
   /** "production" or "development" (for error reports). */
   environment: string;
+  /** Running on your own machine (deploy/selfhost); some services are optional. */
+  selfHosted: boolean;
   /** Development helpers such as GET /v1/dev/outbox. Never on in production. */
   devTools: boolean;
 }
@@ -169,6 +174,7 @@ const DEV_S3_SECRET = "chores-dev-secret";
 /** Settings that are fine in development but unsafe or broken in production. */
 function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[]): string[] {
   const problems: string[] = [];
+  const selfHosted = e.SELF_HOSTED === "true";
   if (e.JWT_SECRET === DEV_JWT_SECRET) {
     problems.push("  JWT_SECRET: set a real secret in production (not the example value)");
   }
@@ -192,7 +198,9 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
     "STRIPE_PRICE_MONTHLY",
     "STRIPE_PRICE_YEARLY",
   ] as const) {
-    if (!e[name]) problems.push(`  ${name}: set it from the Stripe dashboard (selling Pro)`);
+    if (!selfHosted && !e[name]) {
+      problems.push(`  ${name}: set it from the Stripe dashboard (selling Pro)`);
+    }
   }
   if (e.STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
     problems.push("  STRIPE_SECRET_KEY: use the live key in production, not a test key");
@@ -203,14 +211,14 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
   if (!e.API_URL.startsWith("https://")) {
     problems.push("  API_URL: set the API's https address (e.g. https://api.trevana.app)");
   }
-  if (!e.VAPID_PUBLIC_KEY || !e.VAPID_PRIVATE_KEY) {
+  if (!selfHosted && (!e.VAPID_PUBLIC_KEY || !e.VAPID_PRIVATE_KEY)) {
     problems.push("  VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY: set the Web Push keys (pnpm push:keys)");
   }
   const twilio = [e.TWILIO_ACCOUNT_SID, e.TWILIO_AUTH_TOKEN, e.TWILIO_FROM].filter(Boolean).length;
   if (twilio > 0 && twilio < 3) {
     problems.push("  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM: set all three, or none");
   }
-  if (!e.RESEND_API_KEY) {
+  if (!selfHosted && !e.RESEND_API_KEY) {
     problems.push("  RESEND_API_KEY: set Resend's API key (sign-in links and daily emails)");
   }
   return problems;
@@ -259,7 +267,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       region: e.S3_REGION,
       accessKey: e.S3_ACCESS_KEY,
       secretKey: e.S3_SECRET_KEY,
-      createBucket: !production,
+      createBucket: !production || e.SELF_HOSTED === "true",
       corsOrigins,
     },
     trustProxy: parseTrustProxy(e.TRUST_PROXY),
@@ -307,6 +315,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     }),
     ...(e.SENTRY_DSN && { sentryDsn: e.SENTRY_DSN }),
     environment: e.NODE_ENV,
+    selfHosted: e.SELF_HOSTED === "true",
     devTools: !production,
   };
 }

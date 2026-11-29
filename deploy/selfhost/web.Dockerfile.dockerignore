@@ -1,0 +1,15 @@
+# For deploy/selfhost/web.Dockerfile: like the root .dockerignore, but keeps apps/web.
+**/node_modules
+**/dist
+**/.turbo
+**/.expo
+**/src/generated
+**/e2e/output
+**/.env
+**/.env.*
+!**/.env.*.example
+.git
+.github
+assets
+docs
+coverage

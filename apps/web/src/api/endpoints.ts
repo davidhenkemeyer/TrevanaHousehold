@@ -46,6 +46,7 @@ import type {
   RedemptionDecisionBody,
   RedemptionList,
   RedeemLinkResponse,
+  ServerFeatures,
   RewardItem,
   RewardItemList,
   RewardsSummary,
@@ -95,6 +96,8 @@ export function createApi(http: HttpClient) {
         auth: false,
       }),
     me: () => http.request<MeResponse>("GET", "/v1/me"),
+    serverFeatures: () =>
+      http.request<ServerFeatures>("GET", "/v1/features", undefined, { auth: false }),
     // One-tap links (/go/<token>). Sends the access token when there is one,
     // so opening a used link as the same person still opens the screen.
     redeemLink: (token: string) =>

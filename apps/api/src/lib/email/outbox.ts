@@ -22,6 +22,7 @@ export function createOutbox(options: { limit?: number; now?: () => Date } = {})
   const now = options.now ?? (() => new Date());
   const messages: SentEmail[] = [];
   const outbox: Outbox = {
+    available: true,
     messages,
     failing: false,
     send(message) {

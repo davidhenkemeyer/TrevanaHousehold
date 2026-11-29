@@ -8,14 +8,16 @@ import { useMutation } from "@tanstack/react-query";
 import { AppText, Button, Card, ErrorText } from "../../components/ui";
 import { errorMessage } from "../../components/Screen";
 import { useApi, useMe } from "../../state/AppProvider";
+import { useServerFeatures } from "../../state/serverFeatures";
 import { colors, spacing } from "../../theme";
 
 export function VerifyEmailCard() {
   const api = useApi();
   const me = useMe();
   const resend = useMutation({ mutationFn: () => api.resendVerification() });
+  const { email: emailAvailable } = useServerFeatures();
   const user = me.data?.user;
-  if (!user?.email || user.emailVerified || user.isDemo) return null;
+  if (!emailAvailable || !user?.email || user.emailVerified || user.isDemo) return null;
 
   return (
     <Card style={{ gap: spacing.md }}>

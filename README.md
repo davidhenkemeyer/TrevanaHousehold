@@ -99,11 +99,14 @@ pnpm --filter @trevana/web dev               # web app on :8081
 pnpm test                                    # all unit and integration tests
 ```
 
+To run it on your own server (Docker Compose, with HTTPS through Tailscale or a Cloudflare Tunnel), see [docs/self-host.md](docs/self-host.md).
+
 Emails and texts go to an in-memory outbox in development (`/v1/dev/outbox`, `/v1/dev/texts`), so sign-in links and codes work without any accounts.
 
 ## More
 
 - [docs/mvp-plan.md](docs/mvp-plan.md): data model, rules, and the roadmap with every decision.
 - [docs/deploy.md](docs/deploy.md): the production runbook.
+- [docs/self-host.md](docs/self-host.md): running it on your own machine.
 - [CLAUDE.md](CLAUDE.md): architecture rules and conventions.
 - [docs/trevana-suite.md](docs/trevana-suite.md): the planned Trevana Team and Trevana Focus apps.

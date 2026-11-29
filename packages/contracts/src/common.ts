@@ -63,3 +63,16 @@ export type ErrorResponse = z.infer<typeof errorResponseSchema>;
 /** Route params for family-scoped endpoints. */
 export const familyParamsSchema = z.object({ familyId: idSchema });
 export const memberParamsSchema = z.object({ familyId: idSchema, membershipId: idSchema });
+
+/**
+ * What this server can do, so the app hides what isn't there (a self-hosted
+ * server may have no email, payments, or texts). GET /v1/features.
+ */
+export const serverFeaturesSchema = z.object({
+  email: z.boolean(),
+  browserNotifications: z.boolean(),
+  ntfy: z.boolean(),
+  texts: z.boolean(),
+  payments: z.boolean(),
+});
+export type ServerFeatures = z.infer<typeof serverFeaturesSchema>;

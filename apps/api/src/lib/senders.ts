@@ -16,11 +16,20 @@ import { createTwilioSms, unavailableSms } from "./sms/twilio.js";
 import type { SmsSender } from "./sms/types.js";
 import { createWebPush, disabledPush } from "./push/webpush.js";
 
-/** Resend when a key is set; otherwise the in-memory outbox (loadConfig requires a key in production). */
-export function createEmailSender(config: Pick<AppConfig, "email">): EmailSender {
+/**
+ * Resend when a key is set. Otherwise the in-memory outbox in development,
+ * or no email at all (self-hosted without Resend: password sign-in still works).
+ */
+export function createEmailSender(config: Pick<AppConfig, "email" | "devTools">): EmailSender {
   const { resendApiKey, from } = config.email;
-  return resendApiKey ? createResendEmail({ apiKey: resendApiKey, from }) : createOutbox();
+  if (resendApiKey) return createResendEmail({ apiKey: resendApiKey, from });
+  return config.devTools ? createOutbox() : unavailableEmail;
 }
+
+const unavailableEmail: EmailSender = {
+  available: false,
+  send: () => Promise.reject(new Error("Email isn't set up on this server")),
+};
 
 /**
  * Twilio when it's set up. Otherwise texts aren't available, except in

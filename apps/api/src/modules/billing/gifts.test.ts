@@ -85,3 +85,21 @@ describe("gift codes", () => {
     await expect(make({ uses: 0 })).rejects.toThrow(/uses/);
   });
 });
+
+describe("gift codes during the trial", () => {
+  const t = useTestApp();
+  it("start when the trial ends, not on top of it", async () => {
+    const mom = await t.signup();
+    const family = await t.createFamily(mom, "The Trials", { plan: "TRIAL" });
+    const code = await createGiftCode(
+      { db: t.db, now: () => T0 },
+      { days: 30, uses: 1, expiresAt: null, note: "" },
+    );
+    const res = await t.request("POST", `/v1/families/${family.family.id}/billing/redeem`, {
+      session: mom,
+      body: { code },
+    });
+    // The trial runs 14 days from T0; the gift adds 30 after that.
+    expect(res.json<Plan>().endsAt).toBe(new Date(T0.getTime() + days(44)).toISOString());
+  });
+});

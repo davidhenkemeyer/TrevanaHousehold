@@ -16,6 +16,7 @@ export function createResendEmail(options: {
 }): EmailSender {
   const doFetch = options.fetch ?? fetch;
   return {
+    available: true,
     async send(message) {
       const res = await doFetch(ENDPOINT, {
         method: "POST",

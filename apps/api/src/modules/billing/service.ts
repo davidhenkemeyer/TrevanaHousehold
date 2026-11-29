@@ -283,8 +283,11 @@ export async function redeemGiftCode(
       await tx.giftRedemption.create({
         data: { giftCodeId: gift.id, familyId, redeemedAt: now },
       });
+      // Gift days add to time the family already has: a running gift, or the trial.
       const sub = await tx.subscription.findUnique({ where: { familyId } });
-      const running = sub?.store === "PROMOTIONAL" ? sub.expiresAt : null;
+      const giftEnd = sub?.store === "PROMOTIONAL" ? sub.expiresAt : null;
+      const ends = [giftEnd, family.trialEndsAt].filter((d): d is Date => d !== null);
+      const running = ends.length > 0 ? new Date(Math.max(...ends.map((d) => d.getTime()))) : null;
       const data = {
         store: "PROMOTIONAL" as const,
         productId: null,
