@@ -44,7 +44,11 @@ Run Trevana on your own machine (a home server, a NAS, a spare PC) for yourself,
 
    **Cloudflare Tunnel:** two public hostnames, e.g. `trevana.example.com` → `http://localhost:8080` and `photos.trevana.example.com` → `http://localhost:9000`. Don't set a custom "HTTP Host Header" on either (photo links are signed for the public name).
 
+   If 443 or 8080/9000 are already used on the machine (another app, the dev containers), set `APP_PORT`/`PHOTOS_PORT` in `.env` and serve other HTTPS ports, e.g. `--https=8443 http://127.0.0.1:8090` and `--https=9443 http://127.0.0.1:9090`, with `PUBLIC_URL=https://<machine>.<tailnet>.ts.net:8443` and `PHOTOS_URL=...:9443`.
+
    After changing `PUBLIC_URL` or `PHOTOS_URL`, run `up -d` again so the API picks them up.
+
+   **Sharing with people outside your tailnet** (Machines > the machine > Share): a share gives access to that machine on every port, so limit shared users to Trevana's two ports in Access controls, e.g. a grant `{ "src": ["autogroup:shared"], "dst": ["*"], "ip": ["tcp:8443", "tcp:9443"] }`, and make sure no broader rule (such as the default allow-all) also matches shared users.
 
 4. Open `PUBLIC_URL`, sign up, and add Trevana to your home screen.
 

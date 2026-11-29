@@ -5,7 +5,8 @@
 #
 # Four containers: Postgres, photo storage (RustFS), the API (with its
 # background jobs), and Caddy serving the web app and passing /v1 to the API.
-# Put HTTPS in front of ports 8080 (the app) and 9000 (photos) with Tailscale
+# Put HTTPS in front of ports 8080 (the app) and 9000 (photos; APP_PORT and
+# PHOTOS_PORT change them) with Tailscale
 # or a Cloudflare Tunnel; the app needs real HTTPS (installing, notifications,
 # the sign-in cookie).
 name: trevana
@@ -35,7 +36,7 @@ services:
       RUSTFS_SECRET_KEY: ${STORAGE_SECRET:?set STORAGE_SECRET in .env}
     ports:
       # Browsers upload and view photos here (through your HTTPS front: PHOTOS_URL).
-      - "${BIND_ADDRESS:-127.0.0.1}:9000:9000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PHOTOS_PORT:-9000}:9000"
     volumes:
       - storagedata:/data
 
@@ -78,7 +79,7 @@ services:
     depends_on:
       - api
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:8080:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8080"
 
 volumes:
   pgdata:
