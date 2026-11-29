@@ -17,6 +17,7 @@ import { minutesToTime, timeToMinutes } from "../../src/features/chores/form";
 import { enablePush, readPushStatus, unregisterPush } from "../../src/features/notifications/push";
 import { PUSH_HINTS, canToggle } from "../../src/features/notifications/pushSupport";
 import { describeType, typesFor } from "../../src/features/notifications/settings";
+import { NtfySettings } from "../../src/features/notifications/NtfySettings";
 import { TextSettings } from "../../src/features/notifications/TextSettings";
 import { useApi, useDeviceMode, useFamily, useMe } from "../../src/state/AppProvider";
 import { colors, spacing } from "../../src/theme";
@@ -99,6 +100,10 @@ export default function NotificationSettingsScreen() {
               value={pushStatus === "on"}
               disabled={!canToggle(pushStatus) || togglePush.isPending}
               onChange={(on) => togglePush.mutate(on)}
+            />
+            <NtfySettings
+              enabled={s.channels.ntfy}
+              onEnabledChange={(on) => save.mutate({ channels: { ntfy: on } })}
             />
             {role === "PARENT" && (
               <TextSettings

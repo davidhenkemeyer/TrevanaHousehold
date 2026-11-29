@@ -39,7 +39,12 @@ export const markReadBodySchema = z.strictObject({
 });
 export type MarkReadBody = z.infer<typeof markReadBodySchema>;
 
-const channelsSchema = z.object({ email: z.boolean(), push: z.boolean(), sms: z.boolean() });
+const channelsSchema = z.object({
+  email: z.boolean(),
+  push: z.boolean(),
+  sms: z.boolean(),
+  ntfy: z.boolean(),
+});
 
 const byTypeSchema = z.partialRecord(z.enum(NOTIFICATION_TYPES), z.enum(DELIVERIES));
 
@@ -89,3 +94,18 @@ export type PushPublicKey = z.infer<typeof pushPublicKeySchema>;
 /** One-click unsubscribe from emails (the token is in every email's footer link). */
 export const unsubscribeBodySchema = z.strictObject({ token: z.string().min(10).max(300) });
 export type UnsubscribeBody = z.infer<typeof unsubscribeBodySchema>;
+
+/**
+ * Notifications in the ntfy app (https://ntfy.sh), on the person's own
+ * random topic. Available only when the server has an ntfy server set.
+ */
+export const ntfyStatusSchema = z.object({
+  available: z.boolean(),
+  /** The ntfy server, e.g. "https://ntfy.sh". */
+  server: z.string().nullable(),
+  /** This person's topic, or null until they set it up. */
+  topic: z.string().nullable(),
+  /** Opens (or subscribes in) the ntfy app: "<server>/<topic>". */
+  subscribeUrl: z.string().nullable(),
+});
+export type NtfyStatus = z.infer<typeof ntfyStatusSchema>;

@@ -37,6 +37,8 @@ model User {
   smsConsentText  String?
   /// They replied STOP; nothing is texted until they reply START.
   smsOptedOutAt   DateTime?
+  /// Their own random ntfy topic (notifications in the ntfy app), or null.
+  ntfyTopic       String?   @unique
   /// The public demo family (read-only, rebuilt nightly; see modules/demo).
   isDemo          Boolean   @default(false)
   createdAt       DateTime  @default(now())

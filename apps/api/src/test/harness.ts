@@ -22,6 +22,7 @@ import { type AppConfig, loadConfig } from "../config.js";
 import { type Db, createDb } from "../db.js";
 import { type Outbox, createOutbox, linkIn } from "../lib/email/outbox.js";
 import { type SmsOutbox, createSmsOutbox } from "../lib/sms/outbox.js";
+import { type NtfyOutbox, createNtfyOutbox } from "../lib/ntfy/ntfy.js";
 import { type FakeBilling, createFakeBilling } from "./fakeBilling.js";
 import { type FakePush, createFakePush } from "./fakePush.js";
 import { type FakeStorage, createFakeStorage } from "./fakeStorage.js";
@@ -47,6 +48,8 @@ export interface TestApp {
   email: Outbox;
   /** Texts the API sent (reset before each test). */
   sms: SmsOutbox;
+  /** ntfy messages the jobs published (reset before each test). */
+  ntfy: NtfyOutbox;
   /** The token of the one-tap link in the latest email to this address. */
   lastLinkToken(to: string): string;
   /** The same services the test app uses (its clock, database, and fakes), for calling services directly. */
@@ -139,6 +142,7 @@ export function useTestApp(): TestApp {
   const billing = createFakeBilling();
   const email = createOutbox({ now: () => now });
   const sms = createSmsOutbox({ now: () => now });
+  const ntfy = createNtfyOutbox();
 
   beforeAll(async () => {
     config = {
@@ -153,7 +157,7 @@ export function useTestApp(): TestApp {
       rateLimitEnabled: false,
     };
     db = createDb(config.databaseUrl);
-    app = await buildApp({ config, db, now: () => now, storage, push, billing, email, sms });
+    app = await buildApp({ config, db, now: () => now, storage, push, billing, email, sms, ntfy });
     await app.ready();
   });
 
@@ -167,6 +171,7 @@ export function useTestApp(): TestApp {
     email.clear();
     email.failing = false;
     sms.clear();
+    ntfy.clear();
     await truncateAll(db);
   });
 
@@ -187,6 +192,7 @@ export function useTestApp(): TestApp {
     billing,
     email,
     sms,
+    ntfy,
     lastLinkToken(to) {
       const message = email.messages.filter((m) => m.to === to).at(-1);
       const link = message ? linkIn(message) : null;
@@ -194,7 +200,7 @@ export function useTestApp(): TestApp {
       return link.slice(link.lastIndexOf("/") + 1);
     },
     deps() {
-      return createDeps({ config, db, now: () => now, storage, push, billing, email, sms });
+      return createDeps({ config, db, now: () => now, storage, push, billing, email, sms, ntfy });
     },
     advance(ms) {
       now = new Date(now.getTime() + ms);

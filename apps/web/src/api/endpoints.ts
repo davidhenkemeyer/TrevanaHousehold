@@ -17,6 +17,7 @@ import type {
   NotificationSettings,
   PushPublicKey,
   PushSubscriptionBody,
+  NtfyStatus,
   StartPhoneBody,
   ConfirmPhoneBody,
   TextsStatus,
@@ -242,6 +243,11 @@ export function createApi(http: HttpClient) {
       http.request<void>("POST", "/v1/me/push-subscriptions", body),
     removePushSubscription: (endpoint: string) =>
       http.request<void>("DELETE", "/v1/me/push-subscriptions", { endpoint }),
+    // Notifications in the ntfy app
+    ntfyStatus: () => http.request<NtfyStatus>("GET", "/v1/me/ntfy"),
+    setUpNtfy: () => http.request<NtfyStatus>("POST", "/v1/me/ntfy"),
+    removeNtfy: () => http.request<void>("DELETE", "/v1/me/ntfy"),
+    testNtfy: () => http.request<void>("POST", "/v1/me/ntfy/test"),
     // Daily texts (Pro)
     textsStatus: () => http.request<TextsStatus>("GET", "/v1/me/texts"),
     startPhone: (body: StartPhoneBody) => http.request<void>("POST", "/v1/me/phone", body),

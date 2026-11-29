@@ -22,9 +22,11 @@ import type { Outbox } from "./lib/email/outbox.js";
 import {
   createBilling,
   createEmailSender,
+  createNtfySender,
   createPushSender,
   createSmsSender,
 } from "./lib/senders.js";
+import type { NtfySender } from "./lib/ntfy/ntfy.js";
 import type { SmsOutbox } from "./lib/sms/outbox.js";
 import type { SmsSender } from "./lib/sms/types.js";
 import type { EmailSender } from "./lib/email/types.js";
@@ -63,6 +65,8 @@ export interface BuildAppOptions {
   email?: EmailSender;
   /** Default: Twilio (or the dev outbox, or unavailable). Tests pass an outbox. */
   sms?: SmsSender;
+  /** Default: ntfy from NTFY_URL (or unavailable). Tests pass an outbox. */
+  ntfy?: NtfySender;
 }
 
 /**
@@ -80,6 +84,7 @@ export function createDeps(options: BuildAppOptions): Deps {
     billing: options.billing ?? createBilling(config),
     email: options.email ?? createEmailSender(config),
     sms: options.sms ?? createSmsSender(config),
+    ntfy: options.ntfy ?? createNtfySender(config),
     now: options.now ?? (() => new Date()),
   };
 }

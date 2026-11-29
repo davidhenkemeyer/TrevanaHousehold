@@ -22,6 +22,7 @@ describe("notifications", () => {
     push: t.push,
     email: t.email,
     sms: t.sms,
+    ntfy: t.ntfy,
     now: () => currentTime,
     config: {
       appUrl: "http://localhost:8081",
@@ -440,6 +441,7 @@ describe("notifications", () => {
         email: false,
         push: true,
         sms: false,
+        ntfy: false,
       });
 
       // No more daily emails.

@@ -8,6 +8,7 @@ import { createDb } from "../db.js";
 import {
   createBilling,
   createEmailSender,
+  createNtfySender,
   createPushSender,
   createSmsSender,
 } from "../lib/senders.js";
@@ -31,6 +32,7 @@ const deps = {
   push: createPushSender(config),
   email: createEmailSender(config),
   sms: createSmsSender(config),
+  ntfy: createNtfySender(config),
   billing: createBilling(config),
   now: () => new Date(),
 };

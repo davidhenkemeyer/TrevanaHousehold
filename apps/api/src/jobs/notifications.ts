@@ -46,7 +46,7 @@ import { createLink } from "../modules/auth/links.js";
 import { planOf, planSelect } from "../modules/plans/service.js";
 import { markOptedOut } from "../modules/texts/service.js";
 
-export type JobDeps = Pick<Deps, "db" | "push" | "email" | "sms" | "now"> & {
+export type JobDeps = Pick<Deps, "db" | "push" | "email" | "sms" | "ntfy" | "now"> & {
   config: Pick<AppConfig, "appUrl" | "apiUrl" | "jwtSecret">;
 };
 type Log = Pick<FastifyBaseLogger, "info" | "warn">;
@@ -126,7 +126,9 @@ export async function sendInstantNotifications(deps: JobDeps, log: Log): Promise
           userId: true,
           notificationPrefs: true,
           family: { select: { timeZone: true } },
-          user: { select: { displayName: true, email: true, emailVerifiedAt: true } },
+          user: {
+            select: { displayName: true, email: true, emailVerifiedAt: true, ntfyTopic: true },
+          },
         },
       },
     },
@@ -157,6 +159,20 @@ export async function sendInstantNotifications(deps: JobDeps, log: Log): Promise
         url: notificationPath(n.data),
       })),
   );
+
+  // ntfy, for those who set it up (counts as reaching them, like a browser).
+  for (const n of ready) {
+    const m = n.membership;
+    if (!m.user.ntfyTopic || !resolvePrefs(m.notificationPrefs).channels.ntfy) continue;
+    const ok = await deps.ntfy.send({
+      topic: m.user.ntfyTopic,
+      title: n.title,
+      body: n.body,
+      click: `${deps.config.appUrl}${notificationPath(n.data)}`,
+      priority: 4,
+    });
+    if (ok) reached.add(m.userId);
+  }
 
   // Parents no browser reached get it by email (kids have no email).
   let emailed = 0;
@@ -213,6 +229,7 @@ export async function sendDigests(deps: JobDeps, log: Log): Promise<number> {
           phone: true,
           phoneVerifiedAt: true,
           smsOptedOutAt: true,
+          ntfyTopic: true,
         },
       },
       family: { select: { timeZone: true, ...planSelect } },
@@ -222,6 +239,7 @@ export async function sendDigests(deps: JobDeps, log: Log): Promise<number> {
   let digests = 0;
   let emailed = 0;
   let texted = 0;
+  let ntfied = 0;
   const pushes: PushItem[] = [];
   for (const m of members) {
     const prefs = resolvePrefs(m.notificationPrefs);
@@ -274,6 +292,16 @@ export async function sendDigests(deps: JobDeps, log: Log): Promise<number> {
       }
     }
 
+    // ntfy: the short version, opening the app page (never a sign-in link: see lib/ntfy).
+    if (prefs.channels.ntfy && m.user.ntfyTopic) {
+      const ok = await deps.ntfy.send({
+        topic: m.user.ntfyTopic,
+        ...{ title: text.title, body: text.body },
+        click: `${deps.config.appUrl}${path}`,
+      });
+      if (ok) ntfied++;
+    }
+
     // The daily text (Pro): a confirmed number, the text channel on, not opted out.
     const phone = m.user.phoneVerifiedAt && !m.user.smsOptedOutAt ? m.user.phone : null;
     if (prefs.channels.sms && phone && textsAllowed(planOf(m.family, now))) {
@@ -295,7 +323,7 @@ export async function sendDigests(deps: JobDeps, log: Log): Promise<number> {
 
   const reached = await deliverPush(deps, pushes);
   if (digests > 0) {
-    log.info({ digests, pushedTo: reached.size, emailed, texted }, "Sent daily digests");
+    log.info({ digests, pushedTo: reached.size, emailed, texted, ntfied }, "Sent daily digests");
   }
   return digests;
 }

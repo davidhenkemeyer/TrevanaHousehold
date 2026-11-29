@@ -132,13 +132,17 @@ In the GitHub repository, Settings > Environments, create `production` and add:
 
 "Run workflow" in the Actions tab redeploys `main` by hand.
 
-## 11. Errors and uptime
+## 11. ntfy (optional)
+
+Notifications in the free ntfy app, as an alternative to browser notifications (handy on iPhone, where browser notifications need Trevana on the Home Screen). Set `NTFY_URL` to `https://ntfy.sh` or your own ntfy server, plus `NTFY_TOKEN` if your server needs a token to publish. Each person then finds "ntfy app" in Notification settings. On public ntfy.sh anyone who knows a topic can read it: topics are long and random, and messages never carry sign-in links.
+
+## 12. Errors and uptime
 
 - **Sentry** (optional): create a Node project and set `SENTRY_DSN` on the API. It reports unexpected server errors and failed jobs, with the route pattern only (no URLs, request bodies, or personal data).
 - **Uptime:** add two checks in any uptime monitor (UptimeRobot and Better Stack have free plans): `https://api.trevana.app/health` (expects `{"status":"ok"}`) and `https://trevana.app`. Fly also restarts the machine if `/health` fails.
 - **Logs:** `fly logs`.
 
-## 12. Before launch
+## 13. Before launch
 
 - **Real phones:** install on an iPhone (Safari, Share, Add to Home Screen) and an Android phone; take and upload a photo; turn on notifications; tap through an email and a text link.
 - **Privacy policy and terms**, at public URLs, linked from the Stripe portal and Twilio's verification (and from the app's sign-up screen: ask for those links to be added once the pages exist). The app stores children's names and photos: cover what's collected, who sees it (only the family), photo deletion after 90 days, emails and texts (consent, STOP), payments (Stripe), and how to delete an account.

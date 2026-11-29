@@ -4,6 +4,7 @@ import {
   inboxQuerySchema,
   inboxSchema,
   markReadBodySchema,
+  ntfyStatusSchema,
   notificationSettingsSchema,
   pushPublicKeySchema,
   pushSubscriptionBodySchema,
@@ -14,6 +15,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
 import { createAuthenticateHook } from "../../plugins/authenticate.js";
+import * as ntfy from "./ntfy.js";
 import * as notifications from "./service.js";
 
 export const notificationRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { deps }) => {
@@ -77,6 +79,29 @@ export const notificationRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (
     { schema: { body: removePushSubscriptionBodySchema, response: { 204: z.null() } } },
     async (request, reply) => {
       await notifications.removePushSubscription(deps, request.userId, request.body.endpoint);
+      return reply.status(204).send(null);
+    },
+  );
+
+  // Notifications in the ntfy app (the person's own topic).
+  app.get("/me/ntfy", { schema: { response: { 200: ntfyStatusSchema } } }, async (request) =>
+    ntfy.ntfyStatus(deps, request.userId),
+  );
+  app.post("/me/ntfy", { schema: { response: { 200: ntfyStatusSchema } } }, async (request) =>
+    ntfy.setUpNtfy(deps, request.userId),
+  );
+  app.delete("/me/ntfy", { schema: { response: { 204: z.null() } } }, async (request, reply) => {
+    await ntfy.removeNtfy(deps, request.userId);
+    return reply.status(204).send(null);
+  });
+  app.post(
+    "/me/ntfy/test",
+    {
+      config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
+      schema: { response: { 204: z.null() } },
+    },
+    async (request, reply) => {
+      await ntfy.testNtfy(deps, request.userId);
       return reply.status(204).send(null);
     },
   );

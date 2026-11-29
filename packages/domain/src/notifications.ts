@@ -93,12 +93,15 @@ export const NOTIFICATION_INFO: Record<
  *     notifications, instant alerts), only to a confirmed address;
  *   - push: browser notifications, on each browser that turned them on;
  *   - sms: the daily digest by text (Pro), to a confirmed number. Off until
- *     the person adds and confirms a number (see texts.ts).
+ *     the person adds and confirms a number (see texts.ts);
+ *   - ntfy: the digest and instant alerts in the ntfy app, on the person's
+ *     own topic. Off until they set it up (only where the server has ntfy).
  */
 export interface NotificationChannels {
   email: boolean;
   push: boolean;
   sms: boolean;
+  ntfy: boolean;
 }
 
 export interface NotificationPrefs {
@@ -117,7 +120,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   quietStart: "21:00",
   quietEnd: "07:00",
   byType: {},
-  channels: { email: true, push: true, sms: false },
+  channels: { email: true, push: true, sms: false, ntfy: false },
 };
 
 /**
@@ -152,6 +155,7 @@ export function resolvePrefs(stored: unknown): NotificationPrefs {
       email: flag(rawChannels.email, DEFAULT_NOTIFICATION_PREFS.channels.email),
       push: flag(rawChannels.push, DEFAULT_NOTIFICATION_PREFS.channels.push),
       sms: flag(rawChannels.sms, DEFAULT_NOTIFICATION_PREFS.channels.sms),
+      ntfy: flag(rawChannels.ntfy, DEFAULT_NOTIFICATION_PREFS.channels.ntfy),
     },
   };
 }

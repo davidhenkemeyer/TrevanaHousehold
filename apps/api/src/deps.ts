@@ -8,6 +8,7 @@ import type { AccessTokenService } from "./lib/accessTokens.js";
 import type { Billing } from "./lib/billing/types.js";
 import type { EmailSender } from "./lib/email/types.js";
 import type { PushSender } from "./lib/push/types.js";
+import type { NtfySender } from "./lib/ntfy/ntfy.js";
 import type { SmsSender } from "./lib/sms/types.js";
 import type { PhotoStorage } from "./lib/storage/types.js";
 
@@ -24,6 +25,8 @@ export interface Deps {
   email: EmailSender;
   /** Text messages (Twilio; the in-memory outbox in development and tests). */
   sms: SmsSender;
+  /** Notifications in the ntfy app (unavailable without NTFY_URL). */
+  ntfy: NtfySender;
   /** The current time. Never call `new Date()` in services; use this. */
   now: () => Date;
 }

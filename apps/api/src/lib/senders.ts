@@ -9,6 +9,7 @@ import type { Billing } from "./billing/types.js";
 import { createOutbox } from "./email/outbox.js";
 import { createResendEmail } from "./email/resend.js";
 import type { EmailSender } from "./email/types.js";
+import { type NtfySender, createNtfy, unavailableNtfy } from "./ntfy/ntfy.js";
 import type { PushSender } from "./push/types.js";
 import { createSmsOutbox } from "./sms/outbox.js";
 import { createTwilioSms, unavailableSms } from "./sms/twilio.js";
@@ -28,6 +29,11 @@ export function createEmailSender(config: Pick<AppConfig, "email">): EmailSender
 export function createSmsSender(config: Pick<AppConfig, "sms" | "devTools">): SmsSender {
   if (config.sms) return createTwilioSms(config.sms);
   return config.devTools ? createSmsOutbox() : unavailableSms;
+}
+
+/** ntfy when NTFY_URL is set; otherwise the option is hidden. */
+export function createNtfySender(config: Pick<AppConfig, "ntfy">): NtfySender {
+  return config.ntfy ? createNtfy(config.ntfy) : unavailableNtfy;
 }
 
 /** Web Push when VAPID keys are set; otherwise nothing is pushed. */

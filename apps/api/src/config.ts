@@ -57,6 +57,11 @@ const envSchema = z.object({
   TWILIO_ACCOUNT_SID: z.string().optional(),
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM: z.string().optional(),
+  // Notifications in the ntfy app: the ntfy server (https://ntfy.sh, or your
+  // own) and, for a server that needs it, an access token to publish with.
+  // Optional; unset hides ntfy in the app.
+  NTFY_URL: z.url().optional(),
+  NTFY_TOKEN: z.string().optional(),
   // Error tracking (Sentry). Optional; unset sends nothing anywhere.
   SENTRY_DSN: z.url().optional(),
 });
@@ -117,6 +122,8 @@ export interface AppConfig {
   push?: { publicKey: string; privateKey: string; subject: string };
   /** Twilio settings; unset means texts aren't available. */
   sms?: { accountSid: string; authToken: string; from: string };
+  /** The ntfy server (no trailing slash) and optional publish token; unset hides ntfy. */
+  ntfy?: { url: string; token?: string };
   /** Sentry DSN; unset means errors are only logged. */
   sentryDsn?: string;
   /** "production" or "development" (for error reports). */
@@ -292,6 +299,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           from: e.TWILIO_FROM,
         },
       }),
+    ...(e.NTFY_URL && {
+      ntfy: {
+        url: e.NTFY_URL.replace(/\/+$/, ""),
+        ...(e.NTFY_TOKEN && { token: e.NTFY_TOKEN }),
+      },
+    }),
     ...(e.SENTRY_DSN && { sentryDsn: e.SENTRY_DSN }),
     environment: e.NODE_ENV,
     devTools: !production,
