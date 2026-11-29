@@ -58,14 +58,15 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }) {
   const inactive = disabled || loading;
-  const textColor = variant === "primary" ? colors.onPrimary : colors.primary;
+  const textColor =
+    variant === "primary" || variant === "danger" ? colors.onPrimary : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -76,6 +77,7 @@ export function Button({
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
         variant === "primary" && { backgroundColor: colors.primary },
+        variant === "danger" && { backgroundColor: colors.danger },
         variant === "secondary" && styles.secondary,
         variant === "ghost" && hovered && styles.ghostHover,
         pressed && { transform: [{ scale: interaction.pressedScale }] },

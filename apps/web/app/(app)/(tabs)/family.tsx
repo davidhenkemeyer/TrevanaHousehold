@@ -1,7 +1,9 @@
 /**
  * Family: everyone in the family. Parents can add kid profiles, set PINs,
- * set up a kid's own phone (pairing code), invite another parent, and hand
- * this device to someone.
+ * set up a kid's own phone (pairing code), give a kid their own login (login
+ * code), make someone a parent or a kid, remove someone, invite another
+ * parent, and hand this device to someone. The API enforces every rule (a
+ * family always keeps a parent; only people with a login can be parents).
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Member } from "@trevana/contracts";
@@ -53,9 +55,13 @@ export default function Family() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [pinFor, setPinFor] = useState<Member | null>(null);
   const [capacityFor, setCapacityFor] = useState<Member | null>(null);
-  const [pairing, setPairing] = useState<{ name: string; code: string; expiresAt: string } | null>(
-    null,
-  );
+  const [pairing, setPairing] = useState<{
+    kind: "phone" | "login";
+    name: string;
+    code: string;
+    expiresAt: string;
+  } | null>(null);
+  const [removing, setRemoving] = useState<Member | null>(null);
 
   const addKid = useMutation({
     mutationFn: () => api.createChild(familyId!, { displayName: kidName.trim(), ageGroup: kidAge }),
@@ -86,7 +92,29 @@ export default function Family() {
   });
   const pairPhone = useMutation({
     mutationFn: (member: Member) => api.pairingCode(familyId!, member.id),
-    onSuccess: (res, member) => setPairing({ name: member.displayName, ...res }),
+    onSuccess: (res, member) => setPairing({ kind: "phone", name: member.displayName, ...res }),
+  });
+  const makeLogin = useMutation({
+    mutationFn: (member: Member) => api.loginCode(familyId!, member.id),
+    onSuccess: (res, member) => setPairing({ kind: "login", name: member.displayName, ...res }),
+  });
+  const changeRole = useMutation({
+    mutationFn: (member: Member) =>
+      api.updateMember(familyId!, member.id, {
+        role: member.role === "PARENT" ? "CHILD" : "PARENT",
+      }),
+    onSuccess: () => void refresh(),
+  });
+  const remove = useMutation({
+    mutationFn: (member: Member) => api.removeMember(familyId!, member.id),
+    onSuccess: () => {
+      setRemoving(null);
+      void refresh();
+      // Their untouched chores were handed to others.
+      for (const key of ["agenda", "weekLoad"]) {
+        void queryClient.invalidateQueries({ queryKey: [key, familyId] });
+      }
+    },
   });
   const invite = useMutation({
     mutationFn: () => api.invite(familyId!, { email: inviteEmail.trim(), role: "PARENT" }),
@@ -98,7 +126,11 @@ export default function Family() {
       <AppText variant="h1" accessibilityRole="header">
         {family.data?.family.name ?? "Family"}
       </AppText>
-      <ErrorText message={errorMessage(family.error ?? setPin.error ?? pairPhone.error)} />
+      <ErrorText
+        message={errorMessage(
+          family.error ?? setPin.error ?? pairPhone.error ?? makeLogin.error ?? changeRole.error,
+        )}
+      />
 
       {(family.data?.members ?? []).map((m) => (
         <Card key={m.id} style={{ gap: spacing.md }}>
@@ -151,6 +183,37 @@ export default function Family() {
                 title={m.hasPin ? "Change PIN" : "Set a PIN"}
                 variant="ghost"
                 onPress={() => setPinFor(m)}
+              />
+            </View>
+          )}
+          {isParent && m.id !== membershipId && (
+            <View style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}>
+              {m.role === "CHILD" && !m.hasLogin && (
+                <Button
+                  title="Give them their own login"
+                  variant="ghost"
+                  accessibilityLabel={`Give ${m.displayName} their own login`}
+                  onPress={() => makeLogin.mutate(m)}
+                  loading={makeLogin.isPending && makeLogin.variables?.id === m.id}
+                />
+              )}
+              {(m.role === "PARENT" || m.hasLogin) && (
+                <Button
+                  title={m.role === "PARENT" ? "Make a kid" : "Make a parent"}
+                  variant="ghost"
+                  accessibilityLabel={`${m.role === "PARENT" ? "Make a kid" : "Make a parent"}: ${m.displayName}`}
+                  onPress={() => changeRole.mutate(m)}
+                  loading={changeRole.isPending && changeRole.variables?.id === m.id}
+                />
+              )}
+              <Button
+                title="Remove"
+                variant="ghost"
+                accessibilityLabel={`Remove ${m.displayName} from the family`}
+                onPress={() => {
+                  remove.reset();
+                  setRemoving(m);
+                }}
               />
             </View>
           )}
@@ -279,6 +342,38 @@ export default function Family() {
       </Modal>
 
       <Modal
+        visible={removing !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRemoving(null)}
+      >
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "rgba(15, 23, 42, 0.5)",
+            padding: spacing.lg,
+          }}
+        >
+          <Card style={{ gap: spacing.md, maxWidth: 420 }}>
+            <AppText variant="h2">{`Remove ${removing?.displayName ?? ""}?`}</AppText>
+            <AppText color={colors.textMuted}>
+              {`They'll leave the family: their chores that haven't started go to others, and they're signed out of Trevana here. What they've already done stays in your family's history. You can't undo this in the app; to bring them back, ${removing?.role === "PARENT" ? "invite them again" : "add them as a new kid"}.`}
+            </AppText>
+            <ErrorText message={errorMessage(remove.error)} />
+            <Button
+              title="Remove"
+              variant="danger"
+              onPress={() => removing && remove.mutate(removing)}
+              loading={remove.isPending}
+            />
+            <Button title="Cancel" variant="ghost" onPress={() => setRemoving(null)} />
+          </Card>
+        </View>
+      </Modal>
+
+      <Modal
         visible={pairing !== null}
         transparent
         animationType="fade"
@@ -294,9 +389,15 @@ export default function Family() {
           }}
         >
           <Card style={{ gap: spacing.lg, alignItems: "center", maxWidth: 420 }}>
-            <AppText variant="h2">{`Set up ${pairing?.name ?? ""}'s phone`}</AppText>
+            <AppText variant="h2">
+              {pairing?.kind === "login"
+                ? `${pairing.name}'s own login`
+                : `Set up ${pairing?.name ?? ""}'s phone`}
+            </AppText>
             <AppText color={colors.textMuted} style={{ textAlign: "center" }}>
-              On their phone, open Trevana Family, tap "Setting up a kid's phone?", and enter:
+              {pairing?.kind === "login"
+                ? 'On their phone or computer, open Trevana, tap "Got a login code from a parent?", enter this code, and choose an email and password. They keep their history, points, and badges.'
+                : 'On their phone, open Trevana Family, tap "Setting up a kid\'s phone?", and enter:'}
             </AppText>
             <AppText
               variant="display"

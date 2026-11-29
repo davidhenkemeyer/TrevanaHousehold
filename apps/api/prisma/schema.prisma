@@ -248,15 +248,23 @@ model RefreshToken {
 
 /// A one-time code that signs a kid's own phone in to their profile, so a
 /// parent's password never has to be typed on the kid's device.
+/// DEVICE signs a kid's own phone in to their profile; LOGIN lets that kid
+/// give the profile an email and password of its own (so it can become a parent).
+enum PairingPurpose {
+  DEVICE
+  LOGIN
+}
+
 model PairingCode {
-  id           String    @id @default(uuid(7)) @db.Uuid
+  id           String         @id @default(uuid(7)) @db.Uuid
   /// The kid profile the code signs in to.
-  membershipId String    @db.Uuid
+  membershipId String         @db.Uuid
+  purpose      PairingPurpose @default(DEVICE)
   /// SHA-256 of the normalized code; the code itself is never stored.
-  codeHash     String    @unique
+  codeHash     String         @unique
   expiresAt    DateTime
   usedAt       DateTime?
-  createdById  String    @db.Uuid
+  createdById  String         @db.Uuid
   createdAt    DateTime
 
   membership Membership @relation("PairingCodeFor", fields: [membershipId], references: [id], onDelete: Cascade)

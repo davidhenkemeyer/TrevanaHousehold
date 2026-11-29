@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isoDateTimeSchema } from "./common.js";
+import { emailSchema, isoDateTimeSchema, passwordSchema } from "./common.js";
 
 /** Letters and digits that can't be confused when read aloud or typed (no 0/O, 1/I/L, U/V). */
 export const PAIRING_ALPHABET = "ABCDEFGHJKMNPQRSTWXYZ23456789";
@@ -30,3 +30,11 @@ export const pairBodySchema = z.strictObject({
     ),
 });
 export type PairBody = z.infer<typeof pairBodySchema>;
+
+/** A kid's own login: the code from a parent, plus the email and password they choose. */
+export const claimLoginBodySchema = z.strictObject({
+  code: pairBodySchema.shape.code,
+  email: emailSchema,
+  password: passwordSchema,
+});
+export type ClaimLoginBody = z.infer<typeof claimLoginBodySchema>;

@@ -5,6 +5,7 @@
 import type {
   AgendaResponse,
   AuthResponse,
+  ClaimLoginBody,
   BatchApproveResponse,
   Chore,
   ChoreList,
@@ -123,6 +124,15 @@ export function createApi(http: HttpClient) {
         `${f(familyId)}/members/${membershipId}/session`,
         pin === undefined ? {} : { pin },
       ),
+    removeMember: (familyId: string, membershipId: string) =>
+      http.request<void>("DELETE", `${f(familyId)}/members/${membershipId}`),
+    loginCode: (familyId: string, membershipId: string) =>
+      http.request<PairingCodeResponse>(
+        "POST",
+        `${f(familyId)}/members/${membershipId}/login-code`,
+      ),
+    claimLogin: (body: ClaimLoginBody) =>
+      http.request<AuthResponse>("POST", "/v1/auth/claim", body, { auth: false }),
     pairingCode: (familyId: string, membershipId: string) =>
       http.request<PairingCodeResponse>(
         "POST",

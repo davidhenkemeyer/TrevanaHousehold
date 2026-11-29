@@ -990,3 +990,74 @@ test("the public demo: look around a family without signing up; changes are turn
   await expect(text(page, "This is the demo, so changes are turned off.", false)).toBeVisible();
   await shot(page, "96-demo-review");
 });
+
+test("family members: a kid gets their own login, becomes a parent, and a kid is removed", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const momEmail = `e2e-members-${stamp}@example.com`;
+  const password = "correct horse battery";
+  await page.goto("/");
+  await text(page, "New here? Create a family account").click();
+  await field(page, "Your name").fill("Mom");
+  await field(page, "Email").fill(momEmail);
+  await field(page, "Password (at least 8 characters)").fill(password);
+  await button(page, "Create account").click();
+  await field(page, "Family name").fill("The Members");
+  await button(page, "Create family").click();
+  for (const kid of ["Sam", "Tia"]) {
+    await field(page, "Name").fill(kid);
+    await button(page, "Ages 14+").click();
+    await button(page, "Add kid").click();
+    await expect(text(page, kid, true)).toBeVisible();
+  }
+  await button(page, "Next").click(); // rooms
+  await button(page, "Skip").click();
+  await button(page, "Skip").click(); // rewards
+  await button(page, "Invite the other parent").click();
+  // The bottom tab (Today's Mine/Family switch is also a "Family" tab).
+  await page
+    .getByRole("tab", { name: "Family", exact: true })
+    .filter({ visible: true })
+    .last()
+    .click();
+
+  // Sam gets his own login code.
+  await button(page, "Give Sam their own login").click();
+  await expect(text(page, "Sam's own login", true)).toBeVisible();
+  const code = (await visible(page.getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)).textContent()) ?? "";
+  await shot(page, "97-login-code");
+  await button(page, "Done").click();
+
+  // On "his" device: the code, his email and password.
+  await visible(page.getByRole("tab", { name: /Me/ })).click();
+  await button(page, "Sign out").click();
+  await text(page, "Got a login code from a parent?").click();
+  await expect(text(page, "Set up your login", true)).toBeVisible();
+  await field(page, "Code").fill(code);
+  await field(page, "Your email").fill(`e2e-sam-${stamp}@example.com`);
+  await field(page, "Choose a password (at least 8 characters)").fill("sam's own password");
+  await button(page, "Set up my login").click();
+  await expect(text(page, "Hi Sam!", true)).toBeVisible();
+
+  // Back as Mom: Sam can be made a parent now, and Tia removed.
+  await visible(page.getByRole("tab", { name: /Me/ })).click();
+  await button(page, "Sign out").click();
+  await field(page, "Email").fill(momEmail);
+  await field(page, "Password").fill(password);
+  await button(page, "Sign in").click();
+  // The bottom tab (Today's Mine/Family switch is also a "Family" tab).
+  await page
+    .getByRole("tab", { name: "Family", exact: true })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await visible(page.getByRole("button", { name: "Make a parent: Sam" })).click();
+  await expect(visible(page.getByRole("button", { name: "Make a kid: Sam" }))).toBeVisible();
+
+  await visible(page.getByRole("button", { name: "Remove Tia from the family" })).click();
+  await expect(text(page, "Remove Tia?", true)).toBeVisible();
+  await shot(page, "98-remove");
+  await button(page, "Remove").click();
+  await expect(text(page, "Tia", true)).toBeHidden();
+});

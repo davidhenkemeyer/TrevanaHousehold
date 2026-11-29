@@ -80,6 +80,11 @@ export default function SignIn() {
             New here? Create a family account
           </AppText>
         </Link>
+        <Link href="/claim">
+          <AppText variant="bodyStrong" color={colors.info}>
+            Got a login code from a parent?
+          </AppText>
+        </Link>
         <Link href="/pair">
           <AppText variant="bodyStrong" color={colors.info}>
             Setting up a kid's phone? Enter a code
