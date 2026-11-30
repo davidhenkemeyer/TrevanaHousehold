@@ -89,14 +89,14 @@ export default function ChoreDetail() {
             onPress={() => router.back()}
             style={{ alignSelf: "flex-start", paddingVertical: spacing.xs }}
           >
-            <AppText variant="bodyStrong" color="#FFFFFF">
+            <AppText variant="bodyStrong" color={colors.onGradient}>
               ‹ Back
             </AppText>
           </Pressable>
-          <AppText variant="h1" color="#FFFFFF" accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             {d?.choreName ?? ""}
           </AppText>
-          {d?.cue && <AppText color="#FFFFFF">{`When: ${d.cue}`}</AppText>}
+          {d?.cue && <AppText color={colors.onGradient}>{`When: ${d.cue}`}</AppText>}
         </GradientHeader>
       }
     >

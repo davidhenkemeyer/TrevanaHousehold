@@ -57,10 +57,10 @@ export default function Starter() {
       header={
         <GradientHeader>
           <BackLink onPress={() => router.back()} />
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Starter chores
           </AppText>
-          <AppText color={colors.onPrimary}>
+          <AppText color={colors.onGradient}>
             Pick what your family does. We've ticked the ones that suit your kids' ages.
           </AppText>
         </GradientHeader>

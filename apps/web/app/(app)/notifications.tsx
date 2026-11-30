@@ -51,10 +51,10 @@ export default function Notifications() {
       header={
         <GradientHeader>
           <BackLink onPress={() => router.back()} />
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Notifications
           </AppText>
-          <AppText color={colors.onPrimary}>
+          <AppText color={colors.onGradient}>
             {unread === 0 ? "You're all caught up." : `${unread} new`}
           </AppText>
         </GradientHeader>

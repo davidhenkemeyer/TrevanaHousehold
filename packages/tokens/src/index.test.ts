@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accents, neutrals, themeFor } from "./index.js";
+import { accents, themeFor } from "./index.js";
 
 /** WCAG relative luminance contrast ratio between two hex colors. */
 function contrast(a: string, b: string): number {
@@ -15,17 +15,23 @@ function contrast(a: string, b: string): number {
 }
 
 describe("tokens", () => {
-  it("uses the branding doc's Family palette", () => {
-    expect(accents.family).toEqual({ amber: "#D97706", emerald: "#059669", sky: "#0284C7" });
-    expect(themeFor("family").colors.gradient).toEqual(["#D97706", "#059669"]);
+  it("uses the Starlight palette for Family (dark)", () => {
+    const { colors } = themeFor("family");
+    expect(colors.primary).toBe(accents.family.gold);
+    expect(colors.background).toBe("#121527");
+    expect(colors.dark).toBe(true);
   });
 
   it.each(["family", "team", "focus"] as const)("%s text is readable (WCAG AA)", (app) => {
     const { colors } = themeFor(app);
     expect(contrast(colors.text, colors.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(colors.textMuted, colors.surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(colors.text, neutrals.slate100)).toBeGreaterThanOrEqual(4.5);
-    // White on the primary accent is button text: at least AA for large/bold text.
+    expect(contrast(colors.text, colors.background)).toBeGreaterThanOrEqual(4.5);
+    // Button text on the primary accent: at least AA for large/bold text.
     expect(contrast(colors.onPrimary, colors.primary)).toBeGreaterThanOrEqual(3);
+    // Header text on both ends of the header gradient (headings: AA for large text).
+    for (const stop of colors.gradient) {
+      expect(contrast(colors.onGradient, stop)).toBeGreaterThanOrEqual(3);
+    }
   });
 });

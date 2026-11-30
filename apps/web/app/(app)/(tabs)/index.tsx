@@ -186,10 +186,10 @@ export default function Today() {
           <GradientHeader>
             <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
               <View style={{ flex: 1, gap: spacing.xs }}>
-                <AppText variant="h1" color="#FFFFFF" accessibilityRole="header">
+                <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
                   {`Hi ${session?.user.displayName ?? ""}!`}
                 </AppText>
-                <AppText color="#FFFFFF">{today}</AppText>
+                <AppText color={colors.onGradient}>{today}</AppText>
                 <View style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" }}>
                   {rewards.format && rewards.mine && (
                     <Pressable
@@ -204,7 +204,7 @@ export default function Today() {
                         paddingHorizontal: spacing.md,
                       }}
                     >
-                      <AppText variant="bodyStrong" color="#FFFFFF">
+                      <AppText variant="bodyStrong" color={colors.onGradient}>
                         {`${rewards.format(rewards.mine.balance)} ›`}
                       </AppText>
                     </Pressable>
@@ -222,7 +222,7 @@ export default function Today() {
                         paddingHorizontal: spacing.md,
                       }}
                     >
-                      <AppText variant="bodyStrong" color="#FFFFFF">
+                      <AppText variant="bodyStrong" color={colors.onGradient}>
                         {levelLine(gamify.mine)}
                       </AppText>
                     </Pressable>
@@ -351,10 +351,10 @@ function ScopeToggle({ scope, onChange }: { scope: Scope; onChange: (s: Scope) =
               paddingVertical: spacing.xs,
               paddingHorizontal: spacing.lg,
               borderRadius: radii.pill,
-              backgroundColor: active ? "#FFFFFF" : "transparent",
+              backgroundColor: active ? colors.primary : "transparent",
             }}
           >
-            <AppText variant="bodyStrong" color={active ? colors.primary : "#FFFFFF"}>
+            <AppText variant="bodyStrong" color={active ? colors.onPrimary : colors.onGradient}>
               {o.label}
             </AppText>
           </Pressable>

@@ -15,12 +15,19 @@ export const neutrals = {
   border: "#E2E8F0", // card borders (§7.4)
 } as const;
 
-/** Per-app accent palettes (§7.1). */
+/**
+ * Per-app accent palettes (§7.1). Trevana Family uses "Starlight" (chosen
+ * November 2026): dark by default, a night-sky indigo with sunflower gold
+ * buttons, so finishing a chore feels like collecting a reward.
+ */
 export const accents = {
   family: {
-    amber: "#D97706", // Warm Amber
-    emerald: "#059669", // Soft Emerald
-    sky: "#0284C7", // Playful Sky Blue
+    gold: "#FFC53D", // Sunflower Gold: buttons, active tabs
+    mint: "#4ADE9B", // Mint: done, approved
+    periwinkle: "#7AA2FF", // Periwinkle: links, waiting for review
+    coral: "#FF8A5C", // Coral: late, rework
+    indigo: "#3B3FA8", // Night Indigo: headers, the icon
+    amberGlow: "#F7A928", // the icon gradient's warm end
   },
   team: {
     slate: "#1E293B", // Deep Slate
@@ -36,20 +43,37 @@ export const accents = {
 
 export type TrevanaApp = keyof typeof accents;
 
-/** Font families (§7.2). Loaded by each app; these are the names it registers them under. */
+/** The night-sky neutrals behind Trevana Family's dark theme. */
+export const night = {
+  background: "#121527",
+  surface: "#1C2038",
+  border: "#2C3252",
+  text: "#EEF0FA",
+  textMuted: "#A9AFCB",
+  ink: "#1A1400", // text on gold
+} as const;
+
+/**
+ * Font families. Loaded by each app; these are the names it registers them
+ * under. Headings use Unbounded (wide, game-title feel); everything else uses
+ * DM Sans.
+ */
 export const fonts = {
-  regular: "Inter_400Regular",
-  medium: "Inter_500Medium",
-  semiBold: "Inter_600SemiBold",
-  bold: "Inter_700Bold",
+  regular: "DMSans_400Regular",
+  medium: "DMSans_500Medium",
+  semiBold: "DMSans_600SemiBold",
+  bold: "DMSans_700Bold",
+  headingSemiBold: "Unbounded_600SemiBold",
+  headingBold: "Unbounded_700Bold",
   mono: "RobotoMono_500Medium",
 } as const;
 
 /** Type scale (§7.2), in px. Line heights are absolute px for React Native. */
 export const typography = {
-  display: { fontSize: 36, lineHeight: 41, fontFamily: fonts.bold },
-  h1: { fontSize: 24, lineHeight: 29, fontFamily: fonts.bold },
-  h2: { fontSize: 20, lineHeight: 25, fontFamily: fonts.semiBold },
+  // Unbounded is wide, so headings are a step smaller than a narrow face would be.
+  display: { fontSize: 30, lineHeight: 38, fontFamily: fonts.headingBold },
+  h1: { fontSize: 22, lineHeight: 29, fontFamily: fonts.headingBold },
+  h2: { fontSize: 18, lineHeight: 24, fontFamily: fonts.headingSemiBold },
   body: { fontSize: 16, lineHeight: 24, fontFamily: fonts.regular },
   bodyStrong: { fontSize: 16, lineHeight: 24, fontFamily: fonts.semiBold },
   caption: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium },
@@ -104,8 +128,12 @@ export interface ThemeColors {
   border: string;
   text: string;
   textMuted: string;
-  /** Two-stop brand gradient (135°), e.g. for headers and the app icon. */
+  /** Two-stop gradient (135°) behind screen headers. */
   gradient: readonly [string, string];
+  /** Text and icons on top of `gradient` (headers). */
+  onGradient: string;
+  /** Whether the theme is dark (status bar, browser chrome). */
+  dark: boolean;
 }
 
 export interface Theme {
@@ -122,18 +150,20 @@ const DANGER = "#DC2626";
 
 const appColors: Record<TrevanaApp, ThemeColors> = {
   family: {
-    primary: accents.family.emerald,
-    onPrimary: neutrals.white,
-    success: accents.family.emerald,
-    info: accents.family.sky,
-    attention: accents.family.amber,
-    danger: DANGER,
-    background: neutrals.slate100,
-    surface: neutrals.white,
-    border: neutrals.border,
-    text: neutrals.slate900,
-    textMuted: neutrals.slate700,
-    gradient: [accents.family.amber, accents.family.emerald],
+    primary: accents.family.gold,
+    onPrimary: night.ink,
+    success: accents.family.mint,
+    info: accents.family.periwinkle,
+    attention: accents.family.coral,
+    danger: "#FF6B6B",
+    background: night.background,
+    surface: night.surface,
+    border: night.border,
+    text: night.text,
+    textMuted: night.textMuted,
+    gradient: [accents.family.indigo, night.surface],
+    onGradient: neutrals.white,
+    dark: true,
   },
   team: {
     primary: accents.team.indigo,
@@ -148,6 +178,8 @@ const appColors: Record<TrevanaApp, ThemeColors> = {
     text: neutrals.slate900,
     textMuted: neutrals.slate700,
     gradient: [accents.team.slate, accents.team.indigo],
+    onGradient: neutrals.white,
+    dark: false,
   },
   focus: {
     primary: accents.focus.violet,
@@ -162,6 +194,8 @@ const appColors: Record<TrevanaApp, ThemeColors> = {
     text: neutrals.slate900,
     textMuted: neutrals.slate700,
     gradient: [accents.focus.violet, accents.focus.teal],
+    onGradient: neutrals.white,
+    dark: false,
   },
 };
 

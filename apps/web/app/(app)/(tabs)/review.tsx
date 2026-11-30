@@ -138,10 +138,10 @@ export default function Review() {
         }
         header={
           <GradientHeader>
-            <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+            <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
               Review
             </AppText>
-            <AppText color={colors.onPrimary}>
+            <AppText color={colors.onGradient}>
               {queue.isSuccess
                 ? waiting === 0
                   ? "Nothing waiting for you."

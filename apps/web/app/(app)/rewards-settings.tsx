@@ -88,7 +88,7 @@ export default function RewardsSettings() {
       header={
         <GradientHeader>
           <BackLink onPress={() => router.back()} />
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Rewards settings
           </AppText>
         </GradientHeader>

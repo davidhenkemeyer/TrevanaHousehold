@@ -72,7 +72,7 @@ export default function NotificationSettingsScreen() {
       header={
         <GradientHeader>
           <BackLink onPress={() => router.back()} />
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Notification settings
           </AppText>
         </GradientHeader>

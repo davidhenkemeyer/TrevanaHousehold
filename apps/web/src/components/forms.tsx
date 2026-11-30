@@ -293,7 +293,7 @@ export function BackLink({ onPress, label = "Back" }: { onPress: () => void; lab
       onPress={onPress}
       style={{ alignSelf: "flex-start", paddingVertical: spacing.xs }}
     >
-      <AppText variant="bodyStrong" color={colors.onPrimary}>
+      <AppText variant="bodyStrong" color={colors.onGradient}>
         {`‹ ${label}`}
       </AppText>
     </Pressable>

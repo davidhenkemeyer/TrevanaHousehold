@@ -3,15 +3,15 @@
   <!--
     Master icon (full-bleed square). App stores apply their own corner mask,
     so this file must NOT be rounded. Spec: Branding Suite §7.3.
-      Background: 135° linear gradient, Warm Amber #D97706 → Soft Emerald #059669
+      Background: 135° linear gradient, Amber Glow #F7A928 → Night Indigo #3B3FA8 (Starlight)
       Mark: geometric "T" engine glyph in a gear, with a co-op progress ring
       Safe zone: 64 px padding on a 512 canvas (all artwork within 64–448)
   -->
   <defs>
     <!-- 135° in CSS terms = from top-left to bottom-right -->
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#D97706" />
-      <stop offset="1" stop-color="#059669" />
+      <stop offset="0" stop-color="#F7A928" />
+      <stop offset="1" stop-color="#3B3FA8" />
     </linearGradient>
   </defs>
   <rect width="512" height="512" fill="url(#bg)" />

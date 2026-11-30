@@ -3,11 +3,12 @@
  * (app) groups each decide where a signed-out or signed-in user belongs.
  */
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
+  DMSans_400Regular,
+  DMSans_500Medium,
+  DMSans_600SemiBold,
+  DMSans_700Bold,
+} from "@expo-google-fonts/dm-sans";
+import { Unbounded_600SemiBold, Unbounded_700Bold } from "@expo-google-fonts/unbounded";
 import { RobotoMono_500Medium } from "@expo-google-fonts/roboto-mono";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -22,10 +23,12 @@ startPwa();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    Unbounded_600SemiBold,
+    Unbounded_700Bold,
     RobotoMono_500Medium,
   });
   if (!fontsLoaded && fontError === null) return null;
@@ -33,7 +36,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={colors.dark ? "light" : "dark"} />
         <Stack
           screenOptions={{
             headerShown: false,

@@ -179,7 +179,7 @@ export default function ChoreEditor() {
   const header = (
     <GradientHeader>
       <BackLink onPress={() => router.back()} />
-      <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+      <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
         {isNew ? "New chore" : (existing.data?.name ?? "Edit chore")}
       </AppText>
     </GradientHeader>

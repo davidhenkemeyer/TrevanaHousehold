@@ -18,7 +18,7 @@
  * tapping the notification focuses an open Trevana window (or opens one) at
  * `url`, which is an app path such as /review or a one-tap link /go/<token>.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `trevana-shell-${VERSION}`;
 const ASSET_CACHE = `trevana-assets-${VERSION}`;
 const SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon-192.png"];

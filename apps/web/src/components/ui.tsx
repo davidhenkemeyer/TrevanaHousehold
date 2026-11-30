@@ -135,7 +135,7 @@ export function Avatar({ name, color, size = 40 }: { name: string; color: string
       <Text
         style={[
           typography.bodyStrong,
-          { color: colors.onPrimary, fontSize: size * 0.42, lineHeight: size * 0.5 },
+          { color: colors.onGradient, fontSize: size * 0.42, lineHeight: size * 0.5 },
         ]}
       >
         {name.trim().charAt(0).toUpperCase() || "?"}

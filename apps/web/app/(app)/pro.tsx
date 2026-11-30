@@ -89,10 +89,10 @@ export default function Pro() {
       header={
         <GradientHeader>
           <BackLink onPress={() => router.back()} />
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Trevana Pro
           </AppText>
-          {plan && <AppText color={colors.onPrimary}>{planHeadline(plan, new Date())}</AppText>}
+          {plan && <AppText color={colors.onGradient}>{planHeadline(plan, new Date())}</AppText>}
         </GradientHeader>
       }
     >

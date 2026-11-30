@@ -95,25 +95,25 @@ export default function Rewards() {
       header={
         <GradientHeader>
           <BackLink onPress={() => router.back()} />
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             {isSelf ? "My progress" : `${name || progressRow?.member.displayName || ""}'s progress`}
           </AppText>
           {format && row && (
             <>
               <AppText
                 variant="display"
-                color={colors.onPrimary}
+                color={colors.onGradient}
                 accessibilityLabel={`Balance: ${format(row.balance)}`}
               >
                 {format(row.balance)}
               </AppText>
               {row.pending > 0 && (
-                <AppText color={colors.onPrimary}>
+                <AppText color={colors.onGradient}>
                   {`${format(row.pending)} waiting for review`}
                 </AppText>
               )}
               {row.balance < 0 && (
-                <AppText color={colors.onPrimary}>
+                <AppText color={colors.onGradient}>
                   Paid ahead: the next rewards go toward this first.
                 </AppText>
               )}

@@ -49,7 +49,8 @@ const manifest = {
   display: "standalone",
   orientation: "portrait",
   background_color: colors.background,
-  theme_color: colors.primary,
+  // The browser bar: the background on a dark theme, the accent on a light one.
+  theme_color: colors.dark ? colors.background : colors.primary,
   icons: [
     { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

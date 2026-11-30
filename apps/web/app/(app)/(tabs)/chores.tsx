@@ -35,7 +35,7 @@ export default function Chores() {
     <Screen
       header={
         <GradientHeader>
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Chores
           </AppText>
           <Segmented

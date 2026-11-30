@@ -56,14 +56,14 @@ export default function Onboarding() {
       header={
         <GradientHeader>
           {label !== undefined && (
-            <AppText variant="caption" color={colors.onPrimary}>
+            <AppText variant="caption" color={colors.onGradient}>
               {label}
             </AppText>
           )}
-          <AppText variant="h1" color={colors.onPrimary} accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             {TITLES[step](session?.user.displayName ?? "")}
           </AppText>
-          <AppText color={colors.onPrimary}>{SUBTITLES[step]}</AppText>
+          <AppText color={colors.onGradient}>{SUBTITLES[step]}</AppText>
         </GradientHeader>
       }
     >

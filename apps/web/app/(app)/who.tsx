@@ -59,10 +59,10 @@ export default function Who() {
     <Screen
       header={
         <GradientHeader>
-          <AppText variant="h1" color="#FFFFFF" accessibilityRole="header">
+          <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Who's using this?
           </AppText>
-          <AppText color="#FFFFFF">Tap your name.</AppText>
+          <AppText color={colors.onGradient}>Tap your name.</AppText>
         </GradientHeader>
       }
     >

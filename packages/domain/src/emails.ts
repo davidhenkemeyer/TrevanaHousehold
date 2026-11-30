@@ -29,7 +29,7 @@ export function escapeHtml(value: string): string {
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || "there";
 
 /** Brand colors for email (emails can't use the app's tokens package at runtime). */
-const BUTTON = "#047857"; // emerald, AA with white text
+const BUTTON = "#3B3FA8"; // Starlight night indigo, AA with white text
 const TEXT = "#0F172A";
 const MUTED = "#475569";
 

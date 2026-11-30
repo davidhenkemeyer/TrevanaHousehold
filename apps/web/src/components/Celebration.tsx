@@ -9,7 +9,12 @@ import { accents } from "@trevana/tokens";
 import { successBuzz } from "../lib/haptics";
 
 const PIECES = 36;
-const COLORS = [accents.family.amber, accents.family.emerald, accents.family.sky, "#F59E0B"];
+const COLORS = [
+  accents.family.gold,
+  accents.family.mint,
+  accents.family.periwinkle,
+  accents.family.coral,
+];
 
 export function Celebration({ burstKey, onDone }: { burstKey: number; onDone?: () => void }) {
   const progress = useRef(new Animated.Value(0)).current;

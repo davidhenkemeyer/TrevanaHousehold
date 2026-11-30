@@ -41,7 +41,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        // Explicit line height and bar height: Inter's metrics otherwise clip the labels.
+        // Explicit line height and bar height: the font's metrics otherwise clip the labels.
         tabBarLabelStyle: {
           fontFamily: typography.caption.fontFamily,
           fontSize: 12,

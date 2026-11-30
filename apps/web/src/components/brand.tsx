@@ -27,10 +27,10 @@ export function BrandHeader({ subtitle }: { subtitle: string }) {
   return (
     <GradientHeader>
       <TrevanaMark size={64} />
-      <AppText variant="display" color="#FFFFFF" accessibilityRole="header">
+      <AppText variant="display" color={colors.onGradient} accessibilityRole="header">
         Trevana Family
       </AppText>
-      <AppText color="#FFFFFF">{subtitle}</AppText>
+      <AppText color={colors.onGradient}>{subtitle}</AppText>
     </GradientHeader>
   );
 }
