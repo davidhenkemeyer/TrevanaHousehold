@@ -19,6 +19,8 @@ android/
 # Environment & secrets (commit .env.example only)
 .env
 .env.*
+prod.env
+*.prod.env
 !.env.example
 !.env.*.example
 
