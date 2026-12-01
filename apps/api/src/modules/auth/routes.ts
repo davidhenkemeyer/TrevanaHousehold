@@ -1,9 +1,11 @@
 import {
   authResponseSchema,
+  changePasswordBodySchema,
   emailLinkBodySchema,
   errorResponseSchema,
   loginBodySchema,
   meResponseSchema,
+  passwordStatusSchema,
   redeemLinkBodySchema,
   redeemLinkResponseSchema,
   refreshBodySchema,
@@ -24,6 +26,7 @@ import {
 import { AppError, unauthorized } from "../../errors.js";
 import * as demo from "../demo/service.js";
 import * as links from "./links.js";
+import * as password from "./password.js";
 import * as auth from "./service.js";
 
 /** Tight limits on credential endpoints to slow down password guessing. */
@@ -172,6 +175,38 @@ export const meRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { dep
         );
       }
       return { status };
+    },
+  );
+};
+
+/**
+ * Changing the password. Signed in, and under /auth so the web app's
+ * sign-in cookie (path /v1/auth) arrives: it identifies the session making
+ * the change (kept signed in) and whether it started from an emailed link.
+ */
+export const passwordRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { deps }) => {
+  app.addHook("onRequest", createAuthenticateHook(deps));
+
+  app.get(
+    "/auth/password",
+    { schema: { response: { 200: passwordStatusSchema } } },
+    async (request) =>
+      password.passwordStatus(deps, request.userId, presentedRefreshToken(request, undefined)),
+  );
+
+  app.post(
+    "/auth/password",
+    {
+      config: credentialLimit,
+      schema: {
+        body: changePasswordBodySchema,
+        response: { 200: z.object({ emailed: z.boolean() }), 400: errorResponseSchema },
+      },
+    },
+    async (request) => {
+      const { refreshToken, ...body } = request.body;
+      const token = presentedRefreshToken(request, { refreshToken });
+      return password.changePassword(deps, request.userId, body, token);
     },
   );
 };

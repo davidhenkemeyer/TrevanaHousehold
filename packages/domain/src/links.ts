@@ -72,3 +72,25 @@ export function linkState(link: { expiresAt: Date; usedAt: Date | null }, now: D
   if (link.usedAt !== null) return "used";
   return link.expiresAt.getTime() > now.getTime() ? "valid" : "expired";
 }
+
+/**
+ * Changing a password normally needs the current one. A session started from
+ * a link that was emailed (a sign-in link, or the confirm-your-email link)
+ * proves the person controls the account's address, exactly like a
+ * password-reset email, so for a short while after that it may set a new
+ * password without the old one. That's the "forgot my password" path.
+ * Daily-digest and alert links don't count: they can arrive by text.
+ */
+export const PASSWORD_RESET_PURPOSES: ReadonlySet<LinkPurpose> = new Set([
+  "SIGN_IN",
+  "VERIFY_EMAIL",
+]);
+
+/** How long after an emailed-link sign-in the current password may be skipped. */
+export const PASSWORD_RESET_WINDOW_MS = 15 * MINUTE;
+
+export function canSkipCurrentPassword(linkSignInAt: Date | null, now: Date): boolean {
+  if (linkSignInAt === null) return false;
+  const age = now.getTime() - linkSignInAt.getTime();
+  return age >= 0 && age <= PASSWORD_RESET_WINDOW_MS;
+}

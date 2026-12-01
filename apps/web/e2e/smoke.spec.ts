@@ -1061,3 +1061,50 @@ test("family members: a kid gets their own login, becomes a parent, and a kid is
   await button(page, "Remove").click();
   await expect(text(page, "Tia", true)).toBeHidden();
 });
+
+test("change password: with the current one, and after an emailed link without it", async ({
+  page,
+}) => {
+  const email = `e2e-password-${Date.now()}@example.com`;
+  const auth = await api<{ tokens: { accessToken: string } }>("/v1/auth/signup", {
+    method: "POST",
+    body: { email, password: "first password", displayName: "Pat" },
+  });
+  await api("/v1/families", {
+    method: "POST",
+    token: auth.tokens.accessToken,
+    body: { name: "The Passwords", timeZone: "America/Chicago" },
+  });
+
+  await signIn(page, email, "first password");
+  await expect(text(page, "Hi Pat!")).toBeVisible();
+  await tabOf(page, "Me").click();
+  await button(page, "Change password").click();
+  await field(page, "Current password").fill("not it");
+  await field(page, "New password (at least 8 characters)").fill("second password");
+  await button(page, "Change password").click();
+  await expect(text(page, /isn't your current password/)).toBeVisible();
+  await field(page, "Current password").fill("first password");
+  await button(page, "Change password").click();
+  await expect(text(page, "Password changed", true)).toBeVisible();
+  await shot(page, "98-password-changed");
+  await button(page, "Done").click();
+  // Back on Me before opening the link (two navigations at once cancel each other).
+  await expect(button(page, "Change password")).toBeVisible();
+
+  // Forgot it: an emailed sign-in link signs in, and then the old one isn't asked for.
+  // (The change cancelled earlier unused links, like the sign-up confirmation.)
+  await api("/v1/auth/email-link", { method: "POST", body: { email } }).catch(() => undefined);
+  await page.goto(await emailedLink(email));
+  await expect(text(page, "Hi Pat!")).toBeVisible();
+  await page.goto("/password");
+  await expect(text(page, /signed in from an emailed link/)).toBeVisible();
+  await expect(page.getByLabel("Current password", { exact: true })).toHaveCount(0);
+  await field(page, "New password (at least 8 characters)").fill("third password");
+  await button(page, "Change password").click();
+  await expect(text(page, "Password changed", true)).toBeVisible();
+
+  await page.context().clearCookies();
+  await signIn(page, email, "third password");
+  await expect(text(page, "Hi Pat!")).toBeVisible();
+});

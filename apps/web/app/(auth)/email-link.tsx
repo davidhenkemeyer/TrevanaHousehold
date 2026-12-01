@@ -27,7 +27,7 @@ export default function EmailLink() {
               Check your email
             </AppText>
             <AppText color={colors.textMuted}>
-              {`If ${email.trim()} has a Trevana account, a sign-in link is on its way. It works once, for 15 minutes. Open it on this device to sign in here.`}
+              {`If ${email.trim()} has a Trevana account, a sign-in link is on its way. It works once, for 15 minutes. Open it on this device to sign in here. Forgot your password? Once you're in, set a new one from Me, Change password.`}
             </AppText>
             <Button title="Send another" variant="ghost" onPress={() => send.reset()} />
           </>

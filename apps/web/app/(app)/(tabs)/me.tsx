@@ -2,7 +2,7 @@
  * Me: profile, the parent's quick-switch PIN, whether this is a shared
  * device, switching person, and signing out.
  */
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, Switch, View } from "react-native";
@@ -26,6 +26,11 @@ export default function Me() {
   const [choosingPin, setChoosingPin] = useState(false);
   const isParent = role === "PARENT";
   const unread = useUnreadCount();
+  // Kid profiles without their own login have no password (the API says).
+  const passwordStatus = useQuery({
+    queryKey: ["passwordStatus"],
+    queryFn: () => api.passwordStatus(),
+  });
 
   const savePin = useMutation({
     mutationFn: (pin: string) => api.updateMember(familyId!, membershipId!, { pin }),
@@ -100,6 +105,13 @@ export default function Me() {
       />
       <Button title="My progress" variant="secondary" onPress={() => router.push("/rewards")} />
       <Button title="Switch person" variant="secondary" onPress={() => router.push("/who")} />
+      {passwordStatus.data?.hasPassword && (
+        <Button
+          title="Change password"
+          variant="secondary"
+          onPress={() => router.push("/password")}
+        />
+      )}
       <Button
         title="Sign out"
         variant="ghost"

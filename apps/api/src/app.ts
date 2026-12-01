@@ -39,7 +39,7 @@ import type { PushSender } from "./lib/push/types.js";
 import { createS3Storage } from "./lib/storage/s3.js";
 import type { PhotoStorage } from "./lib/storage/types.js";
 import { uploadRoutes } from "./modules/uploads/routes.js";
-import { authRoutes, meRoutes } from "./modules/auth/routes.js";
+import { authRoutes, meRoutes, passwordRoutes } from "./modules/auth/routes.js";
 import { choreRoutes } from "./modules/chores/routes.js";
 import { instanceRoutes } from "./modules/instances/routes.js";
 import { pairingPublicRoutes, pairingRoutes } from "./modules/pairing/routes.js";
@@ -162,6 +162,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     async (v1) => {
       await v1.register(authRoutes, { deps });
       await v1.register(meRoutes, { deps });
+      await v1.register(passwordRoutes, { deps });
       await v1.register(familyRoutes, { deps });
       await v1.register(inviteRoutes, { deps });
       await v1.register(pairingRoutes, { deps });

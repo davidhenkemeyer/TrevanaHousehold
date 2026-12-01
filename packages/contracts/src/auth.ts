@@ -104,3 +104,24 @@ export const updateMeBodySchema = z
   .strictObject({ displayName: displayNameSchema, avatarColor: avatarColorSchema })
   .partial();
 export type UpdateMeBody = z.infer<typeof updateMeBodySchema>;
+
+/**
+ * GET /v1/auth/password: what changing the password needs right now. The
+ * current password is skipped only just after signing in from an emailed
+ * link (the "forgot my password" path); the app shows the field from this.
+ */
+export const passwordStatusSchema = z.object({
+  /** False for a kid profile without its own login: there's no password to change. */
+  hasPassword: z.boolean(),
+  needsCurrentPassword: z.boolean(),
+});
+export type PasswordStatus = z.infer<typeof passwordStatusSchema>;
+
+/** POST /v1/auth/password. Signs out every other session. */
+export const changePasswordBodySchema = z.strictObject({
+  currentPassword: z.string().min(1).max(128).optional(),
+  newPassword: passwordSchema,
+  /** Native clients: their refresh token, so their own session stays signed in. */
+  refreshToken: refreshBodySchema.shape.refreshToken,
+});
+export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;

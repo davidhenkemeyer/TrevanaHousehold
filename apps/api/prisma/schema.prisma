@@ -239,6 +239,10 @@ model RefreshToken {
   expiresAt    DateTime
   revokedAt    DateTime?
   replacedById String?   @db.Uuid
+  /// When this session was started from an emailed link (sign-in or confirm-your-email). Carried through
+  /// refreshes. For a short while after it, the password can be changed without the old one
+  /// (canSkipCurrentPassword); cleared once that's used.
+  linkSignInAt DateTime?
   createdAt    DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

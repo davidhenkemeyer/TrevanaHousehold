@@ -179,3 +179,19 @@ export function verifyEmailEmail(input: { name: string; url: string }): EmailCon
     html: layout(lines, { label: "Confirm my email", url: input.url }, footer),
   };
 }
+
+/** After a password change: tell the person, so a change they didn't make doesn't go unnoticed. */
+export function passwordChangedEmail(input: { name: string; url: string }): EmailContent {
+  const lines = [
+    `Hi ${firstName(input.name)},`,
+    "Your Trevana Family password was just changed, and your other devices were signed out.",
+    "If you did this, there's nothing else to do.",
+    'If you didn\'t, open Trevana, tap "Forgot your password? Email me a sign-in link", and set a new password from Me, then reply to this email so we can help.',
+  ];
+  const footer = "We send this whenever your password changes.";
+  return {
+    subject: "Your Trevana password was changed",
+    text: `${lines.join("\n\n")}\n\nOpen Trevana: ${input.url}\n\n${footer}\n`,
+    html: layout(lines, { label: "Open Trevana", url: input.url }, footer),
+  };
+}

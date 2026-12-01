@@ -23,11 +23,17 @@ export type IssuedAuth = Omit<AuthResponse, "tokens"> & { tokens: IssuedTokens }
 
 type TxOrDb = Pick<Deps["db"], "refreshToken">;
 
-async function createRefreshToken(deps: Deps, db: TxOrDb, userId: string, now: Date) {
+async function createRefreshToken(
+  deps: Deps,
+  db: TxOrDb,
+  userId: string,
+  now: Date,
+  linkSignInAt: Date | null = null,
+) {
   const token = randomToken();
   const expiresAt = new Date(now.getTime() + deps.config.refreshTokenTtlDays * MS_PER_DAY);
   const row = await db.refreshToken.create({
-    data: { userId, tokenHash: sha256(token), expiresAt, createdAt: now },
+    data: { userId, tokenHash: sha256(token), expiresAt, createdAt: now, linkSignInAt },
   });
   return { token, expiresAt, id: row.id };
 }
@@ -47,11 +53,34 @@ async function toTokens(
   };
 }
 
-/** Starts a new session for a user (sign-up, login, profile switch). */
-export async function issueSession(deps: Deps, userId: string): Promise<IssuedTokens> {
+/**
+ * Starts a new session for a user (sign-up, login, profile switch).
+ * `fromEmailedLink`: the session starts from a link sent to their email
+ * (see canSkipCurrentPassword).
+ */
+export async function issueSession(
+  deps: Deps,
+  userId: string,
+  options: { fromEmailedLink?: boolean } = {},
+): Promise<IssuedTokens> {
   const now = deps.now();
-  const refresh = await createRefreshToken(deps, deps.db, userId, now);
+  const linkSignInAt = options.fromEmailedLink ? now : null;
+  const refresh = await createRefreshToken(deps, deps.db, userId, now, linkSignInAt);
   return toTokens(deps, userId, now, refresh);
+}
+
+/** The live session a refresh token belongs to, if it's this user's. */
+export async function currentSession(
+  deps: Deps,
+  userId: string,
+  refreshToken: string | undefined,
+): Promise<{ id: string; linkSignInAt: Date | null } | null> {
+  if (!refreshToken) return null;
+  const row = await deps.db.refreshToken.findUnique({
+    where: { tokenHash: sha256(refreshToken) },
+  });
+  if (!row || row.userId !== userId || row.revokedAt || row.expiresAt <= deps.now()) return null;
+  return { id: row.id, linkSignInAt: row.linkSignInAt };
 }
 
 const invalidRefresh = () =>
@@ -79,7 +108,7 @@ export async function rotateSession(deps: Deps, refreshToken: string): Promise<I
       data: { revokedAt: now },
     });
     if (claimed.count === 0) return null;
-    const next = await createRefreshToken(deps, tx, existing.userId, now);
+    const next = await createRefreshToken(deps, tx, existing.userId, now, existing.linkSignInAt);
     await tx.refreshToken.update({ where: { id: existing.id }, data: { replacedById: next.id } });
     return next;
   });

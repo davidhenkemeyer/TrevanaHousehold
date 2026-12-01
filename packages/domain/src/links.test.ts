@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, signInLinkEmail, verifyEmailEmail } from "./emails.js";
-import { isLinkPath, linkExpiresAt, linkState, safeLinkPath } from "./links.js";
+import { escapeHtml, passwordChangedEmail, signInLinkEmail, verifyEmailEmail } from "./emails.js";
+import {
+  canSkipCurrentPassword,
+  isLinkPath,
+  linkExpiresAt,
+  linkState,
+  PASSWORD_RESET_PURPOSES,
+  safeLinkPath,
+} from "./links.js";
 
 const now = new Date("2026-11-10T12:00:00Z");
 const ID = "0195f3a2-7b1c-7d4e-8f00-123456789abc";
@@ -57,5 +64,32 @@ describe("emails", () => {
     expect(email.text).toContain(`Sign in: ${url}`);
     expect(email.text).toContain("next 15 minutes");
     expect(email.html).toContain(`href="${url}"`);
+  });
+});
+
+describe("changing a password after an emailed link", () => {
+  const minutes = (n: number) => new Date(now.getTime() + n * 60_000);
+
+  it("skips the current password for 15 minutes after the sign-in", () => {
+    expect(canSkipCurrentPassword(now, now)).toBe(true);
+    expect(canSkipCurrentPassword(now, minutes(15))).toBe(true);
+    expect(canSkipCurrentPassword(now, minutes(16))).toBe(false);
+  });
+
+  it("never skips it without a link sign-in, or for a time in the future", () => {
+    expect(canSkipCurrentPassword(null, now)).toBe(false);
+    expect(canSkipCurrentPassword(minutes(5), now)).toBe(false);
+  });
+
+  it("counts only links that arrive by email", () => {
+    expect([...PASSWORD_RESET_PURPOSES].sort()).toEqual(["SIGN_IN", "VERIFY_EMAIL"]);
+  });
+
+  it("tells the person, with a way back in if it wasn't them", () => {
+    const email = passwordChangedEmail({ name: "Dana Smith", url: "https://trevana.app/sign-in" });
+    expect(email.subject).toBe("Your Trevana password was changed");
+    expect(email.text).toContain("Hi Dana,");
+    expect(email.text).toContain("Email me a sign-in link");
+    expect(email.html).toContain('href="https://trevana.app/sign-in"');
   });
 });

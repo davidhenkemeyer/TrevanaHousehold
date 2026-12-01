@@ -5,6 +5,7 @@
 import type {
   AgendaResponse,
   AuthResponse,
+  ChangePasswordBody,
   ClaimLoginBody,
   BatchApproveResponse,
   Chore,
@@ -41,6 +42,7 @@ import type {
   LoginBody,
   Member,
   MeResponse,
+  PasswordStatus,
   PairingCodeResponse,
   PayoutBody,
   Redemption,
@@ -97,6 +99,9 @@ export function createApi(http: HttpClient) {
         auth: false,
       }),
     me: () => http.request<MeResponse>("GET", "/v1/me"),
+    passwordStatus: () => http.request<PasswordStatus>("GET", "/v1/auth/password"),
+    changePassword: (body: ChangePasswordBody) =>
+      http.request<{ emailed: boolean }>("POST", "/v1/auth/password", body),
     serverFeatures: () =>
       http.request<ServerFeatures>("GET", "/v1/features", undefined, { auth: false }),
     // One-tap links (/go/<token>). Sends the access token when there is one,

@@ -16,6 +16,7 @@ import type { User as UserDto } from "@trevana/contracts";
 import {
   LINK_TTL_MS,
   type LinkPurpose,
+  PASSWORD_RESET_PURPOSES,
   SIGN_IN_LINKS_PER_HOUR,
   VERIFICATION_EMAILS_PER_HOUR,
   type EmailContent,
@@ -114,7 +115,12 @@ export async function redeemLink(
   if (EMAILED.has(link.purpose) && user.email !== null && user.emailVerifiedAt === null) {
     user = await deps.db.user.update({ where: { id: user.id }, data: { emailVerifiedAt: now } });
   }
-  return { user: toUserDto(user), tokens: await issueSession(deps, user.id), path: link.path };
+  const fromEmailedLink = PASSWORD_RESET_PURPOSES.has(link.purpose);
+  return {
+    user: toUserDto(user),
+    tokens: await issueSession(deps, user.id, { fromEmailedLink }),
+    path: link.path,
+  };
 }
 
 /** Sends one email; false (instead of throwing) when the provider fails. */
