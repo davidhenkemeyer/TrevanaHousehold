@@ -43,6 +43,8 @@ import type {
   Member,
   MeResponse,
   PasswordStatus,
+  SendFeedbackBody,
+  SendFeedbackResponse,
   PairingCodeResponse,
   PayoutBody,
   Redemption,
@@ -100,6 +102,10 @@ export function createApi(http: HttpClient) {
       }),
     me: () => http.request<MeResponse>("GET", "/v1/me"),
     passwordStatus: () => http.request<PasswordStatus>("GET", "/v1/auth/password"),
+    requestPasswordReset: (email: string) =>
+      http.request<void>("POST", "/v1/auth/password-reset", { email }, { auth: false }),
+    sendFeedback: (body: SendFeedbackBody) =>
+      http.request<SendFeedbackResponse>("POST", "/v1/feedback", body),
     changePassword: (body: ChangePasswordBody) =>
       http.request<{ emailed: boolean }>("POST", "/v1/auth/password", body),
     serverFeatures: () =>

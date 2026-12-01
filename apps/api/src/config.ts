@@ -47,6 +47,8 @@ const envSchema = z.object({
   // (GET /v1/dev/outbox); production requires one.
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Trevana Family <hello@trevana.app>"),
+  /** Where app feedback (Me > Send feedback) is emailed. */
+  FEEDBACK_TO: z.email().default("hello@trevana.app"),
   // The API's own public address: the one-click unsubscribe link in emails points here.
   API_URL: z.url().default("http://localhost:3000"),
   // Browser notifications (Web Push). Generate a pair with `pnpm --filter @trevana/api push:keys`.
@@ -116,6 +118,8 @@ export interface AppConfig {
   appUrl: string;
   email: {
     from: string;
+    /** Where app feedback is emailed. */
+    feedbackTo: string;
     /** Unset: emails go to the in-memory dev outbox (never in production). */
     resendApiKey?: string;
   };
@@ -287,6 +291,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appUrl: e.APP_URL.replace(/\/+$/, ""),
     email: {
       from: e.EMAIL_FROM,
+      feedbackTo: e.FEEDBACK_TO,
       ...(e.RESEND_API_KEY && { resendApiKey: e.RESEND_API_KEY }),
     },
     apiUrl: e.API_URL.replace(/\/+$/, ""),

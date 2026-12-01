@@ -50,6 +50,7 @@ model User {
   pushSubscriptions PushSubscription[]
   messageLinks      MessageLink[]
   phoneCodes        PhoneCode[]
+  feedback          Feedback[]
 
   @@index([phone])
 }
@@ -80,6 +81,7 @@ enum LinkPurpose {
   VERIFY_EMAIL
   DIGEST
   INSTANT
+  PASSWORD_RESET
 }
 
 /// A one-tap link in an email or text: signs its user in once and opens `path`.
@@ -767,4 +769,27 @@ model GiftRedemption {
   family   Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@unique([giftCodeId, familyId])
+}
+
+enum FeedbackKind {
+  IDEA
+  PROBLEM
+  OTHER
+}
+
+/// App feedback (Me > Send feedback). Saved, and emailed to the team (FEEDBACK_TO) with Reply-To the sender.
+model Feedback {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String       @db.Uuid
+  kind      FeedbackKind
+  message   String
+  /// The sender's browser, for bug reports.
+  userAgent String?
+  /// When it was emailed to the team; null if email isn't set up or the send failed.
+  emailedAt DateTime?
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

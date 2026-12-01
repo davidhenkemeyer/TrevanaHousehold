@@ -9,6 +9,8 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html: string;
+  /** Where replies go (feedback: the sender), instead of the From address. */
+  replyTo?: string;
   /** Extra headers, e.g. List-Unsubscribe on the daily digest. */
   headers?: Record<string, string>;
 }

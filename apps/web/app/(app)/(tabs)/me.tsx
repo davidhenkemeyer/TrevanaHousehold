@@ -105,6 +105,13 @@ export default function Me() {
       />
       <Button title="My progress" variant="secondary" onPress={() => router.push("/rewards")} />
       <Button title="Switch person" variant="secondary" onPress={() => router.push("/who")} />
+      {session?.user.email && (
+        <Button
+          title="Send feedback"
+          variant="secondary"
+          onPress={() => router.push("/feedback")}
+        />
+      )}
       {passwordStatus.data?.hasPassword && (
         <Button
           title="Change password"

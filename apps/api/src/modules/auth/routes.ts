@@ -127,6 +127,20 @@ export const authRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { d
     },
   );
 
+  // "Forgot your password?". Always 202, so it never says whether an email has an account.
+  app.post(
+    "/auth/password-reset",
+    {
+      config: credentialLimit,
+      schema: { body: emailLinkBodySchema, response: { 202: z.null() } },
+    },
+    async (request, reply) => {
+      const outcome = await links.requestPasswordReset(deps, request.body.email);
+      if (outcome === "send-failed") request.log.warn("Couldn't send a password reset email");
+      return reply.status(202).send(null);
+    },
+  );
+
   app.post(
     "/auth/logout",
     { schema: { body: refreshBodySchema, response: { 204: z.null() } } },

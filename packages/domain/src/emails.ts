@@ -186,12 +186,56 @@ export function passwordChangedEmail(input: { name: string; url: string }): Emai
     `Hi ${firstName(input.name)},`,
     "Your Trevana Family password was just changed, and your other devices were signed out.",
     "If you did this, there's nothing else to do.",
-    'If you didn\'t, open Trevana, tap "Forgot your password? Email me a sign-in link", and set a new password from Me, then reply to this email so we can help.',
+    'If you didn\'t, open Trevana, tap "Forgot your password?" on the sign-in screen to set a new one, then reply to this email so we can help.',
   ];
   const footer = "We send this whenever your password changes.";
   return {
     subject: "Your Trevana password was changed",
     text: `${lines.join("\n\n")}\n\nOpen Trevana: ${input.url}\n\n${footer}\n`,
     html: layout(lines, { label: "Open Trevana", url: input.url }, footer),
+  };
+}
+
+/** "Forgot your password?": a link that opens Change password, without the old one. */
+export function passwordResetEmail(input: {
+  name: string;
+  url: string;
+  minutes: number;
+}): EmailContent {
+  const lines = [
+    `Hi ${firstName(input.name)},`,
+    `Here's your link to choose a new Trevana Family password. It works once, for the next ${input.minutes} minutes.`,
+  ];
+  const footer = "Didn't ask for this? You can ignore this email; your password stays the same.";
+  return {
+    subject: "Reset your Trevana password",
+    text: `${lines.join("\n\n")}\n\nChoose a new password: ${input.url}\n\n${footer}\n`,
+    html: layout(lines, { label: "Choose a new password", url: input.url }, footer),
+  };
+}
+
+/** App feedback, to the team. Everything the sender typed is escaped by layout(). */
+export function feedbackEmail(input: {
+  kindLabel: string;
+  name: string;
+  email: string;
+  message: string;
+  context: readonly string[];
+  appUrl: string;
+}): EmailContent {
+  const paragraphs = input.message
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const footer = "Reply to this email to answer them directly.";
+  return {
+    subject: `Trevana feedback (${input.kindLabel}) from ${firstName(input.name)}`,
+    text: `${input.kindLabel} from ${input.name} <${input.email}>\n\n${input.message}\n\n${input.context.join("\n")}\n`,
+    html: layout(
+      [`${input.kindLabel} from ${input.name} (${input.email}):`, ...paragraphs],
+      { label: "Open Trevana", url: input.appUrl },
+      footer,
+      { list: [...input.context] },
+    ),
   };
 }

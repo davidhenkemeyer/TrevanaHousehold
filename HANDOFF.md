@@ -43,7 +43,8 @@ Roadmap Steps 0–10 and 12 are built, tested, and committed, and Step 11 is don
 | —    | After Step 13: gift codes, ntfy notifications, self-hosting (`deploy/selfhost`)                                                | `3b3e097`, `2d9b12a`, `1bedc70`, `03b6ed2`            |
 | —    | Family members: remove someone, switch kid/parent, give a kid profile its own login (one-time code)                            | `d41c2ab`                                             |
 | —    | New look "Starlight": dark night-indigo theme, gold buttons, Unbounded + DM Sans, icon recolored                               | `72c6152`                                             |
-| —    | Change password, and the forgot-password path through an emailed sign-in link                                                  | the change-password commit                            |
+| —    | Change password, and the forgot-password path through an emailed sign-in link                                                  | `804ab85`                                             |
+| —    | "Forgot your password?" on the sign-in screen (a reset link), and app feedback (Me > Send feedback)                            | the reset and feedback commit                         |
 
 Verification for Step 13 part 7: format, lint, typecheck, build, and `export:web` pass; 685 unit and API tests (domain 315, API 262, app 97, contracts 5, tokens 4) and 15 Playwright web tests pass (the new one tries the demo: Today, Review, and a refused change). The deploy workflow can only really run once the owner adds the GitHub secrets. Step 13 part 6: Stripe's webhook signature check is tested with the real Stripe SDK; a real test-mode purchase needs the owner's Stripe account. Part 4: real Web Push was checked by hand in Edge.
 

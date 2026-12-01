@@ -862,7 +862,7 @@ test("one-tap links: confirm the email, then sign in from an emailed link", asyn
   // Signed out, "Email me a sign-in link" signs back in without the password.
   await visible(page.getByRole("tab", { name: /Me/ })).click();
   await button(page, "Sign out").click();
-  await text(page, "Forgot your password? Email me a sign-in link").click();
+  await text(page, "Email me a sign-in link instead").click();
   await expect(text(page, "No password needed", false)).toBeVisible();
   await field(page, "Email").fill(email);
   await button(page, "Email me a link").click();
@@ -1107,4 +1107,49 @@ test("change password: with the current one, and after an emailed link without i
   await page.context().clearCookies();
   await signIn(page, email, "third password");
   await expect(text(page, "Hi Pat!")).toBeVisible();
+});
+
+test("forgot your password from the sign-in screen, then send feedback", async ({ page }) => {
+  const email = `e2e-reset-${Date.now()}@example.com`;
+  const auth = await api<{ tokens: { accessToken: string } }>("/v1/auth/signup", {
+    method: "POST",
+    body: { email, password: "forgotten password", displayName: "Robin" },
+  });
+  await api("/v1/families", {
+    method: "POST",
+    token: auth.tokens.accessToken,
+    body: { name: "The Resets", timeZone: "America/Chicago" },
+  });
+
+  await page.goto("/");
+  await text(page, "Forgot your password?", true).click();
+  await field(page, "Email").fill(email);
+  await button(page, "Email me a reset link").click();
+  await expect(text(page, "Check your email", true)).toBeVisible();
+
+  // The emailed link opens Change password directly, without the old one.
+  await page.goto(await emailedLink(email));
+  await expect(text(page, /signed in from an emailed link/)).toBeVisible();
+  await field(page, "New password (at least 8 characters)").fill("remembered password");
+  await button(page, "Change password").click();
+  await expect(text(page, "Password changed", true)).toBeVisible();
+  await button(page, "Done").click();
+  await expect(text(page, "Hi Robin!")).toBeVisible();
+
+  // Feedback, from Me.
+  await tabOf(page, "Me").click();
+  await button(page, "Send feedback").click();
+  await button(page, "Problem").click();
+  await field(page, "Your message").fill("The photo button sometimes needs two taps.");
+  await shot(page, "99-feedback");
+  await button(page, "Send feedback").click();
+  await expect(text(page, "Thank you!", true)).toBeVisible();
+  const { messages } = await api<{ messages: { subject: string }[] }>(
+    `/v1/dev/outbox?to=${encodeURIComponent("hello@trevana.app")}`,
+  );
+  expect(messages[0]?.subject).toBe("Trevana feedback (Problem) from Robin");
+
+  await page.context().clearCookies();
+  await signIn(page, email, "remembered password");
+  await expect(text(page, "Hi Robin!")).toBeVisible();
 });

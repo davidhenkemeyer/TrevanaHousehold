@@ -17,11 +17,13 @@ import {
   LINK_TTL_MS,
   type LinkPurpose,
   PASSWORD_RESET_PURPOSES,
+  PASSWORD_RESETS_PER_HOUR,
   SIGN_IN_LINKS_PER_HOUR,
   VERIFICATION_EMAILS_PER_HOUR,
   type EmailContent,
   linkExpiresAt,
   linkState,
+  passwordResetEmail,
   safeLinkPath,
   signInLinkEmail,
   verifyEmailEmail,
@@ -36,7 +38,7 @@ import { type IssuedTokens, issueSession } from "./sessions.js";
 type LinkDb = Pick<Deps["db"], "messageLink">;
 
 /** Purposes that are only ever sent by email, so using one confirms the address. */
-const EMAILED: ReadonlySet<LinkPurpose> = new Set(["SIGN_IN", "VERIFY_EMAIL"]);
+const EMAILED: ReadonlySet<LinkPurpose> = new Set(["SIGN_IN", "VERIFY_EMAIL", "PASSWORD_RESET"]);
 const HOUR_MS = 60 * 60_000;
 
 /** Creates a link and returns its full URL (https://trevana.app/go/<token>). */
@@ -164,6 +166,32 @@ export async function requestSignInLink(deps: Deps, email: string): Promise<Sign
     name: user.displayName,
     url,
     minutes: LINK_TTL_MS.SIGN_IN / 60_000,
+  });
+  return (await trySend(deps, user.email, content)) ? "sent" : "send-failed";
+}
+
+/**
+ * "Forgot your password?": an email whose link signs in and opens Change
+ * password, where the old password isn't needed (canSkipCurrentPassword).
+ * Like the sign-in link, the route answers the same way whatever happens.
+ */
+export async function requestPasswordReset(deps: Deps, email: string): Promise<SignInLinkOutcome> {
+  const now = deps.now();
+  const user = await deps.db.user.findUnique({ where: { email } });
+  if (!user?.email) return "no-account";
+  if ((await linksInLastHour(deps, user.id, "PASSWORD_RESET", now)) >= PASSWORD_RESETS_PER_HOUR) {
+    return "limited";
+  }
+  const url = await createLink(
+    deps,
+    deps.db,
+    { userId: user.id, purpose: "PASSWORD_RESET", path: "/password" },
+    now,
+  );
+  const content = passwordResetEmail({
+    name: user.displayName,
+    url,
+    minutes: LINK_TTL_MS.PASSWORD_RESET / 60_000,
   });
   return (await trySend(deps, user.email, content)) ? "sent" : "send-failed";
 }

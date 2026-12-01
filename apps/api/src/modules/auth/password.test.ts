@@ -171,3 +171,58 @@ describe("changing a password", () => {
     expect(code(res)).toBe("NO_PASSWORD");
   });
 });
+
+describe("forgot your password? (a reset link)", () => {
+  const t = useTestApp();
+  const PASSWORD = "correct-horse-battery";
+
+  it("emails a link that opens Change password, where the old password isn't needed", async () => {
+    await t.signup({ email: "mom@example.com", password: PASSWORD });
+    const res = await t.request("POST", "/v1/auth/password-reset", {
+      body: { email: "mom@example.com" },
+    });
+    expect(res.statusCode).toBe(202);
+    expect(t.email.messages.at(-1)).toMatchObject({
+      to: "mom@example.com",
+      subject: "Reset your Trevana password",
+    });
+
+    const link = await t.request("POST", "/v1/auth/link", {
+      body: { token: t.lastLinkToken("mom@example.com") },
+    });
+    const body = link.json<RedeemLinkResponse>();
+    expect(body.path).toBe("/password");
+    expect(body.user.emailVerified).toBe(true); // a link sent by email confirms the address
+
+    const session = {
+      user: body.user,
+      tokens: body.tokens as Session["tokens"],
+      headers: { authorization: `Bearer ${body.tokens?.accessToken}` },
+    };
+    const change = await t.request("POST", "/v1/auth/password", {
+      session,
+      body: { newPassword: "a-new-password", refreshToken: session.tokens.refreshToken },
+    });
+    expect(change.statusCode).toBe(200);
+    const login = await t.request("POST", "/v1/auth/login", {
+      body: { email: "mom@example.com", password: "a-new-password" },
+    });
+    expect(login.statusCode).toBe(200);
+  });
+
+  it("answers the same for unknown addresses, sends nothing, and limits requests", async () => {
+    const unknown = await t.request("POST", "/v1/auth/password-reset", {
+      body: { email: "nobody@example.com" },
+    });
+    expect(unknown.statusCode).toBe(202);
+    expect(t.email.messages).toHaveLength(0);
+
+    await t.signup({ email: "mom@example.com" });
+    const before = t.email.messages.length;
+    for (let i = 0; i < 6; i++) {
+      t.advance(minutes(1));
+      await t.request("POST", "/v1/auth/password-reset", { body: { email: "mom@example.com" } });
+    }
+    expect(t.email.messages.length - before).toBe(5);
+  });
+});

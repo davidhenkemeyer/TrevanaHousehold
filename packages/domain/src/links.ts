@@ -23,6 +23,8 @@ export const LINK_PURPOSES = [
   "DIGEST",
   /** In an instant alert sent by email or text. */
   "INSTANT",
+  /** "Forgot your password?": opens Change password, without the old one. */
+  "PASSWORD_RESET",
 ] as const;
 export type LinkPurpose = (typeof LINK_PURPOSES)[number];
 
@@ -36,10 +38,12 @@ export const LINK_TTL_MS: Record<LinkPurpose, number> = {
   // Until the next morning's digest, with room for a late start.
   DIGEST: 36 * HOUR,
   INSTANT: 24 * HOUR,
+  PASSWORD_RESET: 15 * MINUTE,
 };
 
 /** Per account, per hour: sign-in links and verification emails asked for. */
 export const SIGN_IN_LINKS_PER_HOUR = 5;
+export const PASSWORD_RESETS_PER_HOUR = 5;
 export const VERIFICATION_EMAILS_PER_HOUR = 3;
 
 export function linkExpiresAt(purpose: LinkPurpose, now: Date): Date {
@@ -54,6 +58,7 @@ const LINK_PATHS: readonly RegExp[] = [
   /^\/notification-settings$/,
   /^\/rewards$/,
   /^\/pro$/,
+  /^\/password$/,
   /^\/chore\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
 ];
 
@@ -75,13 +80,16 @@ export function linkState(link: { expiresAt: Date; usedAt: Date | null }, now: D
 
 /**
  * Changing a password normally needs the current one. A session started from
- * a link that was emailed (a sign-in link, or the confirm-your-email link)
+ * a link that was emailed (a password-reset or sign-in link, or the
+ * confirm-your-email link)
  * proves the person controls the account's address, exactly like a
  * password-reset email, so for a short while after that it may set a new
- * password without the old one. That's the "forgot my password" path.
+ * password without the old one. That's the "forgot my password" path:
+ * a reset link opens Change password directly.
  * Daily-digest and alert links don't count: they can arrive by text.
  */
 export const PASSWORD_RESET_PURPOSES: ReadonlySet<LinkPurpose> = new Set([
+  "PASSWORD_RESET",
   "SIGN_IN",
   "VERIFY_EMAIL",
 ]);

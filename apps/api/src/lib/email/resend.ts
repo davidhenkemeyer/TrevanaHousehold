@@ -30,6 +30,7 @@ export function createResendEmail(options: {
           subject: message.subject,
           text: message.text,
           html: message.html,
+          ...(message.replyTo && { reply_to: message.replyTo }),
           ...(message.headers && { headers: message.headers }),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),

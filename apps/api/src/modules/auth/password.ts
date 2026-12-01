@@ -60,7 +60,7 @@ export async function changePassword(
     if (!(await verifySecret(user.passwordHash, body.currentPassword))) {
       throw badRequest(
         "WRONG_PASSWORD",
-        'That isn\'t your current password. Forgot it? Sign out, then use "Email me a sign-in link".',
+        'That isn\'t your current password. Forgot it? Sign out, then tap "Forgot your password?".',
       );
     }
   }

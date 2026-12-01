@@ -33,12 +33,14 @@ export default function ChangePassword() {
     },
   });
   const ready = next.length >= 8 && (!needsCurrent || current.length > 0);
+  // From a reset link there's no screen to go back to.
+  const done = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
     <Screen
       header={
         <GradientHeader>
-          <BackLink onPress={() => router.back()} />
+          <BackLink onPress={done} />
           <AppText variant="h1" color={colors.onGradient} accessibilityRole="header">
             Change password
           </AppText>
@@ -55,7 +57,7 @@ export default function ChangePassword() {
               ? "You're still signed in here, and your other devices were signed out. We've emailed you a note about the change."
               : "You're still signed in here, and your other devices were signed out."}
           </AppText>
-          <Button title="Done" onPress={() => router.back()} />
+          <Button title="Done" onPress={done} />
         </Card>
       ) : status.data && !status.data.hasPassword ? (
         <Card>
@@ -77,7 +79,7 @@ export default function ChangePassword() {
               />
               <AppText variant="caption" color={colors.textMuted}>
                 {
-                  'Forgot it? Sign out, tap "Forgot your password? Email me a sign-in link", and come back here within 15 minutes of signing in from that link: you won\'t need the old one.'
+                  'Forgot it? Sign out and tap "Forgot your password?" on the sign-in screen. The emailed link brings you back here without needing the old one.'
                 }
               </AppText>
             </>

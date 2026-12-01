@@ -59,7 +59,8 @@
 - **Job board:** `OPEN` chores create occurrences with `board: OPEN` and no assignee. `claim` / `release` go through `transition()` like any action; never change `board` or assignees for them anywhere else. Unclaimed jobs expire (`expireOpenInstance`), they don't go late.
 - **Web tokens:** requests from the web app send `X-Trevana-Client: web`. Routes that issue tokens pass them through `deliverTokens()` (`plugins/webSession.ts`), which turns the refresh token into the cookie; refresh and logout read it with `presentedRefreshToken()`. The web app never stores a token in `localStorage` (`persistable()` in `auth/session.ts`). Services return `IssuedAuth`/`IssuedTokens` (always with the refresh token); only the route decides where it goes.
 - **One-tap links:** every link in an email or text is a `MessageLink` made with `createLink()` (`modules/auth/links.ts`): a hashed, single-use, expiring token for one user and one allowed app path (`isLinkPath`, `packages/domain/src/links.ts`), never a raw URL. The web app's `app/go/[token].tsx` POSTs it to `/v1/auth/link` (never a GET, so email scanners can't use links up). A link sent by email also confirms that address (`User.emailVerifiedAt`); daily emails go only to confirmed addresses.
-- **Changing a password:** `GET`/`POST /v1/auth/password` (`modules/auth/password.ts`), under `/auth` so the web app's sign-in cookie identifies the session. The current password is required, except within 15 minutes of a session started from an emailed link (`RefreshToken.linkSignInAt`, carried through refreshes; `canSkipCurrentPassword` and `PASSWORD_RESET_PURPOSES` in `packages/domain/src/links.ts`); that's the forgot-password path. A change signs out every other session, cancels unused emailed links, keeps this session, and emails a notice to a confirmed address. The app shows the current-password field from the API's `needsCurrentPassword`.
+- **Changing a password:** `GET`/`POST /v1/auth/password` (`modules/auth/password.ts`), under `/auth` so the web app's sign-in cookie identifies the session. The current password is required, except within 15 minutes of a session started from an emailed link (`RefreshToken.linkSignInAt`, carried through refreshes; `canSkipCurrentPassword` and `PASSWORD_RESET_PURPOSES` in `packages/domain/src/links.ts`); that's the forgot-password path: "Forgot your password?" on the sign-in screen (`POST /v1/auth/password-reset`, always 202) emails a `PASSWORD_RESET` link that opens `/password` directly. A change signs out every other session, cancels unused emailed links, keeps this session, and emails a notice to a confirmed address. The app shows the current-password field from the API's `needsCurrentPassword`.
+- **App feedback:** Me > Send feedback (`POST /v1/feedback`, `modules/feedback`). Saved first (`Feedback`), then emailed to `FEEDBACK_TO` with Reply-To the sender; still saved if email is off or fails. Signed-in people with an email only (not kid profiles), 10 a day each. Kinds and limits in `packages/domain/src/feedback.ts`.
 - **Email:** sent only through `Deps.email` (`lib/email`: Resend in production; the in-memory outbox in development, readable at `GET /v1/dev/outbox`, and in tests as `t.email` with `t.lastLinkToken(to)`). Wording and HTML live in `packages/domain/src/emails.ts`, with inserted text escaped.
 - **The public demo:** "The Riveras" (`modules/demo`), built by `resetDemo()` through the real services, at API start-up if missing and nightly (with the cleanup job). Demo users have `User.isDemo`; the authenticate hook refuses every change they make (`DEMO_READ_ONLY`) except switching person and marking the inbox read. Demo addresses aren't confirmed, so nothing is emailed. Deleting a family needs the order `resetDemo` uses (chores, ledger, redemptions, then the family), because several rows point at memberships without cascading.
 - **Error tracking:** only through `reportError()` (`lib/errorTracking.ts`, Sentry when `SENTRY_DSN` is set): unexpected 500s (from the error handler) and failed jobs, tagged with the route pattern or job name. Never send full URLs (they can hold tokens), request bodies, or personal data.
@@ -78,7 +79,7 @@
 
 ```
 apps/web            the web app (Expo Router + react-native-web, static build)
-  app/              routes: go/[token] (one-tap links); (auth) sign-in, sign-up, email-link, pair, claim; (app) onboarding (4-step setup), who, password,
+  app/              routes: go/[token] (one-tap links); (auth) sign-in, sign-up, email-link, forgot-password, pair, claim; (app) onboarding (4-step setup), who, password, feedback,
                     chore/[id], chore-edit/[id] ("new" creates), starter*, pro*, rewards,
                     rewards-settings*;
                     (tabs) Today, Review*, Chores*, Family, Me
@@ -108,7 +109,7 @@ apps/api            Fastify API + background jobs
                     portal, webhook, refresh, gifts),
                     uploads (photo upload forms, attach checks),
                     rewards (ledger, payouts, catalog, redemptions, job board listing),
-                    progress (XP, levels, streaks, badges, family goal),
+                    progress (XP, levels, streaks, badges, family goal), feedback,
                     notifications (notify, inbox, settings, push subscriptions, unsubscribe;
                     hooks.ts maps events)
   src/lib/storage/  PhotoStorage interface + S3 adapter (s3.test.ts runs against local storage)

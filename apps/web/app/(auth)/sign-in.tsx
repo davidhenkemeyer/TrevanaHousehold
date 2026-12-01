@@ -69,11 +69,18 @@ export default function SignIn() {
       </Card>
       <View style={{ gap: spacing.md, alignItems: "center" }}>
         {features.email && (
-          <Link href="/email-link">
-            <AppText variant="bodyStrong" color={colors.primary}>
-              Forgot your password? Email me a sign-in link
-            </AppText>
-          </Link>
+          <>
+            <Link href="/forgot-password">
+              <AppText variant="bodyStrong" color={colors.primary}>
+                Forgot your password?
+              </AppText>
+            </Link>
+            <Link href="/email-link">
+              <AppText variant="bodyStrong" color={colors.primary}>
+                Email me a sign-in link instead
+              </AppText>
+            </Link>
+          </>
         )}
         <Link href="/sign-up" style={{ color: colors.primary }}>
           <AppText variant="bodyStrong" color={colors.primary}>

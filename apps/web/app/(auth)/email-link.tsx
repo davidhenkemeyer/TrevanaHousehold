@@ -1,6 +1,6 @@
 /**
  * "Email me a sign-in link": sign in without a password, which is easiest on
- * a phone (and doubles as "forgot my password"). The API answers the same
+ * a phone. ("Forgot your password?" has its own screen, forgot-password.) The API answers the same
  * whether or not the email has an account, and so does this screen.
  */
 import { useMutation } from "@tanstack/react-query";
@@ -27,7 +27,7 @@ export default function EmailLink() {
               Check your email
             </AppText>
             <AppText color={colors.textMuted}>
-              {`If ${email.trim()} has a Trevana account, a sign-in link is on its way. It works once, for 15 minutes. Open it on this device to sign in here. Forgot your password? Once you're in, set a new one from Me, Change password.`}
+              {`If ${email.trim()} has a Trevana account, a sign-in link is on its way. It works once, for 15 minutes. Open it on this device to sign in here.`}
             </AppText>
             <Button title="Send another" variant="ghost" onPress={() => send.reset()} />
           </>

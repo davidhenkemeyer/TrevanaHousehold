@@ -1,3 +1,4 @@
+import { FEEDBACK_KINDS, FEEDBACK_MAX_LENGTH } from "@trevana/domain";
 import { z } from "zod";
 import {
   avatarColorSchema,
@@ -125,3 +126,14 @@ export const changePasswordBodySchema = z.strictObject({
   refreshToken: refreshBodySchema.shape.refreshToken,
 });
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
+
+/** POST /v1/feedback (Me > Send feedback). */
+export const sendFeedbackBodySchema = z.strictObject({
+  kind: z.enum(FEEDBACK_KINDS),
+  message: z.string().trim().min(1, "Write a message first").max(FEEDBACK_MAX_LENGTH),
+});
+export type SendFeedbackBody = z.infer<typeof sendFeedbackBodySchema>;
+
+/** "sent": emailed to the team; "saved": kept, but email isn't available right now. */
+export const sendFeedbackResponseSchema = z.object({ status: z.enum(["sent", "saved"]) });
+export type SendFeedbackResponse = z.infer<typeof sendFeedbackResponseSchema>;
