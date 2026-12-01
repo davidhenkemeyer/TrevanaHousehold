@@ -28,3 +28,4 @@ prod.env
 .DS_Store
 Thumbs.db
 *.log
+.neon

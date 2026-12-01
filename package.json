@@ -29,5 +29,9 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "8.72.1",
     "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11"
   }
 }
