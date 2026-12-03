@@ -1,6 +1,6 @@
 # Trevana Team: design
 
-Status: design, not started. Written December 2026. Trevana Team is the second app in the suite (see [trevana-suite.md](trevana-suite.md)).
+Status: in progress (stages 1–3 built). Designed December 2026. Trevana Team is the second app in the suite (see [trevana-suite.md](trevana-suite.md)).
 
 Store title: "Trevana Team: Tasks & Sprints". Tagline: "Precision Execution for Modern Teams."
 
@@ -122,43 +122,51 @@ The Branding Suite's rules apply, adapted for work:
 - **An API and webhooks.**
 - **Integrations:** Zapier, GitHub, and Jira import.
 
-## Plans and pricing (a placeholder to check against competitors before launch)
+## Plans and pricing (decided December 2026)
 
-- **Free:** up to 5 people, one team, routines, review, the digest, and 30 days of history.
-- **Pro (per person, per month):** unlimited people and teams, Sprints, workload and time off, guests, Slack and Teams, full history, starter templates.
-- **Business (later):** single sign-on, audit log, admin controls, and priority support.
-- **The trial:** 30 days of Pro, no card needed, like Family.
-- **Pricing is per seat,** billed to the workspace through Stripe, with the same billing module as Family (one Stripe customer per workspace).
+**Competitor list prices, per person per month, billed yearly** (from third-party pricing roundups checked in late 2026; the vendors' own pages are the authority):
 
-## Architecture: building on the Trevana Engine
+| Product    | Plan                   | Price                         | Notes                                 |
+| ---------- | ---------------------- | ----------------------------- | ------------------------------------- |
+| Trello     | Standard / Premium     | $5 / $10                      |                                       |
+| ClickUp    | Unlimited / Business   | $7 / $12 (new plans $9 / $17) | restructuring its plans in late 2026  |
+| monday.com | Basic / Standard / Pro | $9 / $12 / $19                | 3-seat minimum, seats sold in buckets |
+| Jira       | Standard               | about $9.70                   | free up to 10 users                   |
+| Notion     | Plus / Business        | $10 / $20                     |                                       |
+| Linear     | Basic / Business       | $10 / $16                     |                                       |
+| Asana      | Starter / Advanced     | $10.99 / $24.99               | 2-seat minimum                        |
+| Basecamp   | Pro                    | $79 a month, flat             | not per seat                          |
 
-The suite notes say to extract shared code when a second app needs it. Trevana Team is that trigger.
+**Decision:**
 
-**What moves into shared packages:**
+- **Free:** up to 5 people (pending invitations count) and 1 team, with the whole base (tasks, routines, review, the digest, time tracking) and 30 days of history.
+- **Pro: $6 per person per month billed yearly, $8 billed monthly.** No seat minimum. Any number of people and teams, Sprints, workload and time off, full history.
+- **The trial:** every workspace starts with 30 days of Pro, no card needed (like Family).
+- **Business (later):** single sign-on, audit log, admin controls, priority support.
 
-| Package                              | From Family                                                                                                                                                |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@trevana/core` (pure, no I/O)       | `calendar`, `timezone`, `recurrence`, `describe`, `schedule` (capacity), `assignment`, `lateness`, `instanceWindow`, `stateMachine` (generalized), `links` |
-| `@trevana/server` (Fastify + Prisma) | auth (sessions, one-tap links, password), notifications (notify, digest jobs, email, Web Push, ntfy), uploads, billing (Stripe, gifts), errors, feedback   |
-| `@trevana/tokens` (already shared)   | a Team theme: same structure, a different accent palette (calmer, more neutral)                                                                            |
-| `@trevana/ui` (new)                  | the shared building blocks from `apps/web/src/components`                                                                                                  |
+Why $6: below Asana, monday, Notion, and Linear, and level with ClickUp's yearly price. Small office teams compare on price, and the free tier covers a 5-person office outright. Recurring routines, capacity planning, and review, which competitors charge more for or don't have, are already in.
 
-**What stays app-specific:**
+Billing is per seat through Stripe, one Stripe customer per workspace, reusing Family's billing module.
 
-- **Family:** chores, rewards, XP, badges, PINs and pairing, starter chores.
-- **Team:** workspaces, projects, workflows, sprints, dependencies, comments.
+## Architecture (as built)
 
-**Deployment:**
+**One login from day one, products kept apart.** One Trevana account (email and password) works in both apps; someone can use Family only, Team only, or both. Everything else is separate.
 
-- **One monorepo:** `apps/team-web` and `apps/team-api`.
-- **Separate databases:** a second database in the same Neon project, and a second Fly app.
-- **Shared, not merged:** the two apps share code, not data. One Trevana login across apps can come later, through the shared auth package.
-- **Self-hosting** works the same way: a compose file per app.
+- **One API and one database,** with Team in its own module and tables:
+  - Routes live under `/v1/team` (`apps/api/src/modules/team`).
+  - Team's tables point at the shared `User` and never at Family tables.
+  - Why not a second API: the sign-in cookie lives on `api.trevana.app`. With one API, both apps share it, and signing in to one signs you in to the other in that browser, with no separate identity service to run.
+- **Shared sign-in, safely:**
+  - The Team app adopts the cookie when it has no session of its own.
+  - Refreshes that race between two apps or tabs get a 30-second grace period instead of being treated as token theft.
+- **Separate rules and contracts:**
+  - `@trevana/team-domain` (roles, the task state machine, plans, time tracking, emails) and `@trevana/team-contracts`.
+  - Team reuses Family's pure helpers from `@trevana/domain` (calendar, time zones, recurrence, scheduling).
+- **Separate web app:** `apps/team-web` at `team.trevana.app`, with the Team theme.
+- **Shared UI:** `@trevana/ui` holds the components, the API client, and the session manager, moved out of Family. Each app gives the components its theme at build time (`@trevana/app-theme`).
+- **Kept apart in code:** Team never imports Family modules, and Family never imports Team modules. Both may use `lib/*` and the account modules.
 
-**How the extraction goes:**
-
-- **Behaviour doesn't change:** Family must behave identically before and after. Move one package at a time, keep Family's 700+ tests green at every step, and only then start Team features.
-- **The state machine is the one real generalization:** Family's chore statuses map to Team's workflow. Columns are configurable labels over a small fixed set of states (open, in progress, in review, done, declined), so the review rules stay in one place.
+The state machine is Team's own: OPEN, IN_PROGRESS, IN_REVIEW, DONE, and CANCELED. A task with a reviewer goes to review when done, unless the reviewer did it. Sending work back needs a note, which also becomes a comment. Every status change goes through `transitionTask()`, with version checks and an audit event.
 
 ## Screens (web app and PWA, like Family)
 
@@ -177,20 +185,44 @@ The suite notes say to extract shared code when a second app needs it. Trevana T
 
 ## Rollout
 
-1. **Engine extraction:** shared packages, with Family unchanged and all tests green.
-2. **The Team base:**
-   - Workspaces, teams, and roles.
-   - Tasks, board and list views, routines with capacity assignment.
-   - Review, the digest, and comments.
-3. **Workload and time off; projects and dependencies; starter templates.**
-4. **The Sprints layer:** backlog, sprints, estimates, burndown and velocity, retro.
-5. **Slack and Teams, email-to-task, calendar feed; Stripe per-seat billing.**
-6. **Beta with 3–5 real teams** (an agency, a clinic, an ops team), then a public launch.
+1. ✅ **Shared foundations:** `@trevana/ui` moved out of Family (Family unchanged, all its tests passing); `team-domain` and `team-contracts`.
+2. ✅ **Team core (API):**
+   - Workspaces: a General team and a 30-day trial.
+   - Members and roles: a workspace keeps an admin.
+   - Teams, and emailed invitations.
+   - Tasks: numbers, assignees, a reviewer, a checklist, and comments.
+   - Actions, Today, and time tracking with an off switch.
+3. ✅ **The Team web app:**
+   - Sign in and up, invitations (`/join/<token>`), and the welcome screen.
+   - Today, Board, People, and Settings.
+   - Task detail and editing.
+   - A Playwright test covers sign-up through approval and the shared sign-in.
+4. **Routines, capacity, and the digest:**
+   - Recurring routines planned by capacity, time off, and the workload view.
+   - The review queue with bulk approve.
+   - The daily digest email and Web Push.
+   - Starter routines for office operations.
+5. **Projects and dependencies** (time tracking is already in).
+6. **The Sprints layer:** backlog, sprints, estimates, burndown and velocity, retro.
+7. **Plans and billing:** Stripe per-seat Checkout and portal, seat sync, gift codes.
+8. **Launch:**
+   - The Cloudflare Pages project and DNS for `team.trevana.app`.
+   - Deploys for both web apps, a demo workspace, and docs.
+   - Then a beta with a few office teams.
 
-## Open questions for the owner
+## Decisions from the owner (December 2026)
 
-1. Which first market to talk to: agencies, clinics or salons, property management, or office operations?
-2. Should Trevana Family and Team share one login from day one, or later?
-3. A time-tracking field, actual hours logged against estimates: yes or no? It's useful for agencies, but it can feel like surveillance.
-4. Guests (clients) seeing shared projects: at launch, or later?
-5. A pricing check: compare per-seat prices of the closest competitors before setting Pro's price.
+1. **First market:** office operations.
+2. **Login:** one login from day one, with the products kept as separate as possible.
+3. **Time tracking:** in, with an admin switch to turn it off (entries are kept).
+4. **Guests (clients on shared projects):** later.
+5. **Pricing:** Free up to 5 people; Pro $6 yearly or $8 monthly per person (above).
+
+## To do (later)
+
+- **Guests:** clients or contractors who see only the projects shared with them.
+- **Slack and Microsoft Teams:** the digest, mentions, and approve buttons in the message.
+- **Sign-in:** single sign-on (Google, Microsoft), and the Business tier.
+- **Forgot your password, inside Team:** emailed links point at the Family app today. They should open `team.trevana.app` with Team branding.
+- **Wider pages on desktop:** the board's columns are narrow, because pages keep a phone-width column.
+- **An app icon of Team's own:** it uses Family's icon for now.

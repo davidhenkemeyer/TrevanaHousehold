@@ -4,6 +4,8 @@
 
 **Trevana Family** ("Building Habits, Together.") is a family chore and habit app: recurring tasks, assignments, review, and completion history. It's the first app of the **Trevana suite** (with Trevana Team and Trevana Focus), which will share a common core, the Trevana Engine. See [docs/trevana-suite.md](docs/trevana-suite.md). Packages use the `@trevana/*` npm scope. The domain is `trevana.app` (web app at `trevana.app`, API at `api.trevana.app`).
 
+**Trevana Team** (office teams: recurring work, tasks, review, optional sprints) is being built alongside it in this repo: `apps/team-web` at `team.trevana.app`, on the same API and account (one login for both apps). Design, decisions, and progress: [docs/trevana-team.md](docs/trevana-team.md).
+
 **It ships as a web app only** (decided November 2026; see the plan's Step 13): an installable PWA, with no iOS or Android store apps. A daily email (free) or text (Pro) with a one-tap sign-in link brings people into the web app, and Web Push covers instant alerts. Subscriptions are sold with Stripe.
 
 ## Core Requirements for Claude
@@ -28,7 +30,7 @@
 ## Tech stack (decided)
 
 - **Monorepo:** pnpm workspaces + Turborepo. Node >= 24 (dev machine runs Node 26).
-- **App:** Expo Router + react-native-web, built as a static single-page web app (`apps/web`, `export:web`). Only the web platform is supported; don't add native-only modules.
+- **App:** Expo Router + react-native-web, built as a static single-page web app (`apps/web`, `export:web`; Team's is `apps/team-web`). Only the web platform is supported; don't add native-only modules. Shared components, the HTTP client, and the session manager live in `packages/ui` (`@trevana/ui`; `@trevana/ui/client` is the part without React Native, for pure code and tests).
 - **API:** Node + Fastify 5 + Zod 4 via `fastify-type-provider-zod`. Request/response schemas live in `packages/contracts`. (ts-rest was dropped: unmaintained, Zod 3 only.)
 - **DB:** PostgreSQL 16 via Prisma 7 (driver adapter `@prisma/adapter-pg`, config in `apps/api/prisma.config.ts`). Jobs via pg-boss (Step 4).
 - **Auth:** argon2id password/PIN hashes (`@node-rs/argon2`), 15-min HS256 access JWTs (`jose`), rotating single-use refresh tokens stored as SHA-256 hashes. The web app gets its refresh token as an httpOnly cookie (`trevana_rt`, path `/v1/auth`) instead of in JSON.
@@ -73,20 +75,37 @@
 - **Production config:** `loadConfig()` refuses development secrets and non-https origins or photo URLs when `NODE_ENV=production`. A new required production setting belongs in `productionProblems()` and `.env.production.example`.
 - **Never update a chore instance's `status` directly.** Use `transition()` in `modules/instances/transitions.ts`: it applies the domain rules, rejects stale concurrent updates, writes the audit event, and releases rewards.
 - Planning (`modules/instances/generate.ts`) is idempotent. After anything that changes who should get what, call `replanUntouched()`; it only replaces occurrences nobody has touched.
+- **Shared UI theming:** components in `packages/ui` import `@trevana/app-theme`, which each app maps to its own `src/theme.ts` (`metro.config.js`, `tsconfig.json` paths, `vitest.config.ts` alias). It must export `appName`, `theme`, `colors`, `typography`, `spacing`, `radii`, `shadows`, `interaction`, and `cardShadow`. Theming is a build-time choice, so styles created when a file loads are already right.
+- **Refresh races:** a refresh token rotated in the last 30 seconds, whose replacement is still in use, gets a sibling pair instead of triggering reuse detection (`REFRESH_RACE_GRACE_MS`, `modules/auth/sessions.ts`): two tabs, or Family and Team sharing the cookie. Logged-out tokens and sessions ended on purpose are never revived.
+- **Trevana Team (separate product, shared account):**
+  - Rules live only in `packages/team-domain` (roles, the task state machine, plans, time tracking, emails; pure, `now` passed in). Schemas live in `packages/team-contracts`. Routes are under `/v1/team` in `apps/api/src/modules/team`.
+  - Team tables (`Workspace`, `WorkspaceMember`, `Team`, `TeamMember`, `WorkspaceInvite`, `Task`, `TaskAssignee`, `TaskComment`, `TaskEvent`, `TimeEntry`) point at `User`, never at Family tables. Team code never imports Family modules, and Family code never imports Team modules (both may use `lib/*` and the auth modules).
+  - Access: `requireWorkspaceMember` / `requireWorkspaceManager` / `requireWorkspaceAdmin` (`modules/team/access.ts`). Non-members get 404 (`WORKSPACE_NOT_FOUND`). A workspace always keeps an admin (`LAST_ADMIN`).
+  - **Never update a task's `status` directly.** Use `transitionTask()` (`modules/team/transitions.ts`): it applies the domain machine, checks the version (`STALE_TASK`), assigns whoever takes unassigned work, writes the `TaskEvent`, and turns a send-back note into a comment.
+  - Team rows become responses only through `modules/team/views.ts`. Time entries: each person sees only their own, plus every task's total. With `Workspace.timeTracking` off, totals hide and new entries are refused (`TIME_TRACKING_OFF`), and logged time is kept.
+  - Plans: Free (5 people, pending invites count; 1 team; 30 days of history) and Pro (a 30-day trial; Stripe per seat later), in `team-domain/src/plans.ts`, enforced only in `modules/team/plans.ts`.
+  - Invitations email `TEAM_APP_URL/join/<token>` (hash stored). Accepting needs the invited address. `TEAM_APP_URL` defaults to `team.` plus APP_URL's host (`:8082` on localhost).
+  - No per-person productivity rankings anywhere.
+  - The Team web app adopts the shared sign-in cookie when it has no session of its own (`AppProvider`).
+  - Tests: `modules/team/team.test.ts`; e2e: `pnpm --filter @trevana/team-web e2e`.
 - Inside a Prisma transaction, run queries one at a time (no `Promise.all` on `tx`): a transaction has one connection. Prisma 7 itself still triggers a `pg` "client.query() while executing" deprecation warning internally; it's harmless on pg 8.
 
 ## Layout
 
 ```
+apps/team-web       Trevana Team's web app (team.trevana.app): app/ (auth) sign-in, sign-up; join/[token];
+                    (app) welcome, task/new, task/[id]; (tabs) Today, Board, People, Settings
+packages/ui         shared app kit: components, HTTP client, session manager (source, bundled by each app)
+packages/team-domain, packages/team-contracts   Team's rules and API schemas
 apps/web            the web app (Expo Router + react-native-web, static build)
   app/              routes: go/[token] (one-tap links); (auth) sign-in, sign-up, email-link, forgot-password, pair, claim; (app) onboarding (4-step setup), who, password, feedback,
                     chore/[id], chore-edit/[id] ("new" creates), starter*, pro*, rewards,
                     rewards-settings*;
                     (tabs) Today, Review*, Chores*, Family, Me
                     (* parents only)
-  src/api/          typed HTTP client + one function per endpoint
-  src/auth/         session manager (single-flight refresh), token storage
-  src/components/   Trevana UI building blocks (ui.tsx, forms.tsx, brand.tsx, PinPad, Celebration)
+  src/api/          one function per endpoint (the HTTP client is in packages/ui)
+  src/auth/         this app's session storage and device mode (the session manager is in packages/ui)
+  (components)      the UI building blocks are in packages/ui (ui.tsx, forms.tsx, brand.tsx, PinPad, Celebration)
   src/features/     screen logic; the pure parts are unit-tested (today/sections, chores/form,
                     review/queue, week/week, photos/pins + upload, rewards/format,
                     progress/celebrate, notifications/settings, starter/selection, setup/flow,
@@ -150,6 +169,7 @@ deploy/selfhost/    self-hosting: docker-compose.yml, web.Dockerfile (Caddy), Ca
 - `pnpm --filter @trevana/api worker`: run jobs in a separate process (then set `RUN_JOBS=false` on the API)
 - `pnpm --filter @trevana/web dev`: the web app's dev server, in a browser
 - `pnpm --filter @trevana/web export:web` then `pnpm --filter @trevana/web serve`: the static web build on :8081, served like production (SPA fallback for deep links such as `/go/<token>`, plus `_headers`)
+- `pnpm --filter @trevana/team-web dev` (port 8082), `export:web`, `serve` (:8082), `e2e` (needs the API on :3000 in development and the served Team app): the Trevana Team web app
 - `pnpm --filter @trevana/web e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
 - `pnpm --filter @trevana/web icons`: re-export the icon PNGs and the web app manifest after editing `assets/brand` or the palette
 - Single package: `pnpm --filter @trevana/domain test`
