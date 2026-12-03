@@ -60,7 +60,9 @@ describe("web sessions (refresh token in an httpOnly cookie)", () => {
     const second = cookieFrom(refreshed)!.value;
     expect(second).not.toBe(first);
 
-    // The old one is spent (and reusing it ends every session, as for native).
+    // The old one is spent: reusing it after the 30-second grace period for
+    // racing tabs ends every session, as for native.
+    t.advance(31_000);
     const reused = await t.app.inject({
       method: "POST",
       url: "/v1/auth/refresh",

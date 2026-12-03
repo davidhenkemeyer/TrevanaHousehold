@@ -112,9 +112,33 @@ describe("auth", () => {
       expect((await refresh(next.refreshToken)).statusCode).toBe(200);
     });
 
+    it("give two refreshes that race (two tabs, or Family and Team) each a working pair", async () => {
+      const mom = await t.signup();
+      const winner = (await refresh(mom.tokens.refreshToken)).json<IssuedTokens>();
+      // Moments later, the other app sends the same (now rotated) token.
+      t.advance(5_000);
+      const racer = await refresh(mom.tokens.refreshToken);
+      expect(racer.statusCode).toBe(200);
+      const sibling = racer.json<IssuedTokens>();
+      expect(sibling.refreshToken).not.toBe(winner.refreshToken);
+      // Nobody was signed out.
+      expect((await refresh(winner.refreshToken)).statusCode).toBe(200);
+      expect((await refresh(sibling.refreshToken)).statusCode).toBe(200);
+    });
+
+    it("never revive a session that was logged out, even within the grace period", async () => {
+      const mom = await t.signup();
+      const body = { refreshToken: mom.tokens.refreshToken };
+      await t.request("POST", "/v1/auth/logout", { body });
+      t.advance(1_000);
+      expect((await refresh(mom.tokens.refreshToken)).statusCode).toBe(401);
+    });
+
     it("revoke every session when a used token is replayed", async () => {
       const mom = await t.signup();
       const next = (await refresh(mom.tokens.refreshToken)).json<IssuedTokens>();
+      // After the 30-second grace period for racing tabs.
+      t.advance(31_000);
 
       // Someone replays the original (stolen) token...
       const replay = await refresh(mom.tokens.refreshToken);

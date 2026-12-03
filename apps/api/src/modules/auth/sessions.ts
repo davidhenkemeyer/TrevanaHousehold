@@ -5,6 +5,12 @@
  * issues a new one. If an already-used token shows up again, someone else has
  * a copy, so every session of that user is revoked (refresh-token reuse
  * detection, per OAuth 2.0 security best practice).
+ *
+ * One exception, a short grace period: a token that was rotated in the last
+ * 30 seconds, whose replacement is still in use, gets a fresh pair of its own
+ * instead. That's two of the person's own tabs (or Trevana Family and Trevana
+ * Team, which share the sign-in cookie) refreshing at the same moment, not
+ * theft; treating it as theft would sign them out everywhere.
  */
 import type { AuthResponse, Tokens } from "@trevana/contracts";
 import type { Deps } from "../../deps.js";
@@ -12,6 +18,8 @@ import { unauthorized } from "../../errors.js";
 import { randomToken, sha256 } from "../../lib/secrets.js";
 
 const MS_PER_DAY = 86_400_000;
+/** How long a just-rotated refresh token may still be used by a racing request. */
+export const REFRESH_RACE_GRACE_MS = 30_000;
 
 /**
  * Tokens as issued, always with the refresh token. The route decides how it
@@ -95,6 +103,7 @@ export async function rotateSession(deps: Deps, refreshToken: string): Promise<I
   if (!existing) throw invalidRefresh();
 
   if (existing.revokedAt) {
+    if (await isRefreshRace(deps, existing, now)) return siblingTokens(deps, existing, now);
     await revokeAllSessions(deps, existing.userId);
     throw invalidRefresh();
   }
@@ -113,10 +122,38 @@ export async function rotateSession(deps: Deps, refreshToken: string): Promise<I
     return next;
   });
   if (!fresh) {
+    // Lost a race with another request using the same token.
+    const raced = await deps.db.refreshToken.findUniqueOrThrow({ where: { id: existing.id } });
+    if (await isRefreshRace(deps, raced, now)) return siblingTokens(deps, raced, now);
     await revokeAllSessions(deps, existing.userId);
     throw invalidRefresh();
   }
   return toTokens(deps, existing.userId, now, fresh);
+}
+
+interface RotatedToken {
+  userId: string;
+  revokedAt: Date | null;
+  replacedById: string | null;
+  linkSignInAt: Date | null;
+}
+
+/**
+ * Benign reuse: rotated (not logged out or revoked) moments ago, and its
+ * replacement is still alive or was itself rotated. A password change or
+ * "sign out everywhere" revokes the replacement too, so this never revives a
+ * session that was ended on purpose.
+ */
+async function isRefreshRace(deps: Deps, token: RotatedToken, now: Date): Promise<boolean> {
+  if (!token.revokedAt || !token.replacedById) return false;
+  if (now.getTime() - token.revokedAt.getTime() > REFRESH_RACE_GRACE_MS) return false;
+  const next = await deps.db.refreshToken.findUnique({ where: { id: token.replacedById } });
+  return next !== null && (next.revokedAt === null || next.replacedById !== null);
+}
+
+async function siblingTokens(deps: Deps, token: RotatedToken, now: Date): Promise<IssuedTokens> {
+  const refresh = await createRefreshToken(deps, deps.db, token.userId, now, token.linkSignInAt);
+  return toTokens(deps, token.userId, now, refresh);
 }
 
 /** Ends one session. Unknown or already-revoked tokens are ignored (logout is idempotent). */
