@@ -118,6 +118,11 @@ export default function Settings() {
           <AppText variant="bodyStrong">{session?.user.displayName}</AppText>
           <AppText color={colors.textMuted}>{session?.user.email ?? ""}</AppText>
         </Card>
+        <Button
+          title="Change password"
+          variant="secondary"
+          onPress={() => router.push("/password")}
+        />
         <Button title="Sign out" variant="ghost" onPress={() => void signOut()} />
       </Section>
     </Screen>

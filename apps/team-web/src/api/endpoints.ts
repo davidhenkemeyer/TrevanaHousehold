@@ -3,7 +3,16 @@
  * routes (/v1/auth, /v1/me) and Team's own (/v1/team). Types come from the
  * contracts packages, so an API change shows up here as a type error.
  */
-import type { AuthResponse, LoginBody, MeResponse, SignupBody, Tokens } from "@trevana/contracts";
+import type {
+  AuthResponse,
+  ChangePasswordBody,
+  LoginBody,
+  MeResponse,
+  PasswordStatus,
+  RedeemLinkResponse,
+  SignupBody,
+  Tokens,
+} from "@trevana/contracts";
 import type {
   AcceptWorkspaceInviteResponse,
   CreateCommentBody,
@@ -57,6 +66,21 @@ export function createApi(http: HttpClient) {
         auth: false,
       }),
     me: () => http.request<MeResponse>("GET", "/v1/me"),
+    // "Forgot your password?": the email names Trevana Team and its link opens this app.
+    requestPasswordReset: (email: string) =>
+      http.request<void>(
+        "POST",
+        "/v1/auth/password-reset",
+        { email, app: "team" },
+        { auth: false },
+      ),
+    passwordStatus: () => http.request<PasswordStatus>("GET", "/v1/auth/password"),
+    changePassword: (body: Omit<ChangePasswordBody, "app">) =>
+      http.request<{ emailed: boolean }>("POST", "/v1/auth/password", { ...body, app: "team" }),
+    // One-tap links (/go/<token>). Sends the access token when there is one,
+    // so a used link opened by the same person still opens its page.
+    redeemLink: (token: string) =>
+      http.request<RedeemLinkResponse>("POST", "/v1/auth/link", { token }),
 
     // Workspaces
     myWorkspaces: () => http.request<MyWorkspaces>("GET", "/v1/team/workspaces"),

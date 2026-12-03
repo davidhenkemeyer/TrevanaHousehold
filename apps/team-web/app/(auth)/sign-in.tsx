@@ -60,6 +60,11 @@ export default function SignIn() {
         />
       </Card>
       <View style={{ gap: spacing.md, alignItems: "center" }}>
+        <Link href="/forgot-password">
+          <AppText variant="bodyStrong" color={colors.primary}>
+            Forgot your password?
+          </AppText>
+        </Link>
         <Link href="/sign-up">
           <AppText variant="bodyStrong" color={colors.primary}>
             New here? Start a free workspace

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Trevana Team app icon</title>
+  <!--
+    Master icon (full-bleed square): app stores and Android apply their own
+    corner mask, so this file must NOT be rounded.
+      Background: 135° linear gradient, Deep Slate #1E293B → Electric Indigo #4F46E5
+      Mark: the Trevana "T" as a task board: the crossbar is the board's top,
+        the stem is the middle column, and the done column is Cyan #06B6D4
+        with a check
+      Safe zone: 64 px padding on a 512 canvas (all artwork within 136–380)
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1E293B" />
+      <stop offset="1" stop-color="#4F46E5" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)" />
+  <g id="mark">
+    <!-- Board crossbar: the T's top -->
+    <rect x="136" y="136" width="240" height="44" rx="12" fill="#FFFFFF" />
+    <!-- Three columns: to do (faint), in progress (the T's stem), done (cyan) -->
+    <rect x="136" y="204" width="64" height="124" rx="12" fill="#FFFFFF" fill-opacity="0.38" />
+    <rect x="224" y="204" width="64" height="172" rx="12" fill="#FFFFFF" />
+    <rect x="312" y="204" width="64" height="76" rx="12" fill="#06B6D4" />
+    <!-- Done check -->
+    <circle cx="344" cy="340" r="40" fill="#06B6D4" />
+    <path d="M325 341 L339 355 L364 327" fill="none" stroke="#FFFFFF" stroke-width="12"
+      stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

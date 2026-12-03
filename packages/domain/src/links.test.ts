@@ -121,6 +121,26 @@ describe("password reset links", () => {
     expect(email.text).toContain("next 15 minutes");
     expect(email.text).toContain("your password stays the same");
     expect(email.html).toContain('href="https://trevana.app/go/abc"');
+    expect(email.html).toContain("Trevana Family");
+  });
+
+  it("name the app they were asked from (Team)", () => {
+    const reset = passwordResetEmail({
+      name: "Dana",
+      url: "https://team.trevana.app/go/abc",
+      minutes: 15,
+      app: "team",
+    });
+    expect(reset.text).toContain("in Trevana Team");
+    expect(reset.html).toContain("Trevana Team");
+    expect(reset.html).not.toContain("Trevana Family");
+    const changed = passwordChangedEmail({
+      name: "Dana",
+      url: "https://team.trevana.app/sign-in",
+      app: "team",
+    });
+    expect(changed.text).toContain("Open Trevana Team: https://team.trevana.app/sign-in");
+    expect(changed.html).not.toContain("Trevana Family");
   });
 });
 

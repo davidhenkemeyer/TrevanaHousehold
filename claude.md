@@ -84,6 +84,7 @@
   - **Never update a task's `status` directly.** Use `transitionTask()` (`modules/team/transitions.ts`): it applies the domain machine, checks the version (`STALE_TASK`), assigns whoever takes unassigned work, writes the `TaskEvent`, and turns a send-back note into a comment.
   - Team rows become responses only through `modules/team/views.ts`. Time entries: each person sees only their own, plus every task's total. With `Workspace.timeTracking` off, totals hide and new entries are refused (`TIME_TRACKING_OFF`), and logged time is kept.
   - Plans: Free (5 people, pending invites count; 1 team; 30 days of history) and Pro (a 30-day trial; Stripe per seat later), in `team-domain/src/plans.ts`, enforced only in `modules/team/plans.ts`.
+  - Account emails name the app they came from: `POST /v1/auth/password-reset` and `POST /v1/auth/password` take `app: "family" | "team"` (Family by default), and `createLink(..., { app })` / `appUrlFor()` (`modules/auth/links.ts`) point the link at that app's `/go/<token>`. Team has its own `/go`, `/forgot-password`, and `/password` pages.
   - Invitations email `TEAM_APP_URL/join/<token>` (hash stored). Accepting needs the invited address. `TEAM_APP_URL` defaults to `team.` plus APP_URL's host (`:8082` on localhost).
   - No per-person productivity rankings anywhere.
   - The Team web app adopts the shared sign-in cookie when it has no session of its own (`AppProvider`).
@@ -171,7 +172,7 @@ deploy/selfhost/    self-hosting: docker-compose.yml, web.Dockerfile (Caddy), Ca
 - `pnpm --filter @trevana/web export:web` then `pnpm --filter @trevana/web serve`: the static web build on :8081, served like production (SPA fallback for deep links such as `/go/<token>`, plus `_headers`)
 - `pnpm --filter @trevana/team-web dev` (port 8082), `export:web`, `serve` (:8082), `e2e` (needs the API on :3000 in development and the served Team app): the Trevana Team web app
 - `pnpm --filter @trevana/web e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
-- `pnpm --filter @trevana/web icons`: re-export the icon PNGs and the web app manifest after editing `assets/brand` or the palette
+- `pnpm --filter @trevana/web icons` / `pnpm --filter @trevana/team-web icons`: re-export that app's icon PNGs and web app manifest after editing `assets/brand/<app>` or the palette
 - Single package: `pnpm --filter @trevana/domain test`
 
 API tests need Postgres running. They use a separate `chores_test` database that the test setup creates and migrates automatically, and they wipe it between tests. Use the `useTestApp()` harness; it provides a controllable clock (`t.advance(ms)`). Remember that advancing past 15 minutes expires access tokens, so call `t.refresh(session)` afterwards.

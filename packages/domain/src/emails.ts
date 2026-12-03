@@ -10,6 +10,10 @@
 
 import { type DigestSummary, digestText } from "./notifications.js";
 
+/** Which Trevana app an account email is about (and whose page its link opens). */
+export type EmailApp = "family" | "team";
+const APP_NAMES: Record<EmailApp, string> = { family: "Trevana Family", team: "Trevana Team" };
+
 export interface EmailContent {
   subject: string;
   text: string;
@@ -37,7 +41,12 @@ function layout(
   paragraphs: string[],
   button: { label: string; url: string },
   footer: string,
-  extra: { list?: string[]; footerLink?: { label: string; url: string } } = {},
+  extra: {
+    list?: string[];
+    footerLink?: { label: string; url: string };
+    /** The app named at the top (Trevana Family unless said). */
+    app?: EmailApp;
+  } = {},
 ) {
   const body = paragraphs
     .map((p) => `<p style="margin:0 0 16px;line-height:1.5;color:${TEXT}">${escapeHtml(p)}</p>`)
@@ -53,7 +62,7 @@ function layout(
     : "";
   return [
     `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px">`,
-    `<p style="margin:0 0 24px;font-weight:700;font-size:18px;color:${TEXT}">Trevana Family</p>`,
+    `<p style="margin:0 0 24px;font-weight:700;font-size:18px;color:${TEXT}">${APP_NAMES[extra.app ?? "family"]}</p>`,
     body,
     list,
     `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:${BUTTON};color:#FFFFFF;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:12px">${escapeHtml(button.label)}</a></p>`,
@@ -181,18 +190,25 @@ export function verifyEmailEmail(input: { name: string; url: string }): EmailCon
 }
 
 /** After a password change: tell the person, so a change they didn't make doesn't go unnoticed. */
-export function passwordChangedEmail(input: { name: string; url: string }): EmailContent {
+export function passwordChangedEmail(input: {
+  name: string;
+  url: string;
+  /** The app the password was changed from (the account is shared). */
+  app?: EmailApp;
+}): EmailContent {
+  const app = input.app ?? "family";
   const lines = [
     `Hi ${firstName(input.name)},`,
-    "Your Trevana Family password was just changed, and your other devices were signed out.",
+    `Your Trevana password was just changed in ${APP_NAMES[app]}, and your other devices were signed out. The same password signs you in to every Trevana app.`,
     "If you did this, there's nothing else to do.",
     'If you didn\'t, open Trevana, tap "Forgot your password?" on the sign-in screen to set a new one, then reply to this email so we can help.',
   ];
   const footer = "We send this whenever your password changes.";
+  const label = `Open ${APP_NAMES[app]}`;
   return {
     subject: "Your Trevana password was changed",
-    text: `${lines.join("\n\n")}\n\nOpen Trevana: ${input.url}\n\n${footer}\n`,
-    html: layout(lines, { label: "Open Trevana", url: input.url }, footer),
+    text: `${lines.join("\n\n")}\n\n${label}: ${input.url}\n\n${footer}\n`,
+    html: layout(lines, { label, url: input.url }, footer, { app }),
   };
 }
 
@@ -201,16 +217,19 @@ export function passwordResetEmail(input: {
   name: string;
   url: string;
   minutes: number;
+  /** The app it was asked for from; the link opens that app. */
+  app?: EmailApp;
 }): EmailContent {
+  const app = input.app ?? "family";
   const lines = [
     `Hi ${firstName(input.name)},`,
-    `Here's your link to choose a new Trevana Family password. It works once, for the next ${input.minutes} minutes.`,
+    `Here's your link to choose a new Trevana password in ${APP_NAMES[app]}. It works once, for the next ${input.minutes} minutes. The new password signs you in to every Trevana app.`,
   ];
   const footer = "Didn't ask for this? You can ignore this email; your password stays the same.";
   return {
     subject: "Reset your Trevana password",
     text: `${lines.join("\n\n")}\n\nChoose a new password: ${input.url}\n\n${footer}\n`,
-    html: layout(lines, { label: "Choose a new password", url: input.url }, footer),
+    html: layout(lines, { label: "Choose a new password", url: input.url }, footer, { app }),
   };
 }
 

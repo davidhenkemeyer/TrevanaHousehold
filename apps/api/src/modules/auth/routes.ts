@@ -5,6 +5,7 @@ import {
   errorResponseSchema,
   loginBodySchema,
   meResponseSchema,
+  passwordResetBodySchema,
   passwordStatusSchema,
   redeemLinkBodySchema,
   redeemLinkResponseSchema,
@@ -132,10 +133,11 @@ export const authRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { d
     "/auth/password-reset",
     {
       config: credentialLimit,
-      schema: { body: emailLinkBodySchema, response: { 202: z.null() } },
+      schema: { body: passwordResetBodySchema, response: { 202: z.null() } },
     },
     async (request, reply) => {
-      const outcome = await links.requestPasswordReset(deps, request.body.email);
+      const { email, app } = request.body;
+      const outcome = await links.requestPasswordReset(deps, email, app);
       if (outcome === "send-failed") request.log.warn("Couldn't send a password reset email");
       return reply.status(202).send(null);
     },

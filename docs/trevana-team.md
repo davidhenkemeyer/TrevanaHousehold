@@ -218,11 +218,13 @@ The state machine is Team's own: OPEN, IN_PROGRESS, IN_REVIEW, DONE, and CANCELE
 4. **Guests (clients on shared projects):** later.
 5. **Pricing:** Free up to 5 people; Pro $6 yearly or $8 monthly per person (above).
 
+## Account emails from Team
+
+"Forgot your password?" in Team sends `app: "team"`: the reset email names Trevana Team, and its link opens `team.trevana.app/go/<token>`, which signs the person in and opens Team's Change password page. The "your password was changed" notice names the app the change was made from. The password itself is shared, so the new one works in both apps. Team's icon (the "T" as a task board, in slate, indigo, and cyan) is in `assets/brand/trevana-team`.
+
 ## To do (later)
 
 - **Guests:** clients or contractors who see only the projects shared with them.
 - **Slack and Microsoft Teams:** the digest, mentions, and approve buttons in the message.
 - **Sign-in:** single sign-on (Google, Microsoft), and the Business tier.
-- **Forgot your password, inside Team:** emailed links point at the Family app today. They should open `team.trevana.app` with Team branding.
 - **Wider pages on desktop:** the board's columns are narrow, because pages keep a phone-width column.
-- **An app icon of Team's own:** it uses Family's icon for now.

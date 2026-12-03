@@ -6,8 +6,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import Svg, { Circle, G, Rect } from "react-native-svg";
-import { appName, colors, spacing } from "@trevana/app-theme";
+import Svg, { Circle, G, Path, Rect } from "react-native-svg";
+import { appName, colors, spacing, theme } from "@trevana/app-theme";
 import { AppText } from "./ui";
 
 export function GradientHeader({ children }: { children: ReactNode }) {
@@ -36,8 +36,36 @@ export function BrandHeader({ subtitle }: { subtitle: string }) {
   );
 }
 
-/** The geometric "T" in a gear, in white (for use on the gradient). */
+/**
+ * The app's mark, in white (for use on the gradient): Trevana Family's "T" in
+ * a gear, or Trevana Team's "T" drawn as a task board (assets/brand/<app>).
+ */
 export function TrevanaMark({ size = 56 }: { size?: number }) {
+  return theme.app === "team" ? <TeamMark size={size} /> : <FamilyMark size={size} />;
+}
+
+/** Trevana Team: the crossbar is the board's top; the columns are to do, in progress, done. */
+function TeamMark({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="112 112 288 288" accessibilityLabel={appName}>
+      <Rect x={136} y={136} width={240} height={44} rx={12} fill="#FFFFFF" />
+      <Rect x={136} y={204} width={64} height={124} rx={12} fill="#FFFFFF" fillOpacity={0.38} />
+      <Rect x={224} y={204} width={64} height={172} rx={12} fill="#FFFFFF" />
+      <Rect x={312} y={204} width={64} height={76} rx={12} fill={colors.info} />
+      <Circle cx={344} cy={340} r={40} fill={colors.info} />
+      <Path
+        d="M325 341 L339 355 L364 327"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth={12}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function FamilyMark({ size }: { size: number }) {
   const teeth = [0, 45, 90, 135, 180, 225, 270, 315];
   return (
     <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel={appName}>

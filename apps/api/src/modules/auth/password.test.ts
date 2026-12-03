@@ -210,6 +210,43 @@ describe("forgot your password? (a reset link)", () => {
     expect(login.statusCode).toBe(200);
   });
 
+  it("asked for from Trevana Team, names Team and opens Team's own pages", async () => {
+    await t.signup({ email: "olivia@example.com", password: PASSWORD });
+    const { teamAppUrl } = t.deps().config;
+    const res = await t.request("POST", "/v1/auth/password-reset", {
+      body: { email: "olivia@example.com", app: "team" },
+    });
+    expect(res.statusCode).toBe(202);
+    const reset = t.email.messages.at(-1)!;
+    expect(reset.text).toContain("in Trevana Team");
+    expect(reset.text).toContain(`${teamAppUrl}/go/`);
+    expect(reset.html).not.toContain("Trevana Family");
+
+    // The same token works from Team's /go page, and opens Team's /password.
+    const link = await t.request("POST", "/v1/auth/link", {
+      body: { token: t.lastLinkToken("olivia@example.com") },
+    });
+    const body = link.json<RedeemLinkResponse>();
+    expect(body.path).toBe("/password");
+    const session = {
+      user: body.user,
+      tokens: body.tokens as Session["tokens"],
+      headers: { authorization: `Bearer ${body.tokens?.accessToken}` },
+    };
+    const change = await t.request("POST", "/v1/auth/password", {
+      session,
+      body: {
+        newPassword: "a-new-password",
+        refreshToken: session.tokens.refreshToken,
+        app: "team",
+      },
+    });
+    expect(change.json()).toEqual({ emailed: true });
+    const notice = t.email.messages.at(-1)!;
+    expect(notice.subject).toBe("Your Trevana password was changed");
+    expect(notice.text).toContain(`Open Trevana Team: ${teamAppUrl}/sign-in`);
+  });
+
   it("answers the same for unknown addresses, sends nothing, and limits requests", async () => {
     const unknown = await t.request("POST", "/v1/auth/password-reset", {
       body: { email: "nobody@example.com" },

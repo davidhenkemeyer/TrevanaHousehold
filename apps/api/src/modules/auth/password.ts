@@ -15,6 +15,7 @@ import { canSkipCurrentPassword, passwordChangedEmail } from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import { badRequest, notFound } from "../../errors.js";
 import { hashSecret, verifySecret } from "../../lib/secrets.js";
+import { appUrlFor } from "./links.js";
 import { currentSession } from "./sessions.js";
 
 async function loadUser(deps: Deps, userId: string) {
@@ -41,7 +42,7 @@ export type ChangePasswordOutcome = { emailed: boolean };
 export async function changePassword(
   deps: Deps,
   userId: string,
-  body: Pick<ChangePasswordBody, "currentPassword" | "newPassword">,
+  body: Pick<ChangePasswordBody, "currentPassword" | "newPassword" | "app">,
   refreshToken: string | undefined,
 ): Promise<ChangePasswordOutcome> {
   const user = await loadUser(deps, userId);
@@ -85,10 +86,11 @@ export async function changePassword(
   let emailed = false;
   if (user.email && user.emailVerifiedAt && deps.email.available) {
     try {
-      const url = `${deps.config.appUrl}/sign-in`;
+      const app = body.app ?? "family";
+      const url = `${appUrlFor(deps.config, app)}/sign-in`;
       await deps.email.send({
         to: user.email,
-        ...passwordChangedEmail({ name: user.displayName, url }),
+        ...passwordChangedEmail({ name: user.displayName, url, app }),
       });
       emailed = true;
     } catch {

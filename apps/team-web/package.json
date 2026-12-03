@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "icons": "tsx scripts/export-icons.ts"
   },
   "dependencies": {
     "@expo-google-fonts/dm-sans": "0.4.2",
@@ -44,6 +45,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
+    "@resvg/resvg-js": "2.6.2",
     "@types/react": "19.3.0",
     "tsx": "4.23.15"
   }

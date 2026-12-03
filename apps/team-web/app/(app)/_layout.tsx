@@ -23,7 +23,10 @@ export default function AppLayout() {
   if (join) return <Redirect href={`/join/${join}`} />;
   if (workspaces.isLoading) return null;
   const none = (workspaces.data?.workspaces.length ?? 0) === 0;
-  if (none && pathname !== "/welcome") return <Redirect href="/welcome" />;
+  // Change password works without a workspace (a reset link can reach anyone).
+  if (none && pathname !== "/welcome" && pathname !== "/password") {
+    return <Redirect href="/welcome" />;
+  }
   return (
     <Stack
       screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}

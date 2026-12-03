@@ -88,6 +88,17 @@ export type RedeemLinkResponse = z.infer<typeof redeemLinkResponseSchema>;
 export const emailLinkBodySchema = z.strictObject({ email: emailSchema });
 export type EmailLinkBody = z.infer<typeof emailLinkBodySchema>;
 
+/** Which Trevana web app a request comes from, so emails name it and links open it. */
+export const appSchema = z.enum(["family", "team"]);
+export type AppName = z.infer<typeof appSchema>;
+
+/** "Forgot your password?". Always answered 202; `app` defaults to Family. */
+export const passwordResetBodySchema = z.strictObject({
+  email: emailSchema,
+  app: appSchema.optional(),
+});
+export type PasswordResetBody = z.infer<typeof passwordResetBodySchema>;
+
 export const meResponseSchema = z.object({
   user: userSchema,
   memberships: z.array(
@@ -124,6 +135,8 @@ export const changePasswordBodySchema = z.strictObject({
   newPassword: passwordSchema,
   /** Native clients: their refresh token, so their own session stays signed in. */
   refreshToken: refreshBodySchema.shape.refreshToken,
+  /** The app it's changed from: the notice email names it and links to it. */
+  app: appSchema.optional(),
 });
 export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
 

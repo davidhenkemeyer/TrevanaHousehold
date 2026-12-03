@@ -133,3 +133,49 @@ test("an office manager sets up a workspace; a colleague joins and finishes revi
   await expect(text(page, "Hi Olivia!", true)).toBeVisible();
   await other.close();
 });
+
+async function resetLink(to: string): Promise<string> {
+  const res = await fetch(`${API}/v1/dev/outbox?to=${encodeURIComponent(to)}`);
+  const { messages } = (await res.json()) as { messages: { subject: string; text: string }[] };
+  const reset = messages.findLast((m) => m.subject === "Reset your Trevana password");
+  if (!reset?.text.includes("in Trevana Team")) throw new Error(`No Team reset email to ${to}`);
+  const url = reset.text.match(/https?:\/\/\S+\/go\/\S+/)?.[0];
+  if (!url) throw new Error(`No link in the reset email to ${to}`);
+  return new URL(url).pathname;
+}
+
+test("forgot your password: a Team reset email opens Team's Change password", async ({ page }) => {
+  const email = `e2e-reset-${Date.now()}@example.com`;
+  await page.goto("/sign-up");
+  await signUp(page, "Riley", email);
+  await expect(text(page, "Welcome, Riley", true)).toBeVisible();
+  await page.evaluate(() => localStorage.clear());
+  await page.context().clearCookies();
+
+  await page.goto("/sign-in");
+  await text(page, "Forgot your password?", true).click();
+  // Wait for the new screen: until then the sign-in screen's Email field is the visible one.
+  await expect(text(page, /^Enter your work email/)).toBeVisible();
+  await expect(text(page, "Password", true)).toBeHidden();
+  await field(page, "Email").fill(email);
+  await shot(page, "09-forgot-password");
+  await button(page, "Email me a reset link").click();
+  await expect(text(page, "Check your email", true)).toBeVisible();
+
+  await page.goto(await resetLink(email));
+  await expect(text(page, "Change password", true)).toBeVisible();
+  await expect(text(page, /You signed in from an emailed link/)).toBeVisible();
+  await field(page, "New password (at least 8 characters)").fill("a brand new password");
+  await shot(page, "10-change-password");
+  await button(page, "Change password").click();
+  await expect(text(page, "Password changed", true)).toBeVisible();
+
+  // The new password signs in.
+  await page.evaluate(() => localStorage.clear());
+  await page.context().clearCookies();
+  await page.goto("/sign-in");
+  await field(page, "Email").fill(email);
+  await field(page, "Password").fill("a brand new password");
+  await button(page, "Sign in").click();
+  await expect(text(page, "Welcome, Riley", true)).toBeVisible();
+});

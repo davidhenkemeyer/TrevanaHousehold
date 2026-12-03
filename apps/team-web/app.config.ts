@@ -15,7 +15,7 @@ const config: ExpoConfig = {
   web: {
     bundler: "metro",
     output: "single",
-    favicon: "./assets/favicon.png",
+    favicon: "./assets/generated/favicon.png",
   },
   plugins: ["expo-router", "expo-font"],
 };

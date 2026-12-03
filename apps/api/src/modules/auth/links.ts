@@ -12,7 +12,7 @@
  * Tokens are 256-bit random strings; only their SHA-256 is stored, like
  * refresh tokens. A link sent by email also confirms that email address.
  */
-import type { User as UserDto } from "@trevana/contracts";
+import type { AppName, User as UserDto } from "@trevana/contracts";
 import {
   LINK_TTL_MS,
   type LinkPurpose,
@@ -28,7 +28,7 @@ import {
   signInLinkEmail,
   verifyEmailEmail,
 } from "@trevana/domain";
-import type { AppConfig } from "../../config.js";
+import { type AppConfig, teamUrlFrom } from "../../config.js";
 import type { Deps } from "../../deps.js";
 import { AppError, notFound, unauthorized } from "../../errors.js";
 import { randomToken, sha256 } from "../../lib/secrets.js";
@@ -41,11 +41,24 @@ type LinkDb = Pick<Deps["db"], "messageLink">;
 const EMAILED: ReadonlySet<LinkPurpose> = new Set(["SIGN_IN", "VERIFY_EMAIL", "PASSWORD_RESET"]);
 const HOUR_MS = 60 * 60_000;
 
-/** Creates a link and returns its full URL (https://trevana.app/go/<token>). */
+/** The web address of each Trevana app (Family at APP_URL, Team at TEAM_APP_URL). */
+export function appUrlFor(
+  config: Pick<AppConfig, "appUrl"> & Partial<Pick<AppConfig, "teamAppUrl">>,
+  app?: AppName,
+): string {
+  if (app !== "team") return config.appUrl;
+  return config.teamAppUrl ?? teamUrlFrom(config.appUrl);
+}
+
+/**
+ * Creates a link and returns its full URL (https://trevana.app/go/<token>, or
+ * https://team.trevana.app/go/<token> for `app: "team"`). Both apps have the
+ * /go page and use the same account, so the token works in either.
+ */
 export async function createLink(
-  deps: { config: Pick<AppConfig, "appUrl"> },
+  deps: { config: Pick<AppConfig, "appUrl"> & Partial<Pick<AppConfig, "teamAppUrl">> },
   db: LinkDb,
-  input: { userId: string; purpose: LinkPurpose; path: string },
+  input: { userId: string; purpose: LinkPurpose; path: string; app?: AppName | undefined },
   now: Date,
 ): Promise<string> {
   const token = randomToken();
@@ -59,7 +72,7 @@ export async function createLink(
       expiresAt: linkExpiresAt(input.purpose, now),
     },
   });
-  return `${deps.config.appUrl}/go/${token}`;
+  return `${appUrlFor(deps.config, input.app)}/go/${token}`;
 }
 
 const LINK_MESSAGES = {
@@ -175,7 +188,11 @@ export async function requestSignInLink(deps: Deps, email: string): Promise<Sign
  * password, where the old password isn't needed (canSkipCurrentPassword).
  * Like the sign-in link, the route answers the same way whatever happens.
  */
-export async function requestPasswordReset(deps: Deps, email: string): Promise<SignInLinkOutcome> {
+export async function requestPasswordReset(
+  deps: Deps,
+  email: string,
+  app: AppName = "family",
+): Promise<SignInLinkOutcome> {
   const now = deps.now();
   const user = await deps.db.user.findUnique({ where: { email } });
   if (!user?.email) return "no-account";
@@ -185,13 +202,14 @@ export async function requestPasswordReset(deps: Deps, email: string): Promise<S
   const url = await createLink(
     deps,
     deps.db,
-    { userId: user.id, purpose: "PASSWORD_RESET", path: "/password" },
+    { userId: user.id, purpose: "PASSWORD_RESET", path: "/password", app },
     now,
   );
   const content = passwordResetEmail({
     name: user.displayName,
     url,
     minutes: LINK_TTL_MS.PASSWORD_RESET / 60_000,
+    app,
   });
   return (await trySend(deps, user.email, content)) ? "sent" : "send-failed";
 }
