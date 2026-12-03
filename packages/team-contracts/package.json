@@ -1,0 +1,29 @@
+{
+  "name": "@trevana/team-contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Trevana Team's request/response Zod schemas, shared by the API and the Team web app.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@trevana/contracts": "workspace:*",
+    "@trevana/team-domain": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

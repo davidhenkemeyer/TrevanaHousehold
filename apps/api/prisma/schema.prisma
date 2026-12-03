@@ -51,6 +51,8 @@ model User {
   messageLinks      MessageLink[]
   phoneCodes        PhoneCode[]
   feedback          Feedback[]
+  /// Trevana Team: the workspaces this account belongs to (the only link between the two products).
+  workspaceMembers  WorkspaceMember[]
 
   @@index([phone])
 }
@@ -794,4 +796,212 @@ model Feedback {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Trevana Team. These tables belong to the Team product only: they point at
+// the shared User (one login for both apps) and never at Family tables.
+// Rules live in packages/team-domain; the API code is modules/team.
+// ---------------------------------------------------------------------------
+
+enum WorkspaceRole {
+  ADMIN
+  MANAGER
+  MEMBER
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+  CANCELED
+}
+
+/// A company or office using Trevana Team.
+model Workspace {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  name              String
+  /// IANA zone; due dates and "today" are in this zone.
+  timeZone          String
+  /// Time tracking on tasks. Off hides it and refuses new entries; logged time is kept.
+  timeTracking      Boolean   @default(true)
+  /// End of the free Pro trial (creation + 30 days).
+  trialEndsAt       DateTime?
+  /// The workspace's Stripe customer, made at its first checkout.
+  billingCustomerId String?   @unique
+  /// The next task number ("#42"), claimed with an atomic increment.
+  nextTaskNumber    Int       @default(1)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  members WorkspaceMember[]
+  teams   Team[]
+  invites WorkspaceInvite[]
+  tasks   Task[]
+}
+
+model WorkspaceMember {
+  id                    String        @id @default(uuid(7)) @db.Uuid
+  workspaceId           String        @db.Uuid
+  userId                String        @db.Uuid
+  role                  WorkspaceRole @default(MEMBER)
+  /// Planned working time per week, in minutes (for capacity-based assignment).
+  weeklyCapacityMinutes Int           @default(2400)
+  /// Removing someone deactivates them; their history stays.
+  active                Boolean       @default(true)
+  createdAt             DateTime      @default(now())
+
+  workspace      Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teams          TeamMember[]
+  assignedTasks  TaskAssignee[]
+  reviewingTasks Task[]            @relation("TaskReviewer")
+  createdTasks   Task[]            @relation("TaskCreator")
+  comments       TaskComment[]
+  events         TaskEvent[]
+  timeEntries    TimeEntry[]
+  invitesSent    WorkspaceInvite[]
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Team {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  workspaceId    String    @db.Uuid
+  name           String
+  /// The Sprints layer (backlog, sprints, burndown). Off hides it; nothing is lost.
+  sprintsEnabled Boolean   @default(false)
+  archivedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members   TeamMember[]
+  tasks     Task[]
+
+  @@index([workspaceId])
+}
+
+model TeamMember {
+  teamId   String @db.Uuid
+  memberId String @db.Uuid
+
+  team   Team            @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  member WorkspaceMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, memberId])
+}
+
+/// An emailed invitation to a workspace. Only the token's hash is stored.
+model WorkspaceInvite {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  workspaceId       String        @db.Uuid
+  email             String
+  role              WorkspaceRole @default(MEMBER)
+  tokenHash         String        @unique
+  expiresAt         DateTime
+  acceptedAt        DateTime?
+  revokedAt         DateTime?
+  createdByMemberId String        @db.Uuid
+  createdAt         DateTime      @default(now())
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy WorkspaceMember @relation(fields: [createdByMemberId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, email])
+}
+
+/// One piece of work. Status changes only through transitionTask() (modules/team/tasks/transitions.ts).
+model Task {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  workspaceId     String     @db.Uuid
+  teamId          String     @db.Uuid
+  number          Int
+  title           String
+  description     String     @default("")
+  status          TaskStatus @default(OPEN)
+  dueAt           DateTime?
+  reviewerId      String?    @db.Uuid
+  createdById     String     @db.Uuid
+  estimateMinutes Int?
+  /// [{ text, done }]
+  checklist       Json       @default("[]")
+  /// Bumped on every change; actions send the version they saw (stale ones get 409).
+  version         Int        @default(0)
+  completedAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  reviewer    WorkspaceMember? @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  createdBy   WorkspaceMember  @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  assignees   TaskAssignee[]
+  comments    TaskComment[]
+  events      TaskEvent[]
+  timeEntries TimeEntry[]
+
+  @@unique([workspaceId, number])
+  @@index([workspaceId, status])
+  @@index([teamId])
+}
+
+model TaskAssignee {
+  taskId   String @db.Uuid
+  memberId String @db.Uuid
+
+  task   Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  member WorkspaceMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, memberId])
+  @@index([memberId])
+}
+
+model TaskComment {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  taskId    String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  task   Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author WorkspaceMember @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+}
+
+/// The audit trail: every status change and notable edit.
+model TaskEvent {
+  id         String      @id @default(uuid(7)) @db.Uuid
+  taskId     String      @db.Uuid
+  actorId    String?     @db.Uuid
+  action     String
+  fromStatus TaskStatus?
+  toStatus   TaskStatus?
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  task  Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actor WorkspaceMember? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+}
+
+/// Time logged against a task (when the workspace has time tracking on).
+model TimeEntry {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  taskId    String   @db.Uuid
+  memberId  String   @db.Uuid
+  minutes   Int
+  note      String?
+  /// The day the work happened, in the workspace's time zone.
+  loggedOn  DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  task   Task            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  member WorkspaceMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@index([memberId, loggedOn])
 }

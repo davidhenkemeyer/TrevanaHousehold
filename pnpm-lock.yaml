@@ -242,6 +242,12 @@ importers:
       '@trevana/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@trevana/team-contracts':
+        specifier: workspace:*
+        version: link:../../packages/team-contracts
+      '@trevana/team-domain':
+        specifier: workspace:*
+        version: link:../../packages/team-domain
       expo-server-sdk:
         specifier: 8.0.0
         version: 8.0.0
@@ -390,6 +396,24 @@ importers:
         version: 4.6.7
 
   packages/domain: {}
+
+  packages/team-contracts:
+    dependencies:
+      '@trevana/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@trevana/team-domain':
+        specifier: workspace:*
+        version: link:../team-domain
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/team-domain:
+    dependencies:
+      '@trevana/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/tokens: {}
 

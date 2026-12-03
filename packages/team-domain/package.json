@@ -1,0 +1,27 @@
+{
+  "name": "@trevana/team-domain",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Trevana Team's business rules: roles, the task state machine, plans, time tracking, routines. Pure, no I/O.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@trevana/domain": "workspace:*"
+  }
+}

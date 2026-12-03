@@ -52,6 +52,7 @@ import { familyRoutes } from "./modules/families/routes.js";
 import { inviteRoutes } from "./modules/invites/routes.js";
 import { billingRoutes, billingWebhookRoutes } from "./modules/billing/routes.js";
 import { textRoutes, textWebhookRoutes } from "./modules/texts/routes.js";
+import { teamPublicRoutes, teamRoutes } from "./modules/team/routes.js";
 
 export interface BuildAppOptions {
   config: AppConfig;
@@ -181,6 +182,9 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await v1.register(billingWebhookRoutes, { deps });
       await v1.register(textRoutes, { deps });
       await v1.register(textWebhookRoutes, { deps });
+      // Trevana Team: its own routes and tables; only the account is shared.
+      await v1.register(teamRoutes, { deps, prefix: "/team" });
+      await v1.register(teamPublicRoutes, { deps, prefix: "/team" });
       // Development only: read emails the outbox kept instead of sending.
       if (config.devTools && isOutbox(deps.email)) {
         await v1.register(devRoutes, {

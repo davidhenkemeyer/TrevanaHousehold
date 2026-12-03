@@ -43,6 +43,9 @@ const envSchema = z.object({
   STRIPE_PRICE_YEARLY: z.string().optional(),
   // The web app's address; one-tap links in emails and texts point here.
   APP_URL: z.url().default("http://localhost:8081"),
+  // The Trevana Team web app's address (invites and Team links point here).
+  // Defaults to APP_URL's host with "team." in front (port 8082 on localhost).
+  TEAM_APP_URL: z.url().optional(),
   // Email (Resend). Without a key, development keeps emails in the dev outbox
   // (GET /v1/dev/outbox); production requires one.
   RESEND_API_KEY: z.string().optional(),
@@ -116,6 +119,8 @@ export interface AppConfig {
   };
   /** The web app's address, without a trailing slash (links point here). */
   appUrl: string;
+  /** The Trevana Team web app's address, without a trailing slash. */
+  teamAppUrl: string;
   email: {
     from: string;
     /** Where app feedback is emailed. */
@@ -176,6 +181,14 @@ const DEV_JWT_SECRET = "dev-only-secret-change-me-0123456789abcdef";
 const DEV_S3_SECRET = "chores-dev-secret";
 
 /** Settings that are fine in development but unsafe or broken in production. */
+/** Trevana Team's address from Family's: team.<host>, or port 8082 on localhost. */
+export function teamUrlFrom(appUrl: string): string {
+  const url = new URL(appUrl);
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") url.port = "8082";
+  else url.hostname = `team.${url.hostname}`;
+  return url.origin;
+}
+
 function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[]): string[] {
   const problems: string[] = [];
   const selfHosted = e.SELF_HOSTED === "true";
@@ -289,6 +302,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         },
       }),
     appUrl: e.APP_URL.replace(/\/+$/, ""),
+    teamAppUrl: (e.TEAM_APP_URL ?? teamUrlFrom(e.APP_URL)).replace(/\/+$/, ""),
     email: {
       from: e.EMAIL_FROM,
       feedbackTo: e.FEEDBACK_TO,
