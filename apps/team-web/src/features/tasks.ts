@@ -18,6 +18,21 @@ export const COLUMN_LABELS: Record<BoardColumn, string> = {
 };
 
 /** Tasks by board column (canceled ones aren't on the board), keeping the API's order. */
+/** The narrowest a board column gets before the board wraps to fewer columns. */
+export const MIN_BOARD_COLUMN = 260;
+
+/**
+ * How many board columns sit side by side in `width` pixels of content:
+ * all four on a desktop, two by two on a tablet or a narrow window, and one
+ * stacked list on a phone. Never three (that would leave Done alone below).
+ */
+export function boardColumnsPerRow(width: number, gap: number): 1 | 2 | 4 {
+  const fits = (n: number) => n * MIN_BOARD_COLUMN + (n - 1) * gap <= width;
+  if (fits(4)) return 4;
+  if (fits(2)) return 2;
+  return 1;
+}
+
 export function byColumn(tasks: readonly Task[]): Record<BoardColumn, Task[]> {
   const columns: Record<BoardColumn, Task[]> = {
     OPEN: [],

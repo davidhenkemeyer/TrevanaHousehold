@@ -88,6 +88,7 @@
   - Invitations email `TEAM_APP_URL/join/<token>` (hash stored). Accepting needs the invited address. `TEAM_APP_URL` defaults to `team.` plus APP_URL's host (`:8082` on localhost).
   - No per-person productivity rankings anywhere.
   - The Team web app adopts the shared sign-in cookie when it has no session of its own (`AppProvider`).
+  - Pages keep a phone-width column (`<Screen>`, 640px); side-by-side layouts such as the board pass `width="wide"` (1440px) and size their columns from their own measured width (`boardColumnsPerRow`: 4, 2, or 1).
   - Tests: `modules/team/team.test.ts`; e2e: `pnpm --filter @trevana/team-web e2e`.
 - Inside a Prisma transaction, run queries one at a time (no `Promise.all` on `tx`): a transaction has one connection. Prisma 7 itself still triggers a `pg` "client.query() while executing" deprecation warning internally; it's harmless on pg 8.
 

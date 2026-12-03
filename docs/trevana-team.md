@@ -227,4 +227,3 @@ The state machine is Team's own: OPEN, IN_PROGRESS, IN_REVIEW, DONE, and CANCELE
 - **Guests:** clients or contractors who see only the projects shared with them.
 - **Slack and Microsoft Teams:** the digest, mentions, and approve buttons in the message.
 - **Sign-in:** single sign-on (Google, Microsoft), and the Business tier.
-- **Wider pages on desktop:** the board's columns are narrow, because pages keep a phone-width column.

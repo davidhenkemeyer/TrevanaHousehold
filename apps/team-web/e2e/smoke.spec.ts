@@ -126,6 +126,13 @@ test("an office manager sets up a workspace; a colleague joins and finishes revi
   await page.goto("/board");
   await expect(text(page, /^Done · 1/)).toBeVisible();
   await shot(page, "08-board");
+  // Narrower windows: two by two on a tablet, one list on a phone.
+  await page.setViewportSize({ width: 820, height: 900 });
+  await shot(page, "08-board-tablet");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, "08-board-phone");
+  await expect(text(page, /^Done · 1/)).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // One login: without this app's saved session, the shared cookie signs her in.
   await page.evaluate(() => localStorage.clear());

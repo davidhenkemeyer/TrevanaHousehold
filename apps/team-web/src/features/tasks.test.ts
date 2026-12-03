@@ -1,6 +1,14 @@
 import type { Task } from "@trevana/team-contracts";
 import { describe, expect, it } from "vitest";
-import { byColumn, dueFromInput, dueLabel, inputFromDue, orderedActions, timeLabel } from "./tasks";
+import {
+  boardColumnsPerRow,
+  byColumn,
+  dueFromInput,
+  dueLabel,
+  inputFromDue,
+  orderedActions,
+  timeLabel,
+} from "./tasks";
 
 const task = (extra: Partial<Task>): Task => ({
   id: "t",
@@ -80,5 +88,17 @@ describe("task helpers", () => {
       day: "2026-12-05",
       at: "09:30",
     });
+  });
+});
+
+describe("boardColumnsPerRow", () => {
+  it("puts all four columns side by side only when each gets a readable width", () => {
+    const gap = 16;
+    expect(boardColumnsPerRow(1400, gap)).toBe(4);
+    expect(boardColumnsPerRow(4 * 260 + 3 * gap, gap)).toBe(4);
+    expect(boardColumnsPerRow(4 * 260 + 3 * gap - 1, gap)).toBe(2);
+    expect(boardColumnsPerRow(700, gap)).toBe(2);
+    expect(boardColumnsPerRow(2 * 260 + gap - 1, gap)).toBe(1);
+    expect(boardColumnsPerRow(360, gap)).toBe(1);
   });
 });
