@@ -8,10 +8,18 @@ import type { Instance } from "@trevana/contracts";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, View } from "react-native";
-import { GradientHeader, ProgressRing } from "../../../src/components/brand";
-import { Celebration } from "../../../src/components/Celebration";
-import { Screen, errorMessage } from "../../../src/components/Screen";
-import { AppText, Button, Card, ErrorText } from "../../../src/components/ui";
+import {
+  AppText,
+  Button,
+  Card,
+  Celebration,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  kv,
+  ProgressRing,
+  Screen,
+} from "@trevana/ui";
 import { type CardAction, ChoreCard } from "../../../src/features/today/ChoreCard";
 import { CompleteSheet } from "../../../src/features/today/CompleteSheet";
 import {
@@ -32,7 +40,6 @@ import {
 } from "../../../src/features/progress/celebrate";
 import { GoalBar } from "../../../src/features/progress/ProgressViews";
 import { useProgress } from "../../../src/features/progress/useProgress";
-import { kv } from "../../../src/lib/kv";
 import { VerifyEmailCard } from "../../../src/features/account/VerifyEmailCard";
 import { badgeCount } from "../../../src/features/pwa/badge";
 import { setAppBadge } from "../../../src/features/pwa/pwa";

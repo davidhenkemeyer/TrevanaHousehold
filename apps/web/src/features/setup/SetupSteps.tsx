@@ -8,9 +8,19 @@ import type { RewardCurrency } from "@trevana/domain";
 import { AGE_GROUP_LABELS, type AgeGroup, ROOMS, type Room } from "@trevana/domain";
 import { type ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
-import { ChoiceChips, FieldLabel, Section, SelectChip } from "../../components/forms";
-import { errorMessage } from "../../components/Screen";
-import { AppText, Avatar, Button, Card, ErrorText, TextField } from "../../components/ui";
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  ChoiceChips,
+  errorMessage,
+  ErrorText,
+  FieldLabel,
+  Section,
+  SelectChip,
+  TextField,
+} from "@trevana/ui";
 import { useApi } from "../../state/AppProvider";
 import { colors, spacing } from "../../theme";
 import { StarterPicker } from "../starter/StarterPicker";

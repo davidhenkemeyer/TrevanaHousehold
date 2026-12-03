@@ -1,6 +1,10 @@
 import { themeFor } from "@trevana/tokens";
 
-/** The app's theme: Trevana Family palette on the shared Trevana tokens. */
+/**
+ * The app's theme: Trevana Family palette on the shared Trevana tokens. This is
+ * also `@trevana/app-theme` for the shared components in @trevana/ui.
+ */
+export const appName = "Trevana Family";
 export const theme = themeFor("family");
 export const { colors, typography, spacing, radii, shadows, interaction } = theme;
 

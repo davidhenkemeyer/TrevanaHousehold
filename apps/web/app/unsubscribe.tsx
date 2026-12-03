@@ -7,9 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Link, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { BrandHeader } from "../src/components/brand";
-import { Screen, errorMessage } from "../src/components/Screen";
-import { AppText, Card } from "../src/components/ui";
+import { AppText, BrandHeader, Card, errorMessage, Screen } from "@trevana/ui";
 import { useApi } from "../src/state/AppProvider";
 import { colors, spacing } from "../src/theme";
 

@@ -6,9 +6,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, Switch, View } from "react-native";
-import { PinPad } from "../../../src/components/PinPad";
-import { Screen, errorMessage } from "../../../src/components/Screen";
-import { AppText, Avatar, Button, Card, ErrorText } from "../../../src/components/ui";
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  PinPad,
+  Screen,
+} from "@trevana/ui";
 import { unregisterPush } from "../../../src/features/notifications/push";
 import { useUnreadCount } from "../../../src/features/notifications/usePush";
 import { VerifyEmailCard } from "../../../src/features/account/VerifyEmailCard";

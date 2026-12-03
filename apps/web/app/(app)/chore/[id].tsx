@@ -7,9 +7,16 @@ import type { ReviewBody } from "@trevana/contracts";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { GradientHeader } from "../../../src/components/brand";
-import { Screen, errorMessage } from "../../../src/components/Screen";
-import { AppText, Button, Card, Chip, ErrorText } from "../../../src/components/ui";
+import {
+  AppText,
+  Button,
+  Card,
+  Chip,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+} from "@trevana/ui";
 import { type Pin, pinsOf } from "../../../src/features/photos/pins";
 import {
   ExpiredPhoto,

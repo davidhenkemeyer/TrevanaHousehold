@@ -25,6 +25,7 @@
     "@trevana/contracts": "workspace:*",
     "@trevana/domain": "workspace:*",
     "@trevana/tokens": "workspace:*",
+    "@trevana/ui": "workspace:*",
     "expo": "58.0.20",
     "expo-constants": "~58.0.13",
     "expo-font": "~58.0.10",

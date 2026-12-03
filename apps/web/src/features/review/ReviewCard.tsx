@@ -9,7 +9,7 @@
 import type { ReviewQueueItem } from "@trevana/contracts";
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, PanResponder, Pressable, StyleSheet, View } from "react-native";
-import { AppText, Avatar, Button, Card, Chip } from "../../components/ui";
+import { AppText, Avatar, Button, Card, Chip } from "@trevana/ui";
 import { PhotoThumb } from "../photos/PhotoViews";
 import { rewardLabel } from "../rewards/format";
 import { useRewards } from "../rewards/useRewards";

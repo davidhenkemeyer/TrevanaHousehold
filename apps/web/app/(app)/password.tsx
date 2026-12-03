@@ -7,10 +7,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { GradientHeader } from "../../src/components/brand";
-import { BackLink } from "../../src/components/forms";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, Card, ErrorText, TextField } from "../../src/components/ui";
+import {
+  AppText,
+  BackLink,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  TextField,
+} from "@trevana/ui";
 import { useApi } from "../../src/state/AppProvider";
 import { colors, spacing } from "../../src/theme";
 

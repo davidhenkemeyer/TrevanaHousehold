@@ -11,18 +11,20 @@ import type { AgeGroup } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, View } from "react-native";
-import { ChoiceChips, FieldLabel } from "../../../src/components/forms";
-import { PinPad } from "../../../src/components/PinPad";
-import { Screen, errorMessage } from "../../../src/components/Screen";
 import {
   AppText,
   Avatar,
   Button,
   Card,
   Chip,
+  ChoiceChips,
+  errorMessage,
   ErrorText,
+  FieldLabel,
+  PinPad,
+  Screen,
   TextField,
-} from "../../../src/components/ui";
+} from "@trevana/ui";
 import { CapacitySheet } from "../../../src/features/family/CapacitySheet";
 import { AGE_GROUP_OPTIONS } from "../../../src/features/setup/flow";
 import { useRewards } from "../../../src/features/rewards/useRewards";

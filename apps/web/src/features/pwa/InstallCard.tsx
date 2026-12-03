@@ -4,8 +4,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
-import { AppText, Button, Card } from "../../components/ui";
-import { kv } from "../../lib/kv";
+import { AppText, Button, Card, kv } from "@trevana/ui";
 import { colors, spacing } from "../../theme";
 import { INSTALL_STEPS } from "./install";
 import { currentInstallHint, promptInstall, subscribeInstall } from "./pwa";

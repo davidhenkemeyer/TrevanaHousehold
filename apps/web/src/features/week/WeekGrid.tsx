@@ -7,7 +7,7 @@
 import type { Member, WeekLoad } from "@trevana/contracts";
 import type { PlainDate } from "@trevana/domain";
 import { Pressable, StyleSheet, View } from "react-native";
-import { AppText, Avatar, Card } from "../../components/ui";
+import { AppText, Avatar, Card } from "@trevana/ui";
 import { colors, radii, spacing } from "../../theme";
 import { dayLabel, loadFraction } from "./week";
 

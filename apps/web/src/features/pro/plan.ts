@@ -11,7 +11,7 @@ import {
   STARTER_CHORES,
   isBasicStarter,
 } from "@trevana/domain";
-import { ApiError } from "../../api/http";
+import { ApiError } from "@trevana/ui/client";
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });

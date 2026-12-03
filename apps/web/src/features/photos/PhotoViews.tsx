@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { AppText, Button, TextField } from "../../components/ui";
+import { AppText, Button, TextField } from "@trevana/ui";
 import { colors, radii, spacing } from "../../theme";
 import {
   MAX_PINS,

@@ -11,11 +11,18 @@ import type { Member } from "@trevana/contracts";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
-import { GradientHeader } from "../../src/components/brand";
-import { PinPad } from "../../src/components/PinPad";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Avatar, Button, Card, ErrorText } from "../../src/components/ui";
-import { ApiError } from "../../src/api/http";
+import {
+  ApiError,
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  PinPad,
+  Screen,
+} from "@trevana/ui";
 import { useApi, useFamily, useSession } from "../../src/state/AppProvider";
 import { colors, radii, spacing } from "../../src/theme";
 

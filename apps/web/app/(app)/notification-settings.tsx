@@ -9,10 +9,18 @@ import type { UpdateNotificationSettingsBody } from "@trevana/contracts";
 import { type Delivery, type NotificationType, formatTime12h } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
-import { GradientHeader } from "../../src/components/brand";
-import { BackLink, Section, SelectChip, Stepper, ToggleRow } from "../../src/components/forms";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, ErrorText } from "../../src/components/ui";
+import {
+  AppText,
+  BackLink,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  Section,
+  SelectChip,
+  Stepper,
+  ToggleRow,
+} from "@trevana/ui";
 import { minutesToTime, timeToMinutes } from "../../src/features/chores/form";
 import { enablePush, readPushStatus, unregisterPush } from "../../src/features/notifications/push";
 import { PUSH_HINTS, canToggle } from "../../src/features/notifications/pushSupport";

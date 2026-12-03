@@ -17,10 +17,19 @@ import type { ReviewBody, ReviewQueue, ReviewQueueItem } from "@trevana/contract
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { RefreshControl, View } from "react-native";
-import { GradientHeader } from "../../../src/components/brand";
-import { SelectChip, ToggleRow } from "../../../src/components/forms";
-import { Screen, errorMessage } from "../../../src/components/Screen";
-import { AppText, Avatar, Button, Card, ErrorText } from "../../../src/components/ui";
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  SelectChip,
+  successBuzz,
+  ToggleRow,
+} from "@trevana/ui";
 import { DecisionSheet } from "../../../src/features/review/DecisionSheet";
 import {
   batchEligibleIds,
@@ -34,7 +43,6 @@ import {
   useRedemptionRequests,
 } from "../../../src/features/rewards/RedemptionRequests";
 import { REWARD_QUERY_KEYS } from "../../../src/features/rewards/useRewards";
-import { successBuzz } from "../../../src/lib/haptics";
 import { useApi, useFamily } from "../../../src/state/AppProvider";
 import { colors, spacing } from "../../../src/theme";
 

@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
-import { colors, interaction, radii, spacing } from "../theme";
+import { colors, interaction, radii, spacing } from "@trevana/app-theme";
 import { AppText, Card } from "./ui";
 
 export function Section({

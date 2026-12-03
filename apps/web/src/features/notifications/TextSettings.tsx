@@ -8,9 +8,15 @@ import { formatUsPhone } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { ToggleRow } from "../../components/forms";
-import { errorMessage } from "../../components/Screen";
-import { AppText, Button, Checkbox, ErrorText, TextField } from "../../components/ui";
+import {
+  AppText,
+  Button,
+  Checkbox,
+  errorMessage,
+  ErrorText,
+  TextField,
+  ToggleRow,
+} from "@trevana/ui";
 import { useApi } from "../../state/AppProvider";
 import { colors, spacing } from "../../theme";
 import { ProBadge, useHasFeature } from "../pro/ProBadge";

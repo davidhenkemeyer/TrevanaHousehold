@@ -7,7 +7,7 @@
 import { MAX_SUBMISSION_PHOTOS, type Instance } from "@trevana/contracts";
 import { useEffect, useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
-import { AppText, Button, Card, Checkbox, ErrorText } from "../../components/ui";
+import { AppText, Button, Card, Checkbox, ErrorText } from "@trevana/ui";
 import { colors, spacing } from "../../theme";
 import { type PickedItem, PhotoPicker, isUploading, readyUploadIds } from "../photos/PhotoPicker";
 import { PhotoThumb, PhotoViewer } from "../photos/PhotoViews";

@@ -7,8 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Redemption } from "@trevana/contracts";
 import { View } from "react-native";
-import { errorMessage } from "../../components/Screen";
-import { AppText, Avatar, Button, Card, ErrorText } from "../../components/ui";
+import { AppText, Avatar, Button, Card, errorMessage, ErrorText } from "@trevana/ui";
 import { useApi, useFamily } from "../../state/AppProvider";
 import { colors, spacing } from "../../theme";
 import { invalidateRewards, useRewards } from "./useRewards";

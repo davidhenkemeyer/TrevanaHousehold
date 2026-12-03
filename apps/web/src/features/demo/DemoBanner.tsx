@@ -6,7 +6,7 @@
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppText } from "../../components/ui";
+import { AppText } from "@trevana/ui";
 import { useMe, useSession } from "../../state/AppProvider";
 import { colors, spacing } from "../../theme";
 

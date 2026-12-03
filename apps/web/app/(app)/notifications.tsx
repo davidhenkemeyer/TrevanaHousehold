@@ -7,10 +7,16 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import type { Notification } from "@trevana/contracts";
 import { useRouter } from "expo-router";
 import { Pressable, RefreshControl, View } from "react-native";
-import { GradientHeader } from "../../src/components/brand";
-import { BackLink } from "../../src/components/forms";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, Card, ErrorText } from "../../src/components/ui";
+import {
+  AppText,
+  BackLink,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+} from "@trevana/ui";
 import { targetOf, whenLabel } from "../../src/features/notifications/settings";
 import { useApi, useFamily } from "../../src/state/AppProvider";
 import { colors, spacing } from "../../src/theme";

@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { colors, radii, spacing } from "../theme";
+import { colors, radii, spacing } from "@trevana/app-theme";
 import { AppText } from "./ui";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✓"] as const;

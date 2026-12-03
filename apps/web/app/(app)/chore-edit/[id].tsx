@@ -27,20 +27,24 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { GradientHeader } from "../../../src/components/brand";
 import {
+  AppText,
   BackLink,
+  Button,
   ChoiceChips,
+  errorMessage,
+  ErrorText,
   FieldError,
   FieldLabel,
+  GradientHeader,
+  Screen,
   Section,
   SelectChip,
   Sheet,
   Stepper,
+  TextField,
   ToggleRow,
-} from "../../../src/components/forms";
-import { Screen, errorMessage } from "../../../src/components/Screen";
-import { AppText, Button, ErrorText, TextField } from "../../../src/components/ui";
+} from "@trevana/ui";
 import {
   type ChoreForm,
   DEADLINE_PRESETS,

@@ -1,5 +1,4 @@
-import { kv } from "../lib/kv";
-import { type SessionStorage, type StoredSession, persistable } from "./session";
+import { kv, persistable, type SessionStorage, type StoredSession } from "@trevana/ui/client";
 
 const SESSION_KEY = "trevana.session";
 

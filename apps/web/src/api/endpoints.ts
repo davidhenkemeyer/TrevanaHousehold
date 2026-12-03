@@ -72,7 +72,7 @@ import type {
   UpdateMemberBody,
   WeekLoad,
 } from "@trevana/contracts";
-import type { HttpClient } from "./http";
+import type { HttpClient } from "@trevana/ui/client";
 
 function query(params: Record<string, string | undefined>): string {
   const entries = Object.entries(params).filter((e): e is [string, string] => e[1] !== undefined);

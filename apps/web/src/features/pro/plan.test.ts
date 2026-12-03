@@ -1,6 +1,6 @@
 import type { Plan } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../../api/http";
+import { ApiError } from "@trevana/ui/client";
 import {
   basicIncludes,
   daysLeft,

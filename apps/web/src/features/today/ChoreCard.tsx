@@ -5,7 +5,7 @@
  */
 import type { Instance } from "@trevana/contracts";
 import { Pressable, View } from "react-native";
-import { AppText, Avatar, Button, Card, Chip } from "../../components/ui";
+import { AppText, Avatar, Button, Card, Chip } from "@trevana/ui";
 import { colors, spacing } from "../../theme";
 import { pinsOf } from "../photos/pins";
 import { dueLabel } from "./sections";

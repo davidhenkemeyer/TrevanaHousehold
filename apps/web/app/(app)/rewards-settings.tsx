@@ -10,11 +10,21 @@ import { MONEY_CODES, type MoneyCode, type RewardCurrency } from "@trevana/domai
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { GradientHeader } from "../../src/components/brand";
-import { BackLink, ChoiceChips, FieldLabel, Section, ToggleRow } from "../../src/components/forms";
+import {
+  AppText,
+  BackLink,
+  Button,
+  ChoiceChips,
+  errorMessage,
+  ErrorText,
+  FieldLabel,
+  GradientHeader,
+  Screen,
+  Section,
+  TextField,
+  ToggleRow,
+} from "@trevana/ui";
 import { useProgress } from "../../src/features/progress/useProgress";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, ErrorText, TextField } from "../../src/components/ui";
 import { parseAmountInput } from "../../src/features/rewards/format";
 import { invalidateRewards, useRewards } from "../../src/features/rewards/useRewards";
 import { useApi, useFamily } from "../../src/state/AppProvider";

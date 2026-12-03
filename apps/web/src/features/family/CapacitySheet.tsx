@@ -7,8 +7,7 @@ import type { Member } from "@trevana/contracts";
 import type { WeeklyCapacity } from "@trevana/domain";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { FieldLabel, SelectChip, Sheet, Stepper } from "../../components/forms";
-import { AppText, Button, ErrorText } from "../../components/ui";
+import { AppText, Button, ErrorText, FieldLabel, SelectChip, Sheet, Stepper } from "@trevana/ui";
 import { colors, spacing } from "../../theme";
 import {
   CAPACITY_MAX,

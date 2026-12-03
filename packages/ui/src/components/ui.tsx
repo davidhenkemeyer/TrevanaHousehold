@@ -18,7 +18,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { cardShadow, colors, interaction, radii, spacing, typography } from "../theme";
+import { cardShadow, colors, interaction, radii, spacing, typography } from "@trevana/app-theme";
 
 type Variant = keyof typeof typography;
 

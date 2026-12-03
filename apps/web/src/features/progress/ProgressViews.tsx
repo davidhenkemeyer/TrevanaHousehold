@@ -5,7 +5,7 @@
  */
 import type { BadgeDefinition, FamilyGoal, MemberProgress } from "@trevana/contracts";
 import { StyleSheet, View } from "react-native";
-import { AppText, Card } from "../../components/ui";
+import { AppText, Card } from "@trevana/ui";
 import { colors, radii, spacing } from "../../theme";
 
 const ICONS: Record<BadgeDefinition["icon"], string> = {

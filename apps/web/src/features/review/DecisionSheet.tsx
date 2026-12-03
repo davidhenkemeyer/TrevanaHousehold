@@ -7,8 +7,7 @@
 import type { Annotations, ReviewBody } from "@trevana/contracts";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Segmented, Sheet } from "../../components/forms";
-import { AppText, Button, ErrorText, TextField } from "../../components/ui";
+import { AppText, Button, ErrorText, Segmented, Sheet, TextField } from "@trevana/ui";
 import { colors, spacing } from "../../theme";
 import { type Pin, toAnnotations } from "../photos/pins";
 import { PhotoViewer } from "../photos/PhotoViews";

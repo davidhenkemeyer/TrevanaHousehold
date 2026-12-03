@@ -11,10 +11,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
-import { GradientHeader } from "../../src/components/brand";
-import { BackLink, Section } from "../../src/components/forms";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, Card, ErrorText, TextField } from "../../src/components/ui";
+import {
+  AppText,
+  BackLink,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  Section,
+  TextField,
+} from "@trevana/ui";
 import {
   basicIncludes,
   proPerks,

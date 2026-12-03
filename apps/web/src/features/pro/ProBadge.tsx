@@ -6,7 +6,7 @@
 import type { ProFeature } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { Pressable } from "react-native";
-import { Chip } from "../../components/ui";
+import { Chip } from "@trevana/ui";
 import { useFamily } from "../../state/AppProvider";
 import { colors } from "../../theme";
 

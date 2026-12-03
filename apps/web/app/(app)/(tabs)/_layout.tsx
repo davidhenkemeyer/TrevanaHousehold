@@ -5,13 +5,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
-import {
-  ChoresIcon,
-  FamilyIcon,
-  MeIcon,
-  ReviewIcon,
-  TodayIcon,
-} from "../../../src/components/icons";
+import { ChoresIcon, FamilyIcon, MeIcon, ReviewIcon, TodayIcon } from "@trevana/ui";
 import { useUnreadCount } from "../../../src/features/notifications/usePush";
 import { useRedemptionRequests } from "../../../src/features/rewards/RedemptionRequests";
 import { useApi, useFamily } from "../../../src/state/AppProvider";

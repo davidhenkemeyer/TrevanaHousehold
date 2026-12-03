@@ -7,7 +7,7 @@
  */
 import type { UploadPurpose } from "@trevana/contracts";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { AppText, Button } from "../../components/ui";
+import { AppText, Button } from "@trevana/ui";
 import { useApi, useFamily } from "../../state/AppProvider";
 import { colors, spacing } from "../../theme";
 import { PhotoThumb } from "./PhotoViews";

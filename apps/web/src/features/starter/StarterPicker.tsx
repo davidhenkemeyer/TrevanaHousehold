@@ -5,8 +5,7 @@
  */
 import type { StarterRoom } from "@trevana/contracts";
 import { View } from "react-native";
-import { Section } from "../../components/forms";
-import { AppText, Checkbox, Chip } from "../../components/ui";
+import { AppText, Checkbox, Chip, Section } from "@trevana/ui";
 import { colors, spacing } from "../../theme";
 import { ProBadge } from "../pro/ProBadge";
 

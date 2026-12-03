@@ -5,8 +5,7 @@
  * never see it.
  */
 import { useMutation } from "@tanstack/react-query";
-import { AppText, Button, Card, ErrorText } from "../../components/ui";
-import { errorMessage } from "../../components/Screen";
+import { AppText, Button, Card, errorMessage, ErrorText } from "@trevana/ui";
 import { useApi, useMe } from "../../state/AppProvider";
 import { useServerFeatures } from "../../state/serverFeatures";
 import { colors, spacing } from "../../theme";

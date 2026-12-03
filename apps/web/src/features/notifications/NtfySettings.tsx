@@ -5,9 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Linking, View } from "react-native";
-import { ToggleRow } from "../../components/forms";
-import { errorMessage } from "../../components/Screen";
-import { AppText, Button, ErrorText } from "../../components/ui";
+import { AppText, Button, errorMessage, ErrorText, ToggleRow } from "@trevana/ui";
 import { useApi } from "../../state/AppProvider";
 import { colors, spacing } from "../../theme";
 

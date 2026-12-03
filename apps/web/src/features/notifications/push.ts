@@ -13,7 +13,7 @@
  * development this reports "unsupported".
  */
 import type { Api } from "../../api/endpoints";
-import { UserFacingError } from "../../components/Screen";
+import { UserFacingError } from "@trevana/ui/client";
 import { isIos } from "../pwa/install";
 import { isStandalone } from "../pwa/pwa";
 import { type PushStatus, pushStatus, urlBase64ToUint8Array } from "./pushSupport";

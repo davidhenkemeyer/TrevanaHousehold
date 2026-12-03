@@ -15,10 +15,21 @@ import { type CoinCurrency, formatAmount } from "@trevana/domain";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { GradientHeader } from "../../src/components/brand";
-import { BackLink, Segmented, Sheet } from "../../src/components/forms";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Avatar, Button, Card, Chip, ErrorText, TextField } from "../../src/components/ui";
+import {
+  AppText,
+  Avatar,
+  BackLink,
+  Button,
+  Card,
+  Chip,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  Segmented,
+  Sheet,
+  TextField,
+} from "@trevana/ui";
 import { describeEntry, parseAmountInput, signedAmount } from "../../src/features/rewards/format";
 import { ProBadge, useHasFeature } from "../../src/features/pro/ProBadge";
 import { BadgeGrid, LevelCard } from "../../src/features/progress/ProgressViews";

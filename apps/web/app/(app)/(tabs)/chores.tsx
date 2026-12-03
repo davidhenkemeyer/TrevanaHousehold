@@ -17,10 +17,19 @@ import {
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { GradientHeader } from "../../../src/components/brand";
-import { Segmented, Sheet, ToggleRow } from "../../../src/components/forms";
-import { Screen, errorMessage } from "../../../src/components/Screen";
-import { AppText, Button, Card, Chip, ErrorText } from "../../../src/components/ui";
+import {
+  AppText,
+  Button,
+  Card,
+  Chip,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  Segmented,
+  Sheet,
+  ToggleRow,
+} from "@trevana/ui";
 import { describeAssignment } from "../../../src/features/chores/form";
 import { dayLabel, formatMinutes, shiftWeek } from "../../../src/features/week/week";
 import { WeekGrid } from "../../../src/features/week/WeekGrid";

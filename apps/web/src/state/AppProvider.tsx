@@ -15,10 +15,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type Api, createApi } from "../api/endpoints";
-import { createHttpClient } from "../api/http";
-import { SessionManager, type StoredSession } from "../auth/session";
+import { apiBaseUrl, createHttpClient, SessionManager, type StoredSession } from "@trevana/ui";
 import { type DeviceMode, deviceSettings, sessionStorage } from "../auth/storage";
-import { apiBaseUrl } from "../config";
 import { setAppBadge } from "../features/pwa/pwa";
 
 interface AppContextValue {

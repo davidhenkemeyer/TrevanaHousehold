@@ -1,0 +1,14 @@
+{
+  // Bundled by each app's Metro, so it type-checks with Expo's settings.
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node"],
+    "paths": { "@trevana/app-theme": ["./src/defaultTheme.ts"] }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}

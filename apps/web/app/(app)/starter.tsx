@@ -7,10 +7,17 @@ import type { Room } from "@trevana/domain";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { GradientHeader } from "../../src/components/brand";
-import { BackLink, SelectChip } from "../../src/components/forms";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, Card, ErrorText } from "../../src/components/ui";
+import {
+  AppText,
+  BackLink,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  SelectChip,
+} from "@trevana/ui";
 import { StarterPicker } from "../../src/features/starter/StarterPicker";
 import {
   CHORE_CACHES,

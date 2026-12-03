@@ -2,9 +2,16 @@ import { useMutation } from "@tanstack/react-query";
 import { Link } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { BrandHeader } from "../../src/components/brand";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, Card, ErrorText, TextField } from "../../src/components/ui";
+import {
+  AppText,
+  BrandHeader,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  Screen,
+  TextField,
+} from "@trevana/ui";
 import { useApi, useSession } from "../../src/state/AppProvider";
 import { useServerFeatures } from "../../src/state/serverFeatures";
 import { colors, spacing } from "../../src/theme";

@@ -4,11 +4,11 @@ The Trevana suite is three apps built on one shared core, the **Trevana Engine**
 
 The suite was called Titan until November 2026. "Titan" was crowded (email, watches, graphics cards, many apps) and sounded more forceful than a gentle habit product should, so it became Tenara, and then, the same month, **Trevana**: Tenara had trademark risk (a UK TENARA filing in software and a pending US TENARAI). Trevana is a made-up name; it keeps the "T" artwork. The domain is `trevana.app` (web app at `trevana.app`, API at `api.trevana.app`). The Branding Suite doc still uses the oldest name.
 
-| App            | Store title                     | Audience                    | Tagline                                  | Status                          |
-| -------------- | ------------------------------- | --------------------------- | ---------------------------------------- | ------------------------------- |
-| Trevana Family | Trevana Family: Chores & Habits | Families: chores and habits | "Building Habits, Together."             | In progress (this repo)         |
-| Trevana Team   | Trevana Team: Tasks & Sprints   | Teams: Scrum / Kanban       | "Precision Execution for Modern Teams."  | Not started                     |
-| Trevana Focus  | Trevana Focus: Goals & Routines | Individuals: goals, habits  | "Uninterrupted Flow, Continuous Growth." | Not started; requirements below |
+| App            | Store title                     | Audience                                    | Tagline                                  | Status                                        |
+| -------------- | ------------------------------- | ------------------------------------------- | ---------------------------------------- | --------------------------------------------- |
+| Trevana Family | Trevana Family: Chores & Habits | Families: chores and habits                 | "Building Habits, Together."             | In progress (this repo)                       |
+| Trevana Team   | Trevana Team: Tasks & Sprints   | Teams: routines, projects, optional sprints | "Precision Execution for Modern Teams."  | Designed ([trevana-team.md](trevana-team.md)) |
+| Trevana Focus  | Trevana Focus: Goals & Routines | Individuals: goals, habits                  | "Uninterrupted Flow, Continuous Growth." | Not started; requirements below               |
 
 ## The Trevana Engine (what the apps should share)
 

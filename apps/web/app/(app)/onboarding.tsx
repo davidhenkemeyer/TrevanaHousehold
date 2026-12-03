@@ -6,9 +6,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { GradientHeader } from "../../src/components/brand";
-import { Screen, errorMessage } from "../../src/components/Screen";
-import { AppText, Button, Card, ErrorText, TextField } from "../../src/components/ui";
+import {
+  AppText,
+  Button,
+  Card,
+  errorMessage,
+  ErrorText,
+  GradientHeader,
+  Screen,
+  TextField,
+} from "@trevana/ui";
 import { type SetupStep, nextStep, previousStep, stepLabel } from "../../src/features/setup/flow";
 import { DoneStep, KidsStep, RewardsStep, RoomsStep } from "../../src/features/setup/SetupSteps";
 import { useApi, useSession } from "../../src/state/AppProvider";
