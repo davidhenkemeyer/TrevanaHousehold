@@ -1,4 +1,4 @@
-import { PLAN_TIERS, PRO_FEATURES } from "@trevana/domain";
+import { BASIC_TERMS_VERSIONS, PLAN_TIERS, PRO_FEATURES } from "@trevana/domain";
 import { z } from "zod";
 import { isoDateTimeSchema } from "./common.js";
 import { PAIRING_ALPHABET, normalizePairingCode } from "./pairing.js";
@@ -23,6 +23,8 @@ export const planSchema = z.object({
     maxKids: z.int().nullable(),
     historyDays: z.int().nullable(),
   }),
+  /** Which version of Basic the family has (or would drop to): 1 is the first, more generous one. */
+  basicTerms: z.union(BASIC_TERMS_VERSIONS.map((v) => z.literal(v))),
 });
 export type Plan = z.infer<typeof planSchema>;
 

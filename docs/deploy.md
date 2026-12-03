@@ -69,7 +69,7 @@ Produces: `RESEND_API_KEY`; `EMAIL_FROM` (default `Trevana Family <hello@trevana
 
 ## 6. Payments (Stripe)
 
-Pro is $4.99 a month or $34.99 a year, after the app's own 14-day trial (no card needed, so don't add a Stripe trial).
+Pro is $4.99 a month or $34.99 a year, after the app's own 30-day trial (no card needed, so don't add a Stripe trial).
 
 1. Create a Stripe account. Work in **test mode** first.
 2. Products: one product "Trevana Pro" with two recurring prices, $4.99 monthly and $34.99 yearly. Copy both Price ids (`price_...`).

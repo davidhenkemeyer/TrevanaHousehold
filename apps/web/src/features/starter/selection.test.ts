@@ -16,6 +16,7 @@ function chore(id: string, extra: Partial<StarterChoreView> = {}): StarterChoreV
     minAgeLabel: "Ages 4+",
     suggested: false,
     added: false,
+    proOnly: false,
     ...extra,
   };
 }
@@ -29,6 +30,7 @@ const list: StarterChoreList = {
         chore("dishes", { suggested: true }),
         chore("oven"),
         chore("trash", { suggested: true, added: true }),
+        chore("mop", { suggested: true, proOnly: true }),
       ],
     },
     { room: "PETS", label: "Pets", chores: [chore("feed", { room: "PETS", suggested: true })] },
@@ -52,6 +54,8 @@ describe("starter selection", () => {
     expect(selectedInRooms(list, picked, ["KITCHEN"])).toEqual(["oven"]);
     // Already added chores are never sent again.
     expect(selectedInRooms(list, new Set(["trash", "dishes"]))).toEqual(["dishes"]);
+    // Nor are chores outside the plan.
+    expect(selectedInRooms(list, new Set(["mop", "dishes"]))).toEqual(["dishes"]);
   });
 
   it("labels the button", () => {

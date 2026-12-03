@@ -16,8 +16,8 @@ import { BackLink, Section } from "../../src/components/forms";
 import { Screen, errorMessage } from "../../src/components/Screen";
 import { AppText, Button, Card, ErrorText, TextField } from "../../src/components/ui";
 import {
-  BASIC_INCLUDES,
-  PRO_PERKS,
+  basicIncludes,
+  proPerks,
   formatPrice,
   planHeadline,
   yearlyLabel,
@@ -101,7 +101,7 @@ export default function Pro() {
       ) : (
         <>
           <Section title="Pro adds">
-            {PRO_PERKS.map((perk) => (
+            {proPerks(plan).map((perk) => (
               <View key={perk.title} style={{ gap: spacing.xxs }}>
                 <AppText variant="bodyStrong">{perk.title}</AppText>
                 <AppText color={colors.textMuted}>{perk.detail}</AppText>
@@ -205,7 +205,7 @@ export default function Pro() {
           )}
 
           <Section title="Basic, free forever">
-            {BASIC_INCLUDES.map((line) => (
+            {basicIncludes(plan).map((line) => (
               <AppText key={line} color={colors.textMuted}>
                 {`• ${line}`}
               </AppText>

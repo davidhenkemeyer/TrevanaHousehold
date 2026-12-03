@@ -216,7 +216,7 @@ const REWARD_OPTIONS: readonly { value: RewardCurrency; label: string; hint: str
   {
     value: "NONE",
     label: "Nothing",
-    hint: "Chores are just chores. Kids still earn XP, levels, and badges.",
+    hint: "Chores are just chores. Kids still earn XP and levels, and keep streaks.",
   },
 ];
 

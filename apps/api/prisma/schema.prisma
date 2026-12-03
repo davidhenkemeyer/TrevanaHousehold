@@ -118,6 +118,8 @@ model Family {
   trialEndsAt       DateTime?
   /// The family's Stripe customer ("cus_..."), made at its first checkout. Any parent can manage it.
   billingCustomerId String?        @unique
+  /// Which version of Basic applies (domain BASIC_TERMS). Families made before December 2026 have 1, the first, more generous Basic, for good.
+  basicTerms        Int            @default(2)
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 

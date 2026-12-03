@@ -6,11 +6,12 @@
 import type { StarterChoreList, StarterRoom } from "@trevana/contracts";
 import type { Room } from "@trevana/domain";
 
-/** Ticked to begin with: the API's suggestions not yet added, in the given rooms (all if none). */
+/** Ticked to begin with: the API's suggestions not yet added (and in the plan), in the given rooms (all if none). */
 export function initialSelection(list: StarterChoreList, rooms?: readonly Room[]): Set<string> {
   const ids = new Set<string>();
   for (const room of visibleRooms(list, rooms)) {
-    for (const chore of room.chores) if (chore.suggested && !chore.added) ids.add(chore.id);
+    for (const chore of room.chores)
+      if (chore.suggested && !chore.added && !chore.proOnly) ids.add(chore.id);
   }
   return ids;
 }
@@ -29,14 +30,14 @@ export function toggleId(selected: ReadonlySet<string>, id: string): Set<string>
   return next;
 }
 
-/** Keeps only the ids still shown (after rooms are unticked), in list order. */
+/** Keeps only the ids still shown (after rooms are unticked) and addable, in list order. */
 export function selectedInRooms(
   list: StarterChoreList,
   selected: ReadonlySet<string>,
   rooms?: readonly Room[],
 ): string[] {
   return visibleRooms(list, rooms).flatMap((r) =>
-    r.chores.filter((c) => selected.has(c.id) && !c.added).map((c) => c.id),
+    r.chores.filter((c) => selected.has(c.id) && !c.added && !c.proOnly).map((c) => c.id),
   );
 }
 

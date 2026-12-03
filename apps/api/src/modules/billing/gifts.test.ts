@@ -99,7 +99,7 @@ describe("gift codes during the trial", () => {
       session: mom,
       body: { code },
     });
-    // The trial runs 14 days from T0; the gift adds 30 after that.
-    expect(res.json<Plan>().endsAt).toBe(new Date(T0.getTime() + days(44)).toISOString());
+    // The trial runs 30 days from T0; the gift adds 30 after that.
+    expect(res.json<Plan>().endsAt).toBe(new Date(T0.getTime() + days(60)).toISOString());
   });
 });

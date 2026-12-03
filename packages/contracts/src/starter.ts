@@ -22,6 +22,8 @@ export const starterChoreSchema = z.object({
   suggested: z.boolean(),
   /** Already added to this family (archived chores don't count). */
   added: z.boolean(),
+  /** Outside this family's plan: shown with a Pro lock, and can't be added. */
+  proOnly: z.boolean(),
 });
 export type StarterChoreView = z.infer<typeof starterChoreSchema>;
 

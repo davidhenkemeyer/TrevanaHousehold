@@ -6,15 +6,17 @@
  *   1. coins: one EARNED ledger entry per assignee, split in whole units, in
  *      the family's currency (none when the currency is NONE);
  *   2. XP: each assignee earns the chore's full XP;
- *   3. badges: any the assignees have newly earned (never removed);
- *   4. the family goal: marked reached when everyone's XP crosses its target.
+ *   3. badges: any the assignees have newly earned (never removed), when the
+ *      plan includes badges;
+ *   4. the family goal: marked reached when everyone's XP crosses its target
+ *      (Pro; on Basic it waits, and a later approval on Pro marks it).
  *
  * New badges and a reached goal also create notifications.
  *
  * Unique constraints plus `skipDuplicates` make every step safe to repeat.
  * XP and badges are recorded even when the family hides them.
  */
-import { earnedBadges, earnings, goalProgress, earnsCoins } from "@trevana/domain";
+import { allows, earnedBadges, earnings, goalProgress, earnsCoins } from "@trevana/domain";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { everyoneIn, notify } from "../notifications/service.js";
 import { memberHistory } from "../progress/history.js";
@@ -39,8 +41,9 @@ export async function onApproved(
     where: { id: instance.familyId },
     select: { rewardCurrency: true, currencyCode: true, timeZone: true, ...planSelect },
   });
+  const plan = planOf(family, now);
   // Real money is Pro; once Pro ends, money chores still earn XP but no coins.
-  const paysCoins = earnsCoins(family.rewardCurrency, planOf(family, now));
+  const paysCoins = earnsCoins(family.rewardCurrency, plan);
 
   // 1. Coins.
   const shares = !paysCoins
@@ -76,8 +79,10 @@ export async function onApproved(
     skipDuplicates: true,
   });
 
-  // 3. Badges.
-  for (const membershipId of instance.assigneeIds) {
+  // 3. Badges. Without them in the plan, none are awarded; earned ones stay,
+  // and the next approval with badges awards any earned in the meantime.
+  const awardsBadges = allows(plan, "badges");
+  for (const membershipId of awardsBadges ? instance.assigneeIds : []) {
     const history = await memberHistory(tx, membershipId, family.timeZone, now);
     const already = await tx.memberBadge.findMany({
       where: { membershipId },
@@ -106,7 +111,8 @@ export async function onApproved(
     }
   }
 
-  // 4. The family goal.
+  // 4. The family goal (Pro).
+  if (!allows(plan, "familyGoal")) return;
   const goal = await tx.familyGoal.findFirst({
     where: { familyId: instance.familyId, closedAt: null, reachedAt: null },
   });

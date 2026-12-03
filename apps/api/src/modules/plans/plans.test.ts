@@ -16,9 +16,12 @@ describe("plans", () => {
   const t = useTestApp();
   const f = (familyId: string, path = "") => `/v1/families/${familyId}${path}`;
 
-  async function family(plan: "PRO" | "TRIAL" | "BASIC") {
+  async function family(plan: "PRO" | "TRIAL" | "BASIC", basicTerms?: number) {
     const mom = await t.signup({ displayName: "Mom" });
-    const created = await t.createFamily(mom, "The Testers", { plan });
+    const created = await t.createFamily(mom, "The Testers", {
+      plan,
+      ...(basicTerms !== undefined && { basicTerms }),
+    });
     return { mom, familyId: created.family.id, created };
   }
 
@@ -34,26 +37,26 @@ describe("plans", () => {
   }
 
   describe("the trial", () => {
-    it("gives every new family 14 days of Pro, then Basic", async () => {
+    it("gives every new family 30 days of Pro, then Basic", async () => {
       const { mom, familyId, created } = await family("TRIAL");
       expect(created.family.plan).toMatchObject({
         tier: "PRO",
         reason: "TRIAL",
-        endsAt: new Date(T0.getTime() + days(14)).toISOString(),
+        endsAt: new Date(T0.getTime() + days(30)).toISOString(),
         trialUsed: false,
         features: { photos: true, money: true, textMessages: true },
         limits: { maxKids: null },
       });
 
-      t.advance(days(14));
+      t.advance(days(30));
       const later = await t.refresh(mom);
       expect(await planOf(later, familyId)).toMatchObject({
         tier: "BASIC",
         reason: null,
         endsAt: null,
         trialUsed: true,
-        features: { photos: false, money: false },
-        limits: { maxParents: 2, maxKids: 3, historyDays: 30 },
+        features: { photos: false, money: false, badges: false, fullStarterList: false },
+        limits: { maxParents: 2, maxKids: 2, historyDays: 7 },
       });
     });
 
@@ -70,9 +73,9 @@ describe("plans", () => {
           select: { familyId: true, title: true },
         });
 
-      await planAllFamilies({ db: t.db, now: () => new Date(T0.getTime() + days(10)) }, quiet);
+      await planAllFamilies({ db: t.db, now: () => new Date(T0.getTime() + days(26)) }, quiet);
       expect(await reminders()).toEqual([]);
-      const at = () => new Date(T0.getTime() + days(11) + 60_000);
+      const at = () => new Date(T0.getTime() + days(27) + 60_000);
       await planAllFamilies({ db: t.db, now: at }, quiet);
       await planAllFamilies({ db: t.db, now: at }, quiet);
       expect(await reminders()).toEqual([{ familyId, title: "Your Pro trial ends in 3 days" }]);
@@ -80,8 +83,26 @@ describe("plans", () => {
   });
 
   describe("Basic limits", () => {
-    it("fits 3 kids; a 4th needs Pro", async () => {
+    it("fits 2 kids; a 3rd needs Pro", async () => {
       const { mom, familyId } = await family("BASIC");
+      for (const name of ["A", "B"]) await t.addChild(mom, familyId, { displayName: name });
+      const third = await t.request("POST", f(familyId, "/children"), {
+        session: mom,
+        body: { displayName: "C" },
+      });
+      expectPro(third, "extraMembers");
+      expect(third.json()).toMatchObject({
+        error: { message: expect.stringContaining("up to 2 parents and 2 kids") },
+      });
+      expect((await planOf(mom, familyId)).limits).toEqual({
+        maxParents: 2,
+        maxKids: 2,
+        historyDays: 7,
+      });
+    });
+
+    it("keeps the first Basic (3 kids, 30 days) for families made before it changed", async () => {
+      const { mom, familyId } = await family("BASIC", 1);
       for (const name of ["A", "B", "C"]) await t.addChild(mom, familyId, { displayName: name });
       const fourth = await t.request("POST", f(familyId, "/children"), {
         session: mom,
@@ -91,6 +112,41 @@ describe("plans", () => {
       expect(fourth.json()).toMatchObject({
         error: { message: expect.stringContaining("up to 2 parents and 3 kids") },
       });
+      const plan = await planOf(mom, familyId);
+      expect(plan.limits).toEqual({ maxParents: 2, maxKids: 3, historyDays: 30 });
+      expect(plan.features).toMatchObject({ badges: true, fullStarterList: true, photos: false });
+    });
+
+    it("offers Basic 20 starter chores, and the first Basic and Pro all of them", async () => {
+      type List = { rooms: { chores: { id: string; suggested: boolean; proOnly: boolean }[] }[] };
+      const all = async (session: Session, familyId: string) =>
+        (await t.request("GET", f(familyId, "/starter-chores"), { session }))
+          .json<List>()
+          .rooms.flatMap((r) => r.chores);
+
+      const basic = await family("BASIC");
+      const list = await all(basic.mom, basic.familyId);
+      expect(list).toHaveLength(56);
+      expect(list.filter((c) => !c.proOnly)).toHaveLength(20);
+      const locked = list.find((c) => c.proOnly)!;
+      const open = list.find((c) => !c.proOnly)!;
+      expectPro(
+        await t.request("POST", f(basic.familyId, "/starter-chores"), {
+          session: basic.mom,
+          body: { templateIds: [open.id, locked.id] },
+        }),
+        "fullStarterList",
+      );
+      const added = await t.request("POST", f(basic.familyId, "/starter-chores"), {
+        session: basic.mom,
+        body: { templateIds: [open.id] },
+      });
+      expect(added.statusCode).toBe(201);
+
+      for (const terms of [1, undefined]) {
+        const other = await family(terms === 1 ? "BASIC" : "PRO", terms);
+        expect((await all(other.mom, other.familyId)).some((c) => c.proOnly)).toBe(false);
+      }
     });
 
     it("fits a second parent; a third needs Pro, when inviting and when accepting", async () => {
@@ -171,7 +227,7 @@ describe("plans", () => {
     it("lets a parent turn a Pro setting off, but not on", async () => {
       const { mom, familyId } = await family("TRIAL");
       const chore = await t.createChore(mom, familyId, { requiresPhoto: true });
-      t.advance(days(15));
+      t.advance(days(31));
       const later = await t.refresh(mom);
       const on = await t.request("PATCH", f(familyId, `/chores/${chore.id}`), {
         session: later,
@@ -188,8 +244,8 @@ describe("plans", () => {
 
   describe("after Pro ends", () => {
     /** A trial family with money, a photo chore for Billy, then the trial runs out. */
-    async function lapsed() {
-      const { mom, familyId } = await family("TRIAL");
+    async function lapsed(options: { basicTerms?: number; goal?: boolean } = {}) {
+      const { mom, familyId } = await family("TRIAL", options.basicTerms);
       const billy = await t.addChild(mom, familyId, { displayName: "Billy" });
       const money = await t.request("PATCH", f(familyId), {
         session: mom,
@@ -203,7 +259,14 @@ describe("plans", () => {
         requiresPhoto: true,
         rewardAmount: 100,
       });
-      t.advance(days(15));
+      if (options.goal) {
+        const goal = await t.request("POST", f(familyId, "/goal"), {
+          session: mom,
+          body: { name: "Pizza night", targetXp: 10 },
+        });
+        expect(goal.statusCode).toBe(201);
+      }
+      t.advance(days(31));
       const parent = await t.refresh(mom);
       // Plan the new day (the planning job does this every night).
       await t.request("POST", f(familyId, "/schedule/replan"), { session: parent });
@@ -218,6 +281,54 @@ describe("plans", () => {
       if (!item) throw new Error("no chore today");
       return item;
     };
+
+    async function approveToday(kid: Session, mom: Session, familyId: string) {
+      const today = await todayFor(kid, familyId);
+      const submitted = await t.request("POST", f(familyId, `/instances/${today.id}/submissions`), {
+        session: kid,
+        body: {},
+      });
+      const submissionId = submitted.json<SubmitResponse>().submission.id;
+      const approved = await t.request("POST", f(familyId, `/submissions/${submissionId}/review`), {
+        session: mom,
+        body: { action: "APPROVE" },
+      });
+      expect(approved.statusCode).toBe(200);
+    }
+
+    type ProgressBody = {
+      members: { member: { membershipId: string }; xp: number; badges: { key: string }[] }[];
+      goal: { progressXp: number; reachedAt: string | null } | null;
+    };
+    const progressOf = async (session: Session, familyId: string) =>
+      (await t.request("GET", f(familyId, "/progress"), { session })).json<ProgressBody>();
+
+    it("awards no new badges and hides the family goal, keeping both for Pro", async () => {
+      const { mom, familyId, billy, kid } = await lapsed({ goal: true });
+      await approveToday(kid, mom, familyId);
+      let progress = await progressOf(mom, familyId);
+      const row = progress.members.find((m) => m.member.membershipId === billy.id);
+      expect(row?.xp).toBeGreaterThan(0);
+      expect(row?.badges).toEqual([]);
+      expect(progress.goal).toBeNull();
+      expect(
+        (await t.db.familyGoal.findFirstOrThrow({ where: { familyId } })).reachedAt,
+      ).toBeNull();
+
+      // Pro again: the goal is back with all the XP since it started.
+      await grantPro(t.deps(), familyId, new Date("2100-01-01T00:00:00Z"));
+      progress = await progressOf(mom, familyId);
+      expect(progress.goal?.progressXp).toBeGreaterThanOrEqual(10);
+    });
+
+    it("keeps awarding badges on the first Basic", async () => {
+      const { mom, familyId, billy, kid } = await lapsed({ basicTerms: 1 });
+      await approveToday(kid, mom, familyId);
+      const row = (await progressOf(mom, familyId)).members.find(
+        (m) => m.member.membershipId === billy.id,
+      );
+      expect(row?.badges.map((b) => b.key)).toContain("FIRST_CHORE");
+    });
 
     it("stops asking for photos and keeps the setting", async () => {
       const { mom, familyId, kid } = await lapsed();
@@ -265,8 +376,19 @@ describe("plans", () => {
       expect(payout.statusCode).toBe(201);
     });
 
-    it("hides history older than 30 days, but balances count everything", async () => {
-      const { mom, familyId } = await family("TRIAL");
+    it("hides history older than 7 days (30 on the first Basic), but balances count everything", async () => {
+      const recent = await family("BASIC");
+      const kid: Member = await t.addChild(recent.mom, recent.familyId, { displayName: "Kid" });
+      await t.request("PATCH", f(recent.familyId), {
+        session: recent.mom,
+        body: { rewardCurrency: "POINTS" },
+      });
+      await t.request("POST", f(recent.familyId, "/rewards/corrections"), {
+        session: recent.mom,
+        body: { memberId: kid.id, currency: "POINTS", amount: 5, note: "Starting points" },
+      });
+
+      const { mom, familyId } = await family("BASIC", 1);
       const billy: Member = await t.addChild(mom, familyId, { displayName: "Billy" });
       await t.request("PATCH", f(familyId), { session: mom, body: { rewardCurrency: "POINTS" } });
       const fix = await t.request("POST", f(familyId, "/rewards/corrections"), {
@@ -274,8 +396,23 @@ describe("plans", () => {
         body: { memberId: billy.id, currency: "POINTS", amount: 40, note: "Starting points" },
       });
       expect(fix.statusCode).toBe(201);
-      t.advance(days(31));
-      const later = await t.refresh(mom);
+      t.advance(days(8));
+      // 8 days on: gone on today's Basic, kept on the first Basic.
+      const recentLater = await t.refresh(recent.mom);
+      const recentLedger = await t.request(
+        "GET",
+        f(recent.familyId, `/rewards/ledger?memberId=${kid.id}`),
+        { session: recentLater },
+      );
+      expect(recentLedger.json<LedgerPage>().items).toEqual([]);
+      const firstLater = await t.refresh(mom);
+      const kept = await t.request("GET", f(familyId, `/rewards/ledger?memberId=${billy.id}`), {
+        session: firstLater,
+      });
+      expect(kept.json<LedgerPage>().items).toHaveLength(1);
+
+      t.advance(days(23));
+      const later = await t.refresh(firstLater);
       const ledger = await t.request("GET", f(familyId, `/rewards/ledger?memberId=${billy.id}`), {
         session: later,
       });

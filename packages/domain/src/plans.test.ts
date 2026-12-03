@@ -7,6 +7,7 @@ import {
   featureMap,
   giftEndsAt,
   historyStart,
+  limitsFor,
   photoRequired,
   trialEndsAtFor,
 } from "./plans.js";
@@ -15,6 +16,8 @@ const now = new Date("2026-11-11T12:00:00Z");
 const days = (n: number) => new Date(now.getTime() + n * 86_400_000);
 const BASIC = { tier: "BASIC" } as const;
 const PRO = { tier: "PRO" } as const;
+/** A family made under the first Basic (before December 2026). */
+const BASIC_V1 = { tier: "BASIC", basicTerms: 1 } as const;
 
 describe("effectivePlan", () => {
   it("is Pro during the trial", () => {
@@ -23,6 +26,7 @@ describe("effectivePlan", () => {
       reason: "TRIAL",
       endsAt: days(3),
       trialUsed: false,
+      basicTerms: 2,
     });
   });
 
@@ -32,6 +36,7 @@ describe("effectivePlan", () => {
       reason: null,
       endsAt: null,
       trialUsed: true,
+      basicTerms: 2,
     });
   });
 
@@ -58,15 +63,23 @@ describe("effectivePlan", () => {
     expect(effectivePlan({ trialEndsAt: now, proExpiresAt: null }, now).tier).toBe("BASIC");
   });
 
-  it("starts trials 14 days long", () => {
-    expect(trialEndsAtFor(now)).toEqual(days(14));
+  it("keeps a family's Basic terms, and treats unknown ones as current", () => {
+    const facts = { trialEndsAt: null, proExpiresAt: null };
+    expect(effectivePlan({ ...facts, basicTerms: 1 }, now).basicTerms).toBe(1);
+    expect(effectivePlan({ ...facts, basicTerms: 99 }, now).basicTerms).toBe(2);
+  });
+
+  it("starts trials 30 days long", () => {
+    expect(trialEndsAtFor(now)).toEqual(days(30));
   });
 });
 
 describe("limits and features", () => {
-  it("fits 2 parents and 3 kids on Basic, any number on Pro", () => {
-    expect(canAddMember(BASIC, "CHILD", { parents: 1, kids: 2 })).toBe(true);
-    expect(canAddMember(BASIC, "CHILD", { parents: 1, kids: 3 })).toBe(false);
+  it("fits 2 parents and 2 kids on Basic (3 on the first Basic), any number on Pro", () => {
+    expect(canAddMember(BASIC, "CHILD", { parents: 1, kids: 1 })).toBe(true);
+    expect(canAddMember(BASIC, "CHILD", { parents: 1, kids: 2 })).toBe(false);
+    expect(canAddMember(BASIC_V1, "CHILD", { parents: 1, kids: 2 })).toBe(true);
+    expect(canAddMember(BASIC_V1, "CHILD", { parents: 1, kids: 3 })).toBe(false);
     expect(canAddMember(BASIC, "PARENT", { parents: 1, kids: 3 })).toBe(true);
     expect(canAddMember(BASIC, "PARENT", { parents: 2, kids: 0 })).toBe(false);
     expect(canAddMember(PRO, "CHILD", { parents: 2, kids: 9 })).toBe(true);
@@ -74,6 +87,13 @@ describe("limits and features", () => {
 
   it("lists every feature for the app", () => {
     expect(featureMap(BASIC)).toMatchObject({ photos: false, money: false, textMessages: false });
+    expect(Object.values(featureMap(BASIC)).some(Boolean)).toBe(false);
+    expect(featureMap(BASIC_V1)).toMatchObject({
+      badges: true,
+      fullStarterList: true,
+      familyGoal: false,
+      photos: false,
+    });
     expect(Object.values(featureMap(PRO)).every(Boolean)).toBe(true);
   });
 });
@@ -96,7 +116,9 @@ describe("after Pro ends", () => {
     expect(boardOpen(PRO)).toBe(true);
     expect(boardOpen(BASIC)).toBe(false);
     expect(historyStart(PRO, now)).toBeNull();
-    expect(historyStart(BASIC, now)).toEqual(days(-30));
+    expect(historyStart(BASIC, now)).toEqual(days(-7));
+    expect(historyStart(BASIC_V1, now)).toEqual(days(-30));
+    expect(limitsFor(BASIC_V1)).toEqual({ maxParents: 2, maxKids: 3, historyDays: 30 });
   });
 });
 

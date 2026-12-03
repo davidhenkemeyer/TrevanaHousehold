@@ -1,12 +1,14 @@
 /**
  * The starter chore list as tick boxes, one card per room. Used by the
- * "Add from the starter list" screen and by first-time setup.
+ * "Add from the starter list" screen and by first-time setup. Chores outside
+ * the family's plan show with a Pro chip instead of a tick box.
  */
 import type { StarterRoom } from "@trevana/contracts";
 import { View } from "react-native";
 import { Section } from "../../components/forms";
 import { AppText, Checkbox, Chip } from "../../components/ui";
 import { colors, spacing } from "../../theme";
+import { ProBadge } from "../pro/ProBadge";
 
 export function StarterPicker({
   rooms,
@@ -29,6 +31,14 @@ export function StarterPicker({
                     {c.name}
                   </AppText>
                   <Chip label="ADDED" />
+                </View>
+              ) : c.proOnly ? (
+                // Outside the family's plan: shown so parents see what Pro adds.
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+                  <AppText color={colors.textMuted} style={{ flex: 1 }}>
+                    {c.name}
+                  </AppText>
+                  <ProBadge feature="fullStarterList" />
                 </View>
               ) : (
                 <Checkbox

@@ -4,6 +4,13 @@
  * this only words it.
  */
 import type { Plan } from "@trevana/contracts";
+import {
+  BASIC_TERMS,
+  CURRENT_BASIC_TERMS,
+  type ProFeature,
+  STARTER_CHORES,
+  isBasicStarter,
+} from "@trevana/domain";
 import { ApiError } from "../../api/http";
 
 const day = (iso: string) =>
@@ -26,37 +33,77 @@ export function planHeadline(plan: Plan, now: Date): string {
   return plan.willRenew ? `Pro · renews ${day(plan.endsAt)}` : `Pro · ends ${day(plan.endsAt)}`;
 }
 
-/** What Pro adds, in the order the Pro screen lists it. */
-export const PRO_PERKS: readonly { title: string; detail: string }[] = [
-  { title: "Room for everyone", detail: "More than 2 parents and 3 kids." },
-  {
-    title: "Photo proof",
-    detail: "Kids snap a photo when they're done, with reference photos and pins.",
-  },
-  {
-    title: "Real-money allowance",
-    detail: "Track what each kid has earned and what you've paid out.",
-  },
-  {
-    title: "Rewards catalog and job board",
-    detail: "Kids trade points for rewards and claim paid extra jobs.",
-  },
-  { title: "Family goal", detail: "Everyone's XP fills one bar toward a family treat." },
-  {
-    title: "Daily text messages",
-    detail: "Today's chores by text, with a one-tap link into the app.",
-  },
-  { title: "Full history", detail: "Basic keeps the last 30 days." },
-];
+/** A family's version of Basic (the current one while the plan is loading). */
+function basicOf(plan: Pick<Plan, "basicTerms"> | undefined) {
+  return BASIC_TERMS[plan?.basicTerms ?? CURRENT_BASIC_TERMS];
+}
 
-/** Basic's list, for the comparison. */
-export const BASIC_INCLUDES: readonly string[] = [
-  "Up to 2 parents and 3 kids",
-  "Automatic scheduling by age and time",
-  "The starter chore list",
-  "Review, points, XP, levels, badges, and streaks",
-  "The daily digest and the web app",
-];
+/** "Basic keeps the last 7 days." */
+function historyLine(days: number | null): string {
+  return days === null ? "Basic keeps everything." : `Basic keeps the last ${days} days.`;
+}
+
+/** What Pro adds over this family's Basic, in the order the Pro screen lists it. */
+export function proPerks(
+  plan: Pick<Plan, "basicTerms"> | undefined,
+): { title: string; detail: string }[] {
+  const basic = basicOf(plan);
+  const { maxParents, maxKids, historyDays } = basic.limits;
+  const perks: { title: string; detail: string; feature?: ProFeature }[] = [
+    { title: "Room for everyone", detail: `More than ${maxParents} parents and ${maxKids} kids.` },
+    {
+      title: "Photo proof",
+      detail: "Kids snap a photo when they're done, with reference photos and pins.",
+    },
+    {
+      title: "Real-money allowance",
+      detail: "Track what each kid has earned and what you've paid out.",
+    },
+    {
+      title: "Rewards catalog and job board",
+      detail: "Kids trade points for rewards and claim paid extra jobs.",
+    },
+    {
+      title: "Badges",
+      detail: "Kids collect badges for milestones, streaks, and mastering chores.",
+      feature: "badges",
+    },
+    { title: "Family goal", detail: "Everyone's XP fills one bar toward a family treat." },
+    {
+      title: "The full starter list",
+      detail: `All ${STARTER_CHORES.length} ready-made chores. Basic has ${STARTER_CHORES.filter(isBasicStarter).length}.`,
+      feature: "fullStarterList",
+    },
+    {
+      title: "Daily text messages",
+      detail: "Today's chores by text, with a one-tap link into the app.",
+    },
+    { title: "Full history", detail: historyLine(historyDays) },
+  ];
+  // Leave out what this family's Basic already has.
+  return perks
+    .filter((p) => p.feature === undefined || !basic.includes.has(p.feature))
+    .map(({ title, detail }) => ({ title, detail }));
+}
+
+/** This family's Basic, for the comparison. */
+export function basicIncludes(plan: Pick<Plan, "basicTerms"> | undefined): string[] {
+  const basic = basicOf(plan);
+  const { maxParents, maxKids, historyDays } = basic.limits;
+  const badges = basic.includes.has("badges");
+  return [
+    `Up to ${maxParents} parents and ${maxKids} kids`,
+    "Automatic scheduling by age and time",
+    basic.includes.has("fullStarterList")
+      ? "The whole starter chore list"
+      : `${STARTER_CHORES.filter(isBasicStarter).length} starter chores`,
+    badges
+      ? "Review, points, XP, levels, badges, and streaks"
+      : "Review, points, XP, levels, and streaks",
+    historyDays === null ? "All your history" : `The last ${historyDays} days of history`,
+    "The daily email and the web app",
+  ];
+}
 
 /** True for the API's "that's a Pro feature" answer. */
 export function isProRequired(error: unknown): boolean {

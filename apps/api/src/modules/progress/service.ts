@@ -11,11 +11,18 @@ import type {
   MemberProgress,
   Progress,
 } from "@trevana/contracts";
-import { BADGES, MASTERY_BADGE, goalProgress, isMasteryKey, levelFor } from "@trevana/domain";
+import {
+  BADGES,
+  MASTERY_BADGE,
+  allows,
+  goalProgress,
+  isMasteryKey,
+  levelFor,
+} from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import type { FamilyGoal } from "../../generated/prisma/client.js";
 import { requireMember, requireParent } from "../access.js";
-import { requirePro } from "../plans/service.js";
+import { loadPlan, requirePro } from "../plans/service.js";
 import { toPerson } from "../instances/views.js";
 import { memberHistory } from "./history.js";
 
@@ -84,10 +91,15 @@ export async function getProgress(deps: Deps, userId: string, familyId: string):
     });
   }
 
-  const goal = await deps.db.familyGoal.findFirst({
-    where: { familyId, closedAt: null },
-    orderBy: { startedAt: "desc" },
-  });
+  // The family goal is Pro. On Basic it's kept but hidden, and shows again,
+  // with every bit of XP since it started, when Pro returns.
+  const goalShown = allows(await loadPlan(deps.db, familyId, now), "familyGoal");
+  const goal = goalShown
+    ? await deps.db.familyGoal.findFirst({
+        where: { familyId, closedAt: null },
+        orderBy: { startedAt: "desc" },
+      })
+    : null;
   return {
     gamification: family.gamification,
     members: rows,

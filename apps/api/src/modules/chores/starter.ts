@@ -19,8 +19,10 @@ import {
   ROOM_LABELS,
   STARTER_CHORES,
   type StarterChore,
+  allows,
   describeRecurrence,
   findStarterChore,
+  isBasicStarter,
   starterDeadlineMinutes,
   starterEligible,
   starterRecurrence,
@@ -32,6 +34,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { requireParent } from "../access.js";
 import { familyToday, planFamily } from "../instances/generate.js";
 import { photoSigner } from "../instances/views.js";
+import { loadPlan, proRequired } from "../plans/service.js";
 import { choreInclude, toChoreDto } from "./service.js";
 
 type DbOrTx = Deps["db"] | Prisma.TransactionClient;
@@ -70,6 +73,7 @@ export async function listStarterChores(
   const { today } = await familyToday(deps.db, familyId, deps.now());
   const members = await ageMembers(deps.db, familyId);
   const added = await addedTemplateIds(deps.db, familyId);
+  const fullList = allows(await loadPlan(deps.db, familyId, deps.now()), "fullStarterList");
 
   const view = (t: StarterChore): StarterChoreView => ({
     id: t.id,
@@ -84,6 +88,7 @@ export async function listStarterChores(
     minAgeLabel: MIN_AGE_LABELS[t.minAge],
     suggested: t.suggested === true && suitsFamily(t, members),
     added: added.has(t.id),
+    proOnly: !fullList && !isBasicStarter(t),
   });
   return {
     rooms: ROOMS.map((room) => ({
@@ -111,6 +116,11 @@ export async function addStarterChores(
     if (!t) throw badRequest("UNKNOWN_TEMPLATE", `There's no starter chore "${id}".`);
     return t;
   });
+  // Basic adds only its 20; the rest of the list is Pro.
+  if (templates.some((t) => !isBasicStarter(t))) {
+    const plan = await loadPlan(deps.db, familyId, deps.now());
+    if (!allows(plan, "fullStarterList")) throw proRequired("fullStarterList");
+  }
 
   return deps.db.$transaction(async (tx) => {
     const { today } = await familyToday(tx, familyId, deps.now());

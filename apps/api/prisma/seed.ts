@@ -32,7 +32,7 @@ try {
         name: "The Example Family",
         timeZone: "America/Chicago",
         rewardCurrency: "POINTS",
-        // A new family: on the 14-day Pro trial.
+        // A new family: on the 30-day Pro trial.
         trialEndsAt: trialEndsAtFor(new Date()),
       },
     });

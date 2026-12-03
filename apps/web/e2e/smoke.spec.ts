@@ -770,7 +770,7 @@ test("plans: a new family is on the Pro trial and can see what Pro adds", async 
   await button(page, "Skip").click(); // rewards
   await button(page, "Invite the other parent").click();
 
-  await expect(text(page, "Pro trial · 14 days left", true)).toBeVisible();
+  await expect(text(page, "Pro trial · 30 days left", true)).toBeVisible();
   await button(page, "See Trevana Pro").click();
   await expect(text(page, "Photo proof", true)).toBeVisible();
   await expect(text(page, "Basic, free forever", true)).toBeVisible();
@@ -1123,6 +1123,8 @@ test("forgot your password from the sign-in screen, then send feedback", async (
 
   await page.goto("/");
   await text(page, "Forgot your password?", true).click();
+  // Wait for the new screen, or the sign-in screen's Email field (on its way out) gets picked.
+  await expect(text(page, /send you a link to choose a new one/)).toBeVisible();
   await field(page, "Email").fill(email);
   await button(page, "Email me a reset link").click();
   await expect(text(page, "Check your email", true)).toBeVisible();

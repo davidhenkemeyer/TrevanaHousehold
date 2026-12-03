@@ -19,7 +19,7 @@ import { parseAmountInput } from "../../src/features/rewards/format";
 import { invalidateRewards, useRewards } from "../../src/features/rewards/useRewards";
 import { useApi, useFamily } from "../../src/state/AppProvider";
 import { colors, spacing } from "../../src/theme";
-import { ProBadge } from "../../src/features/pro/ProBadge";
+import { ProBadge, useHasFeature } from "../../src/features/pro/ProBadge";
 
 const CURRENCY_HINT: Record<RewardCurrency, string> = {
   NONE: "Chores don't earn anything. (Levels and badges arrive in a later update and work without rewards.)",
@@ -37,6 +37,7 @@ export default function RewardsSettings() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { familyId, family, role } = useFamily();
+  const badgesOn = useHasFeature("badges");
   const { currency, currencyCode, format } = useRewards();
   const [name, setName] = useState("");
   const [goalName, setGoalName] = useState("");
@@ -134,7 +135,11 @@ export default function RewardsSettings() {
 
             <Section
               title="Levels and badges"
-              hint="Everyone earns XP for approved chores, levels up, keeps streaks, and collects badges. Nobody is ranked against anyone."
+              hint={
+                badgesOn
+                  ? "Everyone earns XP for approved chores, levels up, keeps streaks, and collects badges. Nobody is ranked against anyone."
+                  : "Everyone earns XP for approved chores, levels up, and keeps streaks (badges come with Pro). Nobody is ranked against anyone."
+              }
             >
               <ToggleRow
                 label="Show levels and badges"

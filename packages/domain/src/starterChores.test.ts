@@ -4,6 +4,7 @@ import { defaultWeeklyCapacity } from "./defaults.js";
 import { describeRecurrence } from "./describe.js";
 import { occurrencesBetween, validateRecurrenceRule } from "./recurrence.js";
 import {
+  isBasicStarter,
   type AgeMember,
   ROOMS,
   STARTER_CHORES,
@@ -34,6 +35,13 @@ describe("starter chores", () => {
     for (const room of ROOMS) {
       expect(STARTER_CHORES.filter((t) => t.room === room).length).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  it("gives Basic 20 of the 56 chores, with at least one in every room", () => {
+    expect(STARTER_CHORES).toHaveLength(56);
+    const basic = STARTER_CHORES.filter(isBasicStarter);
+    expect(basic).toHaveLength(20);
+    for (const room of ROOMS) expect(basic.some((t) => t.room === room)).toBe(true);
   });
 
   it.each(STARTER_CHORES.map((t) => [t.id, t] as const))(

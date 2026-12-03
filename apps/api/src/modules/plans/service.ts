@@ -3,19 +3,19 @@
  *
  * The rules live in packages/domain/src/plans.ts. This module loads what the
  * database knows (the trial end and the subscription mirrored from
- * RevenueCat), turns it into an EffectivePlan, and throws PRO_REQUIRED where
+ * Stripe, or a gift, and which version of Basic it has), turns it into an EffectivePlan, and throws PRO_REQUIRED where
  * a Basic family reaches for a Pro feature. Nothing else checks plans.
  */
 import type { Plan } from "@trevana/contracts";
 import {
   type EffectivePlan,
-  PLAN_LIMITS,
   type ProFeature,
   type Role,
   allows,
   canAddMember,
   effectivePlan,
   featureMap,
+  limitsFor,
 } from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import { AppError } from "../../errors.js";
@@ -56,11 +56,13 @@ type DbOrTx = Deps["db"] | Prisma.TransactionClient;
 /** Select (or include) this on a Family to compute its plan. */
 export const planSelect = {
   trialEndsAt: true,
+  basicTerms: true,
   subscription: { select: { expiresAt: true, willRenew: true, store: true } },
 } as const satisfies Prisma.FamilySelect;
 
 export interface PlanRow {
   trialEndsAt: Date | null;
+  basicTerms: number;
   subscription: {
     expiresAt: Date | null;
     willRenew: boolean;
@@ -70,7 +72,11 @@ export interface PlanRow {
 
 export function planOf(row: PlanRow, now: Date): EffectivePlan {
   return effectivePlan(
-    { trialEndsAt: row.trialEndsAt, proExpiresAt: row.subscription?.expiresAt ?? null },
+    {
+      trialEndsAt: row.trialEndsAt,
+      proExpiresAt: row.subscription?.expiresAt ?? null,
+      basicTerms: row.basicTerms,
+    },
     now,
   );
 }
@@ -92,12 +98,13 @@ export function toPlanDto(row: PlanRow, now: Date): Plan {
     willRenew: plan.reason === "SUBSCRIPTION" && (sub?.willRenew ?? false),
     store: plan.reason === "SUBSCRIPTION" ? (sub?.store ?? null) : null,
     features: featureMap(plan),
-    limits: PLAN_LIMITS[plan.tier],
+    limits: limitsFor(plan),
+    basicTerms: plan.basicTerms,
   };
 }
 
 const FEATURE_NAMES: Record<ProFeature, string> = {
-  extraMembers: "More than 2 parents or 3 kids",
+  extraMembers: "More family members",
   photos: "Photo proof",
   money: "Real-money allowance",
   catalog: "The rewards catalog",
@@ -105,6 +112,8 @@ const FEATURE_NAMES: Record<ProFeature, string> = {
   familyGoal: "The family goal",
   textMessages: "Daily text messages",
   fullHistory: "Full history",
+  badges: "Badges",
+  fullStarterList: "The full starter list",
 };
 
 export function proRequired(feature: ProFeature): AppError {
@@ -134,7 +143,7 @@ export async function requireRoomFor(
   const parents = await db.membership.count({ where: { familyId, active: true, role: "PARENT" } });
   const kids = await db.membership.count({ where: { familyId, active: true, role: "CHILD" } });
   if (!canAddMember(plan, role, { parents, kids })) {
-    const limits = PLAN_LIMITS.BASIC;
+    const limits = limitsFor(plan);
     throw new AppError(
       403,
       "PRO_REQUIRED",

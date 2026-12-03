@@ -65,12 +65,13 @@ export interface TestApp {
   /**
    * Creates a family. Test families are on Pro (a promotional subscription to
    * 2100) so feature tests don't depend on the trial; pass `plan` to test plans.
-   * TRIAL: just the 14-day trial; BASIC: trial already over, never subscribed.
+   * TRIAL: just the 30-day trial; BASIC: trial already over, never subscribed.
    */
   createFamily(
     parent: Session,
     name?: string,
-    options?: { plan?: "PRO" | "TRIAL" | "BASIC" },
+    /** `basicTerms: 1` makes a family from before December 2026 (the first Basic). */
+    options?: { plan?: "PRO" | "TRIAL" | "BASIC"; basicTerms?: number },
   ): Promise<FamilyDetail>;
   addChild(
     parent: Session,
@@ -234,7 +235,18 @@ export function useTestApp(): TestApp {
       const created = res.json<FamilyDetail>();
       const familyId = created.family.id;
       const plan = options.plan ?? "PRO";
-      if (plan === "TRIAL") return created;
+      if (options.basicTerms !== undefined) {
+        await db.family.update({
+          where: { id: familyId },
+          data: { basicTerms: options.basicTerms },
+        });
+      }
+      if (plan === "TRIAL") {
+        if (options.basicTerms === undefined) return created;
+        const again = await t.request("GET", `/v1/families/${familyId}`, { session: parent });
+        expectStatus(again, 200);
+        return again.json<FamilyDetail>();
+      }
       if (plan === "BASIC") {
         await db.family.update({ where: { id: familyId }, data: { trialEndsAt: now } });
       } else {

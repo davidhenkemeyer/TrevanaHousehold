@@ -76,7 +76,10 @@ export interface StarterChore {
   cue?: string;
   checklist?: readonly string[];
   minAge: MinAge;
-  /** Ticked by default when the family picks this room. */
+  /**
+   * Ticked by default when the family picks this room. The suggested chores
+   * are also Basic's starter list (`isBasicStarter`); the rest need Pro.
+   */
   suggested?: boolean;
 }
 
@@ -250,4 +253,12 @@ export function suggestedStarterIds(
   return STARTER_CHORES.filter(
     (t) => t.suggested === true && picked.has(t.room) && suitsFamily(t, members),
   ).map((t) => t.id);
+}
+
+/**
+ * Whether Basic includes this starter chore. Basic gets the suggested ones
+ * (20, covering every room); Pro, and families on the first Basic, get them all.
+ */
+export function isBasicStarter(template: StarterChore): boolean {
+  return template.suggested === true;
 }
