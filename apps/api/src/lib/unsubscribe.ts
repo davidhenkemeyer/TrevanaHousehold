@@ -58,3 +58,46 @@ export function unsubscribeHeaders(
     "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
   };
 }
+
+// Trevana Focus: its daily email is per person (no membership), so its
+// tokens name the user instead, signed under their own label so a Family
+// token can never be used as a Focus one or the other way round.
+
+const FOCUS_PREFIX = "focus";
+
+function focusSignature(config: Keys, userId: string): string {
+  return createHmac("sha256", config.jwtSecret)
+    .update(`trevana-unsubscribe:focus:${userId}`)
+    .digest("base64url")
+    .slice(0, 32);
+}
+
+export function focusUnsubscribeToken(config: Keys, userId: string): string {
+  return `${FOCUS_PREFIX}.${userId}.${focusSignature(config, userId)}`;
+}
+
+/** The user id a Focus token is for, or null if it isn't one of ours. */
+export function readFocusUnsubscribeToken(config: Keys, token: string): string | null {
+  const [prefix, userId, sig] = token.split(".");
+  if (prefix !== FOCUS_PREFIX || !userId || !sig || !/^[0-9a-f-]{36}$/.test(userId)) return null;
+  const expected = Buffer.from(focusSignature(config, userId));
+  const given = Buffer.from(sig);
+  return given.length === expected.length && timingSafeEqual(given, expected) ? userId : null;
+}
+
+/** The footer link: the Focus app's /unsubscribe page, which confirms on screen. */
+export function focusUnsubscribePageUrl(
+  config: Keys & Pick<AppConfig, "focusAppUrl">,
+  userId: string,
+): string {
+  return `${config.focusAppUrl}/unsubscribe?token=${focusUnsubscribeToken(config, userId)}`;
+}
+
+/** One-click unsubscribe headers for the Focus daily email. */
+export function focusUnsubscribeHeaders(
+  config: Keys & Pick<AppConfig, "apiUrl">,
+  userId: string,
+): Record<string, string> {
+  const url = `${config.apiUrl}/v1/focus/unsubscribe?token=${focusUnsubscribeToken(config, userId)}`;
+  return { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
+}

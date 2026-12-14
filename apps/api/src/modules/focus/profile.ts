@@ -7,8 +7,9 @@ import type { FocusProfileResponse, UpdateFocusProfileBody } from "@trevana/focu
 import { type PlainDate, instantToPlainDate } from "@trevana/domain";
 import { focusTrialEndsAt } from "@trevana/focus-domain";
 import type { Deps } from "../../deps.js";
-import { AppError, notFound } from "../../errors.js";
+import { AppError, badRequest, notFound } from "../../errors.js";
 import type { FocusProfile } from "../../generated/prisma/client.js";
+import { readFocusUnsubscribeToken } from "../../lib/unsubscribe.js";
 import { countActiveGoals, planForProfile } from "./plans.js";
 import { toPlanDto } from "./views.js";
 
@@ -76,4 +77,16 @@ export async function updateProfile(
     });
   }
   return getProfile(deps, userId);
+}
+
+/** Turns the daily email off for the person a link's token is for (no sign-in needed). */
+export async function unsubscribeFocusEmail(
+  deps: Pick<Deps, "db" | "config">,
+  token: string,
+): Promise<void> {
+  const userId = readFocusUnsubscribeToken(deps.config, token);
+  const updated = userId
+    ? await deps.db.focusProfile.updateMany({ where: { userId }, data: { digestEmail: false } })
+    : { count: 0 };
+  if (updated.count === 0) throw badRequest("INVALID_TOKEN", "This unsubscribe link doesn't work.");
 }

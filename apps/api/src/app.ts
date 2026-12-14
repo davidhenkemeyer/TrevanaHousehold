@@ -52,7 +52,7 @@ import { familyRoutes } from "./modules/families/routes.js";
 import { inviteRoutes } from "./modules/invites/routes.js";
 import { billingRoutes, billingWebhookRoutes } from "./modules/billing/routes.js";
 import { textRoutes, textWebhookRoutes } from "./modules/texts/routes.js";
-import { focusRoutes } from "./modules/focus/routes.js";
+import { focusPublicRoutes, focusRoutes } from "./modules/focus/routes.js";
 import { teamPublicRoutes, teamRoutes } from "./modules/team/routes.js";
 
 export interface BuildAppOptions {
@@ -188,6 +188,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await v1.register(teamPublicRoutes, { deps, prefix: "/team" });
       // Trevana Focus: personal goals, also on the shared account.
       await v1.register(focusRoutes, { deps, prefix: "/focus" });
+      await v1.register(focusPublicRoutes, { deps, prefix: "/focus" });
       // Development only: read emails the outbox kept instead of sending.
       if (config.devTools && isOutbox(deps.email)) {
         await v1.register(devRoutes, {

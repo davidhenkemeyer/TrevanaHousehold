@@ -26,6 +26,7 @@
     "job:cleanup-photos": "tsx --env-file-if-exists=.env src/jobs/run-once.ts cleanup-photos",
     "job:send-instant": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-instant",
     "job:send-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-digests",
+    "job:send-focus-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-focus-digests",
     "storage:setup": "tsx --env-file-if-exists=.env src/jobs/run-once.ts storage-setup",
     "demo:reset": "tsx --env-file-if-exists=.env src/jobs/run-once.ts reset-demo",
     "gift:code": "tsx --env-file-if-exists=.env src/jobs/run-once.ts gift-code",

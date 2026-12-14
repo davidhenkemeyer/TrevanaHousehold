@@ -27,6 +27,7 @@ import {
   updateGoalBodySchema,
   updatePlanItemBodySchema,
 } from "@trevana/focus-contracts";
+import { errorResponseSchema } from "@trevana/contracts";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
@@ -189,5 +190,33 @@ export const focusRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { 
     "/check-ins",
     { schema: { body: checkInBodySchema, response: { 200: checkInResponseSchema } } },
     async (request) => today.uncheck(deps, request.userId, request.body),
+  );
+};
+
+/** Focus routes that need no sign-in: one-click unsubscribe from the daily email. */
+export const focusPublicRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { deps }) => {
+  // Mail apps' one-click unsubscribe (RFC 8058) POSTs a form body; the web
+  // app's /unsubscribe page posts JSON. Either way the token is in the query.
+  app.addContentTypeParser(
+    "application/x-www-form-urlencoded",
+    { parseAs: "string" },
+    (_request, body, done) => done(null, body),
+  );
+  app.post(
+    "/unsubscribe",
+    {
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        querystring: z.object({ token: z.string().min(10).max(300) }),
+        response: {
+          200: z.object({ status: z.literal("unsubscribed") }),
+          400: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      await profile.unsubscribeFocusEmail(deps, request.query.token);
+      return { status: "unsubscribed" as const };
+    },
   );
 };

@@ -16,6 +16,7 @@ import type { Deps } from "../deps.js";
 import { reportError } from "../lib/errorTracking.js";
 import { deleteExpiredLinks } from "../modules/auth/links.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
+import { sendFocusDigests } from "./focusDigest.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
@@ -31,6 +32,8 @@ export const JOBS = {
   sendInstant: { name: "send-instant-notifications", cron: "* * * * *" },
   /** Every 15 minutes: each person's daily digest, once their local digest time passes. */
   sendDigests: { name: "send-digests", cron: "*/15 * * * *" },
+  /** Every 15 minutes: Trevana Focus daily emails, once each person's local time passes. */
+  sendFocusDigests: { name: "send-focus-digests", cron: "*/15 * * * *" },
 } as const;
 
 export interface RunningJobs {
@@ -42,7 +45,7 @@ export async function startJobs(
   deps: Pick<Deps, "db" | "now" | "storage" | "push" | "email" | "sms" | "ntfy"> & {
     config: Pick<
       AppConfig,
-      "databaseUrl" | "photoRetentionDays" | "appUrl" | "apiUrl" | "jwtSecret"
+      "databaseUrl" | "photoRetentionDays" | "appUrl" | "apiUrl" | "jwtSecret" | "focusAppUrl"
     >;
   },
   log: FastifyBaseLogger,
@@ -102,6 +105,9 @@ export async function startJobs(
   });
   await work(JOBS.sendDigests.name, async () => {
     await sendDigests(deps, log);
+  });
+  await work(JOBS.sendFocusDigests.name, async () => {
+    await sendFocusDigests(deps, log);
   });
 
   if (options.demo) {

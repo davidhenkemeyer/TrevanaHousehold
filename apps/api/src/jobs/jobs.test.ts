@@ -143,6 +143,7 @@ describe("background jobs", () => {
             databaseUrl: testDatabaseUrl(),
             photoRetentionDays: 90,
             appUrl: "http://localhost:8081",
+            focusAppUrl: "http://localhost:8083",
             apiUrl: "http://localhost:3000",
             jwtSecret: "test-secret-that-is-at-least-32-characters-long",
           },
@@ -159,6 +160,7 @@ describe("background jobs", () => {
             [JOBS.cleanUpPhotos.name, JOBS.cleanUpPhotos.cron],
             [JOBS.sendInstant.name, JOBS.sendInstant.cron],
             [JOBS.sendDigests.name, JOBS.sendDigests.cron],
+            [JOBS.sendFocusDigests.name, JOBS.sendFocusDigests.cron],
           ].sort(),
         );
       } finally {

@@ -1,6 +1,6 @@
 /**
  * Runs one job immediately, without the scheduler. For local development and
- * operations: `pnpm --filter @trevana/api job:plan`, `job:mark-late`, `job:cleanup-photos`, `job:send-instant`, or `job:send-digests`.
+ * operations: `pnpm --filter @trevana/api job:plan`, `job:mark-late`, `job:cleanup-photos`, `job:send-instant`, `job:send-digests`, or `job:send-focus-digests`.
  */
 import pino from "pino";
 import { loadConfig } from "../config.js";
@@ -13,6 +13,7 @@ import {
   createSmsSender,
 } from "../lib/senders.js";
 import { createS3Storage } from "../lib/storage/s3.js";
+import { sendFocusDigests } from "./focusDigest.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
@@ -63,6 +64,8 @@ try {
     console.log({ sent: await sendInstantNotifications(deps, log) });
   } else if (job === "send-digests") {
     console.log({ digests: await sendDigests(deps, log) });
+  } else if (job === "send-focus-digests") {
+    console.log({ focusDigests: await sendFocusDigests(deps, log) });
   } else if (job === "gift-code") {
     // gift:code --days 365 [--uses 1] [--expires YYYY-MM-DD] [--note "Beta testers"]
     const args = process.argv.slice(3);

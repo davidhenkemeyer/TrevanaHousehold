@@ -10,6 +10,7 @@ import type {
 } from "@trevana/focus-contracts";
 import type { MyWorkspaces } from "@trevana/team-contracts";
 import { describe, expect, it } from "vitest";
+import { sendFocusDigests } from "../../jobs/focusDigest.js";
 import { type Session, days, useTestApp } from "../../test/harness.js";
 
 // The test clock starts at T0: Tuesday 2026-11-10, 06:00 in Chicago.
@@ -338,6 +339,88 @@ describe("Trevana Focus", () => {
       ).json<GoalList>();
       expect(list.goals).toHaveLength(1);
       expect(list.plan.tier).toBe("GOLD");
+    });
+  });
+
+  describe("the daily email", () => {
+    const quiet = { info: () => undefined, warn: () => undefined };
+    const send = () => sendFocusDigests(t.deps(), quiet);
+
+    async function confirmed(email: string): Promise<Session> {
+      const person = await start(await t.signup({ email, displayName: "Sam Lee" }));
+      await t.db.user.update({
+        where: { id: person.user.id },
+        data: { emailVerifiedAt: new Date() },
+      });
+      return person;
+    }
+
+    it("goes once a day after 07:30 local, with the streak, each goal, and a one-tap link", async () => {
+      const person = await confirmed("sam@example.com");
+      const goal = await createGoal(person, {
+        ...weight,
+        startDate: "2026-11-09",
+        planItems: [
+          {
+            title: "Walk 30 minutes",
+            recurrence: { freq: "DAILY", startDate: "2026-11-09" },
+            isKey: true,
+          },
+        ],
+      });
+      await t.request("POST", "/v1/focus/check-ins", {
+        session: person,
+        body: { planItemId: goal.planItems[0]!.id, date: "2026-11-09" },
+      });
+
+      // 06:00 in Chicago: too early.
+      expect(await send()).toBe(0);
+      t.advance(days(1) / 16); // 07:30
+      expect(await send()).toBe(1);
+      expect(await send()).toBe(0);
+
+      const email = t.email.messages.at(-1)!;
+      expect(email.to).toBe("sam@example.com");
+      expect(email.subject).toBe("🔥 Day 1 · 1 thing today");
+      expect(email.text).toContain("Lose 15 pounds");
+      expect(email.text).toContain("- Walk 30 minutes");
+      expect(email.text).toContain(`${t.deps().config.focusAppUrl}/go/`);
+      expect(email.headers?.["List-Unsubscribe"]).toContain("/v1/focus/unsubscribe?token=focus.");
+
+      // The link signs in to Focus's Today.
+      const token = t.lastLinkToken("sam@example.com");
+      const redeemed = await t.request("POST", "/v1/auth/link", { body: { token } });
+      expect(redeemed.statusCode).toBe(200);
+      expect(redeemed.json<{ path: string }>().path).toBe("/");
+    });
+
+    it("skips unconfirmed addresses and people without active goals", async () => {
+      const unconfirmed = await start(await t.signup());
+      await createGoal(unconfirmed, workouts);
+      await confirmed("idle@example.com");
+      t.advance(days(1) / 16);
+      expect(await send()).toBe(0);
+    });
+
+    it("stops after one-click unsubscribe, and refuses a forged token", async () => {
+      const person = await confirmed("sam@example.com");
+      await createGoal(person, workouts);
+      t.advance(days(1) / 16);
+      await send();
+      const header = t.email.messages.at(-1)!.headers!["List-Unsubscribe"]!;
+      const token = header.slice(header.indexOf("token=") + 6, -1);
+
+      const forged = await t.request("POST", `/v1/focus/unsubscribe?token=${token.slice(0, -2)}xx`);
+      expect(forged.statusCode).toBe(400);
+      const ok = await t.request("POST", `/v1/focus/unsubscribe?token=${token}`);
+      expect(ok.json()).toEqual({ status: "unsubscribed" });
+
+      t.advance(days(1));
+      expect(await send()).toBe(0);
+      const profile = (
+        await t.request("GET", "/v1/focus/profile", { session: await t.refresh(person) })
+      ).json<FocusProfileResponse>();
+      expect(profile.profile!.digestEmail).toBe(false);
     });
   });
 });
