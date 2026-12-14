@@ -55,6 +55,11 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().default("Trevana Family <hello@trevana.app>"),
   /** Where app feedback (Me > Send feedback) is emailed. */
   FEEDBACK_TO: z.email().default("hello@trevana.app"),
+  // The owner's usage report: who gets the daily summary (accounts, active
+  // people, each app). Unset: no report (a self-hosted server never emails us).
+  USAGE_REPORT_TO: z.email().optional(),
+  // With USAGE_REPORT_TO set: also email it once an hour when new accounts were made.
+  SIGNUP_ALERTS: z.enum(["true", "false"]).default("false"),
   // The API's own public address: the one-click unsubscribe link in emails points here.
   API_URL: z.url().default("http://localhost:3000"),
   // Browser notifications (Web Push). Generate a pair with `pnpm --filter @trevana/api push:keys`.
@@ -133,6 +138,8 @@ export interface AppConfig {
     /** Unset: emails go to the in-memory dev outbox (never in production). */
     resendApiKey?: string;
   };
+  /** The owner's usage emails; unset means none are sent. */
+  usage?: { reportTo: string; signupAlerts: boolean };
   /** The API's public address, without a trailing slash. */
   apiUrl: string;
   /** Web Push keys; unset means browser notifications aren't set up. */
@@ -324,6 +331,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ...(e.RESEND_API_KEY && { resendApiKey: e.RESEND_API_KEY }),
     },
     apiUrl: e.API_URL.replace(/\/+$/, ""),
+    ...(e.USAGE_REPORT_TO && {
+      usage: { reportTo: e.USAGE_REPORT_TO, signupAlerts: e.SIGNUP_ALERTS === "true" },
+    }),
     ...(e.VAPID_PUBLIC_KEY &&
       e.VAPID_PRIVATE_KEY && {
         push: {

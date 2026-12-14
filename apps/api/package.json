@@ -27,6 +27,8 @@
     "job:send-instant": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-instant",
     "job:send-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-digests",
     "job:send-focus-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-focus-digests",
+    "job:send-usage-report": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-usage-report",
+    "stats": "tsx --env-file-if-exists=.env src/jobs/run-once.ts stats",
     "storage:setup": "tsx --env-file-if-exists=.env src/jobs/run-once.ts storage-setup",
     "demo:reset": "tsx --env-file-if-exists=.env src/jobs/run-once.ts reset-demo",
     "gift:code": "tsx --env-file-if-exists=.env src/jobs/run-once.ts gift-code",

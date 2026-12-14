@@ -161,6 +161,8 @@ describe("background jobs", () => {
             [JOBS.sendInstant.name, JOBS.sendInstant.cron],
             [JOBS.sendDigests.name, JOBS.sendDigests.cron],
             [JOBS.sendFocusDigests.name, JOBS.sendFocusDigests.cron],
+            [JOBS.sendUsageReport.name, JOBS.sendUsageReport.cron],
+            [JOBS.sendSignupAlerts.name, JOBS.sendSignupAlerts.cron],
           ].sort(),
         );
       } finally {

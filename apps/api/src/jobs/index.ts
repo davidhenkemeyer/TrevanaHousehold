@@ -20,6 +20,7 @@ import { sendFocusDigests } from "./focusDigest.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
+import { sendSignupAlerts, sendUsageReport } from "./usage.js";
 
 export const JOBS = {
   /** Hourly at :05, UTC. Idempotent, so hourly covers every family's local midnight. */
@@ -34,6 +35,10 @@ export const JOBS = {
   sendDigests: { name: "send-digests", cron: "*/15 * * * *" },
   /** Every 15 minutes: Trevana Focus daily emails, once each person's local time passes. */
   sendFocusDigests: { name: "send-focus-digests", cron: "*/15 * * * *" },
+  /** Daily at 13:00 UTC (early morning in the Americas): the owner's usage report, if USAGE_REPORT_TO is set. */
+  sendUsageReport: { name: "send-usage-report", cron: "0 13 * * *" },
+  /** Hourly at :02: new accounts from the previous hour, if SIGNUP_ALERTS is on. */
+  sendSignupAlerts: { name: "send-signup-alerts", cron: "2 * * * *" },
 } as const;
 
 export interface RunningJobs {
@@ -45,7 +50,13 @@ export async function startJobs(
   deps: Pick<Deps, "db" | "now" | "storage" | "push" | "email" | "sms" | "ntfy"> & {
     config: Pick<
       AppConfig,
-      "databaseUrl" | "photoRetentionDays" | "appUrl" | "apiUrl" | "jwtSecret" | "focusAppUrl"
+      | "databaseUrl"
+      | "photoRetentionDays"
+      | "appUrl"
+      | "apiUrl"
+      | "jwtSecret"
+      | "focusAppUrl"
+      | "usage"
     >;
   },
   log: FastifyBaseLogger,
@@ -108,6 +119,12 @@ export async function startJobs(
   });
   await work(JOBS.sendFocusDigests.name, async () => {
     await sendFocusDigests(deps, log);
+  });
+  await work(JOBS.sendUsageReport.name, async () => {
+    await sendUsageReport(deps, log);
+  });
+  await work(JOBS.sendSignupAlerts.name, async () => {
+    await sendSignupAlerts(deps, log);
   });
 
   if (options.demo) {

@@ -1,6 +1,7 @@
 /**
  * Runs one job immediately, without the scheduler. For local development and
- * operations: `pnpm --filter @trevana/api job:plan`, `job:mark-late`, `job:cleanup-photos`, `job:send-instant`, `job:send-digests`, or `job:send-focus-digests`.
+ * operations: `pnpm --filter @trevana/api job:plan`, `job:mark-late`, `job:cleanup-photos`, `job:send-instant`, `job:send-digests`, `job:send-focus-digests`, or `job:send-usage-report`;
+ * and `stats` (usage numbers, printed).
  */
 import pino from "pino";
 import { loadConfig } from "../config.js";
@@ -18,6 +19,9 @@ import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { expireOpenJobs, markLateInstances } from "./lateness.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
+import { sendSignupAlerts, sendUsageReport } from "./usage.js";
+import { usageTable } from "../modules/usage/report.js";
+import { collectUsage } from "../modules/usage/service.js";
 import { createDeps } from "../app.js";
 import { createGiftCode, grantPro } from "../modules/billing/service.js";
 import { resetDemo } from "../modules/demo/service.js";
@@ -66,6 +70,21 @@ try {
     console.log({ digests: await sendDigests(deps, log) });
   } else if (job === "send-focus-digests") {
     console.log({ focusDigests: await sendFocusDigests(deps, log) });
+  } else if (job === "stats") {
+    // Usage over the last 24 hours, 7 days, and 30 days (read-only).
+    const now = deps.now();
+    const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+    const columns = [
+      { label: "24 hours", report: await collectUsage(db, { from: ago(1), to: now }) },
+      { label: "7 days", report: await collectUsage(db, { from: ago(7), to: now }) },
+      { label: "30 days", report: await collectUsage(db, { from: ago(30), to: now }) },
+    ];
+    console.log(usageTable(columns));
+  } else if (job === "send-usage-report") {
+    console.log({
+      usageReport: await sendUsageReport(deps, log),
+      signupAlerts: await sendSignupAlerts(deps, log),
+    });
   } else if (job === "gift-code") {
     // gift:code --days 365 [--uses 1] [--expires YYYY-MM-DD] [--note "Beta testers"]
     const args = process.argv.slice(3);
@@ -96,7 +115,7 @@ try {
     }
   } else {
     console.error(
-      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | storage-setup | grant-pro | gift-code | reset-demo>",
+      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | send-focus-digests | send-usage-report | stats | storage-setup | grant-pro | gift-code | reset-demo>",
     );
     process.exitCode = 1;
   }

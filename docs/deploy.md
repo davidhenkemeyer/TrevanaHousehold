@@ -33,6 +33,8 @@ Register `trevana.app` (Cloudflare Registrar is simplest, since Pages and DNS ar
 1. Create a Neon project with Postgres 16, in the region closest to your Fly region.
 2. Copy the **pooled** connection string: it becomes `DATABASE_URL`. Keep the **direct** one for running migrations by hand if you ever need to. Both end with `?sslmode=require`.
 
+3. Use a paid plan (Launch) from the start. The job queue checks the database every few seconds, so it never scales to zero: the smallest size runs about 180 compute-hours a month, and the free plan's 100 run out mid-month, after which Neon suspends the database until the next month. A warning like "85% of your monthly compute allowance" means this, not traffic.
+
 Produces: `DATABASE_URL`.
 
 ## 3. Photo storage (S3, or R2)
@@ -141,6 +143,11 @@ Notifications in the free ntfy app, as an alternative to browser notifications (
 - **Sentry** (optional): create a Node project and set `SENTRY_DSN` on the API. It reports unexpected server errors and failed jobs, with the route pattern only (no URLs, request bodies, or personal data).
 - **Uptime:** add two checks in any uptime monitor (UptimeRobot and Better Stack have free plans): `https://api.trevana.app/health` (expects `{"status":"ok"}`) and `https://trevana.app`. Fly also restarts the machine if `/health` fails.
 - **Logs:** `fly logs`.
+- **Usage (who's using Trevana):**
+  - Set `USAGE_REPORT_TO` to your address (`fly secrets set USAGE_REPORT_TO=...`). Each morning (13:00 UTC) it emails a summary of the last 24 hours: new accounts, active people, sign-ins, demo visits, feedback, and per app (new and active families, workspaces, and Focus people; Pro and trials).
+  - Add `SIGNUP_ALERTS=true` for an email each hour in which someone signed up, with their name, address, and which apps they've set up.
+  - Any time: `pnpm --filter @trevana/api stats` prints the same numbers over 24 hours, 7 days, and 30 days. Against production, from `apps/api` with the production env file: `npx tsx --env-file=prod.env src/jobs/run-once.ts stats` (or on the machine: `fly ssh console -C "node dist/jobs/run-once.js stats"`).
+  - It's all counted from data the apps already keep (no tracking scripts); the public demo is left out.
 
 ## 13. Before launch
 
