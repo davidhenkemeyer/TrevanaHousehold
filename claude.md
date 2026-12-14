@@ -6,6 +6,8 @@
 
 **Trevana Team** (office teams: recurring work, tasks, review, optional sprints) is being built alongside it in this repo: `apps/team-web` at `team.trevana.app`, on the same API and account (one login for both apps). Design, decisions, and progress: [docs/trevana-team.md](docs/trevana-team.md).
 
+**Trevana Focus** (one person's own goals: weight, workouts, spending, reading, habits; an AI coach comes in stage 2) is built the same way: `apps/focus-web` at `focus.trevana.app`, on the same API and account. Design, decisions, and progress: [docs/trevana-focus.md](docs/trevana-focus.md).
+
 **It ships as a web app only** (decided November 2026; see the plan's Step 13): an installable PWA, with no iOS or Android store apps. A daily email (free) or text (Pro) with a one-tap sign-in link brings people into the web app, and Web Push covers instant alerts. Subscriptions are sold with Stripe.
 
 ## Core Requirements for Claude
@@ -90,6 +92,16 @@
   - The Team web app adopts the shared sign-in cookie when it has no session of its own (`AppProvider`).
   - Pages keep a phone-width column (`<Screen>`, 640px); side-by-side layouts such as the board pass `width="wide"` (1440px) and size their columns from their own measured width (`boardColumnsPerRow`: 4, 2, or 1).
   - Tests: `modules/team/team.test.ts`; e2e: `pnpm --filter @trevana/team-web e2e`.
+- **Trevana Focus (separate product, shared account):**
+  - Rules live only in `packages/focus-domain` (goal shapes and validation with safety limits, progress and pace lines, streaks and freezes, plan steps, plans, templates, the daily email; pure, `now` passed in). Schemas live in `packages/focus-contracts`. Routes are under `/v1/focus` in `apps/api/src/modules/focus`, scoped to the signed-in person: someone else's goal, step, or entry is 404 (`GOAL_NOT_FOUND`, ...).
+  - Focus tables (`FocusProfile`, `FocusGoal`, `FocusGoalChange`, `FocusPlanItem`, `FocusCheckIn`, `FocusEntry`) point only at `User`. Focus code never imports Family or Team modules, and they never import Focus.
+  - Adults only: the profile is created by `PATCH /v1/focus/profile` with `ageConfirmed: true` (`AGE_CONFIRMATION_REQUIRED`), which also starts the 30-day Gold trial. Without a profile, Focus routes answer `FOCUS_NOT_STARTED` and the app shows its welcome screen.
+  - **Progress and streaks are computed, never stored** (`progressFor`, `computeStreaks`). Progress always counts from the goal's original start; edits check the version (`STALE_GOAL`) and write a `FocusGoalChange` row each.
+  - Check-ins (`POST`/`DELETE /check-ins`) are idempotent and go back at most 7 days (`BACKFILL_DAYS`); a step that counts toward the goal adds or removes its entry in the same transaction. A step with history is retired (its rule ends yesterday), not deleted.
+  - Plans: Basic (1 active goal), Silver (3), Gold (5), with a 30-day Gold trial, in `focus-domain/src/plans.ts`, enforced only in `modules/focus/plans.ts` (`GOAL_LIMIT`). Billing is stage 5.
+  - Rows become responses only through `modules/focus/views.ts`.
+  - The daily email (`jobs/focusDigest.ts`, every 15 minutes) goes to confirmed addresses with the email on and an active goal, at the person's time; its link opens Focus (`createLink(..., { app: "focus" })`) and it carries its own one-click unsubscribe (`focusUnsubscribeToken`, `POST /v1/focus/unsubscribe`). `FOCUS_APP_URL` defaults to `focus.` plus APP_URL's host (`:8083` on localhost).
+  - Theme `themeFor("focus")` (light; Zen Violet and Calming Teal). Tests: `modules/focus/focus.test.ts`; e2e: `pnpm --filter @trevana/focus-web e2e`.
 - Inside a Prisma transaction, run queries one at a time (no `Promise.all` on `tx`): a transaction has one connection. Prisma 7 itself still triggers a `pg` "client.query() while executing" deprecation warning internally; it's harmless on pg 8.
 
 ## Layout
@@ -99,6 +111,9 @@ apps/team-web       Trevana Team's web app (team.trevana.app): app/ (auth) sign-
                     (app) welcome, task/new, task/[id]; (tabs) Today, Board, People, Settings
 packages/ui         shared app kit: components, HTTP client, session manager (source, bundled by each app)
 packages/team-domain, packages/team-contracts   Team's rules and API schemas
+apps/focus-web      Trevana Focus's web app (focus.trevana.app): app/ (auth) sign-in, sign-up; unsubscribe;
+                    (app) welcome (18+), goal/new, goal/[id]; (tabs) Today, Goals, Me
+packages/focus-domain, packages/focus-contracts Focus's rules and API schemas
 apps/web            the web app (Expo Router + react-native-web, static build)
   app/              routes: go/[token] (one-tap links); (auth) sign-in, sign-up, email-link, forgot-password, pair, claim; (app) onboarding (4-step setup), who, password, feedback,
                     chore/[id], chore-edit/[id] ("new" creates), starter*, pro*, rewards,
@@ -172,8 +187,10 @@ deploy/selfhost/    self-hosting: docker-compose.yml, web.Dockerfile (Caddy), Ca
 - `pnpm --filter @trevana/web dev`: the web app's dev server, in a browser
 - `pnpm --filter @trevana/web export:web` then `pnpm --filter @trevana/web serve`: the static web build on :8081, served like production (SPA fallback for deep links such as `/go/<token>`, plus `_headers`)
 - `pnpm --filter @trevana/team-web dev` (port 8082), `export:web`, `serve` (:8082), `e2e` (needs the API on :3000 in development and the served Team app): the Trevana Team web app
+- `pnpm --filter @trevana/focus-web dev` (port 8083), `export:web`, `serve` (:8083), `e2e` (needs the API on :3000 and the served Focus app): the Trevana Focus web app
+- `pnpm --filter @trevana/api job:send-focus-digests`: send Focus's daily emails that are due, now
 - `pnpm --filter @trevana/web e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
-- `pnpm --filter @trevana/web icons` / `pnpm --filter @trevana/team-web icons`: re-export that app's icon PNGs and web app manifest after editing `assets/brand/<app>` or the palette
+- `pnpm --filter @trevana/web icons` / `team-web icons` / `focus-web icons`: re-export that app's icon PNGs and web app manifest after editing `assets/brand/<app>` or the palette
 - Single package: `pnpm --filter @trevana/domain test`
 
 API tests need Postgres running. They use a separate `chores_test` database that the test setup creates and migrates automatically, and they wipe it between tests. Use the `useTestApp()` harness; it provides a controllable clock (`t.advance(ms)`). Remember that advancing past 15 minutes expires access tokens, so call `t.refresh(session)` afterwards.

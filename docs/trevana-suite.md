@@ -4,11 +4,11 @@ The Trevana suite is three apps built on one shared core, the **Trevana Engine**
 
 The suite was called Titan until November 2026. "Titan" was crowded (email, watches, graphics cards, many apps) and sounded more forceful than a gentle habit product should, so it became Tenara, and then, the same month, **Trevana**: Tenara had trademark risk (a UK TENARA filing in software and a pending US TENARAI). Trevana is a made-up name; it keeps the "T" artwork. The domain is `trevana.app` (web app at `trevana.app`, API at `api.trevana.app`). The Branding Suite doc still uses the oldest name.
 
-| App            | Store title                     | Audience                                    | Tagline                                  | Status                                          |
-| -------------- | ------------------------------- | ------------------------------------------- | ---------------------------------------- | ----------------------------------------------- |
-| Trevana Family | Trevana Family: Chores & Habits | Families: chores and habits                 | "Building Habits, Together."             | In progress (this repo)                         |
-| Trevana Team   | Trevana Team: Tasks & Sprints   | Teams: routines, projects, optional sprints | "Precision Execution for Modern Teams."  | Designed ([trevana-team.md](trevana-team.md))   |
-| Trevana Focus  | Trevana Focus: Goals & Routines | Individuals: goals, habits                  | "Uninterrupted Flow, Continuous Growth." | Proposed ([trevana-focus.md](trevana-focus.md)) |
+| App            | Store title                     | Audience                                    | Tagline                                  | Status                                                            |
+| -------------- | ------------------------------- | ------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------- |
+| Trevana Family | Trevana Family: Chores & Habits | Families: chores and habits                 | "Building Habits, Together."             | In progress (this repo)                                           |
+| Trevana Team   | Trevana Team: Tasks & Sprints   | Teams: routines, projects, optional sprints | "Precision Execution for Modern Teams."  | In progress ([trevana-team.md](trevana-team.md))                  |
+| Trevana Focus  | Trevana Focus: Goals & Routines | Individuals: goals, habits                  | "Uninterrupted Flow, Continuous Growth." | In progress: stage 1 built ([trevana-focus.md](trevana-focus.md)) |
 
 ## The Trevana Engine (what the apps should share)
 
@@ -23,7 +23,9 @@ Trevana Family is being built so its generic parts can move into shared `@trevan
 
 The rule that makes this possible is already in place: business rules live in pure packages (`@trevana/domain`), and the API is the only client of the database. Don't extract anything until a second app needs it; extract from working code, not guesses.
 
-## Trevana Focus: AI-powered goal coach (requirements, not yet built)
+## Trevana Focus: AI-powered goal coach (the original requirements)
+
+The agreed design, the owner's decisions, and progress are in [trevana-focus.md](trevana-focus.md); this section keeps the first requirements for reference.
 
 ### What the user asked for
 

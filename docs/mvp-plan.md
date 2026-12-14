@@ -2,7 +2,7 @@
 
 ## Context
 
-**Trevana Family** ("Building Habits, Together.") is the family app in the Trevana suite (with Trevana Team and Trevana Focus; see [docs/trevana-suite.md](trevana-suite.md)). It's a family chore app that:
+**Trevana Family** ("Building Habits, Together.") is the family app in the Trevana suite (with Trevana Team and Trevana Focus; see [docs/trevana-suite.md](trevana-suite.md); Team's and Focus's own plans are [trevana-team.md](trevana-team.md) and [trevana-focus.md](trevana-focus.md)). It's a family chore app that:
 
 - runs on iOS, Android, and the web (PC);
 - assigns recurring chores (daily, weekly, monthly, quarterly, annual) automatically, based on each member's capacity;

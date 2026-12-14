@@ -2,7 +2,7 @@
 
 **Trevana Focus** ("Uninterrupted Flow, Continuous Growth.") is the suite's app for one person's own goals: losing weight, working out, spending less, reading more, keeping a daily habit. Each goal gets its own plan, its own progress, and an AI coach that keeps adjusting the plan as life happens. It's the first Trevana app with AI on the backend.
 
-This doc is the agreed design. Where there was a real choice, it notes the options considered; the owner's decisions are listed at the end. Nothing is built yet.
+This doc is the agreed design. Where there was a real choice, it notes the options considered; the owner's decisions are listed at the end. Stage 1 (goals, progress, streaks, and the daily email, without AI) is built; see "Progress" below.
 
 ## What the health coach taught us
 
@@ -236,9 +236,9 @@ Why these prices:
 - **Rules carried over:** the server decides plan limits and progress, and the app only shows them; AI output is a suggestion the API checks, never trusted as-is.
 - **Health data:** kept to what the plans need, never shown to partners, deleted with the account, and kept out of logs and error reports.
 
-## Build stages (one commit each, once this design is approved)
+## Build stages
 
-1. **Goals without AI:**
+1. ✅ **Goals without AI:**
    - goals, the 6 templates, plans you edit yourself, Today, check-offs and measurements;
    - progress and pace lines;
    - streaks;
@@ -272,3 +272,37 @@ Why these prices:
 7. **Streaks:** both an overall streak and one per goal.
 8. **Example goals:** the 6 above.
 9. **Adults only (18+) at launch.**
+
+## Progress
+
+### Stage 1, as built (December 2026)
+
+- **Rules** (`packages/focus-domain`):
+  - Goal shapes: REACH, TIMES_PER_WEEK, UNDER_LIMIT, DAILY, COUNT_UP, MILESTONE, and SELF_RATED.
+  - Validation with safety limits: weight loss is capped at 2 lb (0.9 kg) a week, with the earliest safe date offered instead.
+  - Progress and pace lines, measured from the original start. The first week of a weekly goal is prorated to the days left in it.
+  - Streaks, overall and per goal: a day counts when the key steps due that day are done. You earn 1 freeze for every 7 days in a row, holding at most 2.
+  - Plan steps on `@trevana/domain` recurrence; the 6 templates; plans and the trial; the daily email.
+- **API** (`/v1/focus`):
+  - profile (18+, time zone, daily email);
+  - templates and goals (create, edit with history, pause, finish, archive);
+  - plan steps, and entries;
+  - Today, and check-ins, which go back up to 7 days.
+  - Nothing is stored that can be computed: progress, streaks, and freezes come from history.
+- **The daily email:** every 15 minutes the job sends to anyone whose time has come. The email has a one-tap link into Focus and one-click unsubscribe.
+- **The web app** (`apps/focus-web`, port 8083):
+  - welcome (18+);
+  - Today (check-offs, quick log);
+  - Goals; New goal (the examples or from scratch);
+  - a goal's page (progress chart, log, plan steps, edit and history, actions);
+  - Me (daily email and time, time zone, plan, password);
+  - the unsubscribe page.
+  - The icon is a placeholder: the "T" as a target's bullseye.
+  - A Playwright smoke test covers sign-up through checking off today's workout.
+
+### Left for later stages
+
+- The AI coach and the combined-goal check (stage 2), feedback and weekly reviews (stage 3), texts and partners (stage 4).
+- Stripe, gift codes, and pausing goals when the trial ends (stage 5). Stage 1 stores the trial date and enforces the trial's Gold limit of 5; after the trial, no new goals can be started until billing exists.
+- Launch: `focus.trevana.app` (Pages project, DNS, production CORS and `FOCUS_APP_URL`), the final icon, and a demo person (stage 6).
+- Emails' From name is still "Trevana Family" for all three apps.
