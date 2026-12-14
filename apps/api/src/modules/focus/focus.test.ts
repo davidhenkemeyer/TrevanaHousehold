@@ -1,0 +1,343 @@
+import type {
+  FocusProfileResponse,
+  FocusToday,
+  GoalDetail,
+  GoalDto,
+  GoalEntryDto,
+  GoalList,
+  GoalTemplates,
+  PlanItemDto,
+} from "@trevana/focus-contracts";
+import type { MyWorkspaces } from "@trevana/team-contracts";
+import { describe, expect, it } from "vitest";
+import { type Session, days, useTestApp } from "../../test/harness.js";
+
+// The test clock starts at T0: Tuesday 2026-11-10, 06:00 in Chicago.
+const TODAY = "2026-11-10";
+
+describe("Trevana Focus", () => {
+  const t = useTestApp();
+
+  async function start(session?: Session): Promise<Session> {
+    const person = session ?? (await t.signup({ displayName: "Sam Lee" }));
+    const res = await t.request("PATCH", "/v1/focus/profile", {
+      session: person,
+      body: { timeZone: "America/Chicago", ageConfirmed: true },
+    });
+    expect(res.statusCode).toBe(200);
+    return person;
+  }
+
+  async function createGoal(session: Session, body: Record<string, unknown>): Promise<GoalDto> {
+    const res = await t.request("POST", "/v1/focus/goals", { session, body });
+    expect(res.statusCode, res.body).toBe(201);
+    return res.json<GoalDto>();
+  }
+
+  const workouts = {
+    templateId: "work-out-3x",
+    title: "Work out 3 times a week for the next 8 weeks",
+    shape: "TIMES_PER_WEEK",
+    unit: "workouts",
+    startValue: null,
+    targetValue: 3,
+    startDate: TODAY,
+    endDate: "2027-01-05",
+  };
+
+  const weight = {
+    templateId: "lose-15-lb",
+    title: "Lose 15 pounds",
+    shape: "REACH",
+    unit: "lb",
+    startValue: 200,
+    targetValue: 185,
+    startDate: TODAY,
+    endDate: "2027-03-10",
+  };
+
+  describe("the profile", () => {
+    it("starts empty, needs the 18+ confirmation, and starts a Gold trial", async () => {
+      const person = await t.signup();
+      const empty = await t.request("GET", "/v1/focus/profile", { session: person });
+      expect(empty.json<FocusProfileResponse>().profile).toBeNull();
+
+      const noAge = await t.request("PATCH", "/v1/focus/profile", {
+        session: person,
+        body: { timeZone: "America/Chicago" },
+      });
+      expect(noAge.statusCode).toBe(400);
+      expect(noAge.json().error.code).toBe("AGE_CONFIRMATION_REQUIRED");
+
+      await start(person);
+      const profile = (
+        await t.request("GET", "/v1/focus/profile", { session: person })
+      ).json<FocusProfileResponse>().profile!;
+      expect(profile.plan).toMatchObject({ tier: "GOLD", reason: "TRIAL", maxActiveGoals: 5 });
+      expect(profile.digestTime).toBe("07:30");
+    });
+
+    it("is separate from Family and Team: a Focus-only account has neither", async () => {
+      const person = await start();
+      const me = await t.request("GET", "/v1/me", { session: person });
+      expect(me.json<{ memberships: unknown[] }>().memberships).toEqual([]);
+      const workspaces = await t.request("GET", "/v1/team/workspaces", { session: person });
+      expect(workspaces.json<MyWorkspaces>().workspaces).toEqual([]);
+    });
+
+    it("needs a profile before goals", async () => {
+      const person = await t.signup();
+      const res = await t.request("GET", "/v1/focus/goals", { session: person });
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe("FOCUS_NOT_STARTED");
+    });
+  });
+
+  describe("goals", () => {
+    it("lists the 6 example goals with dates from today", async () => {
+      const person = await start();
+      const res = await t.request("GET", "/v1/focus/templates", { session: person });
+      const { templates } = res.json<GoalTemplates>();
+      expect(templates).toHaveLength(6);
+      expect(templates[1]).toMatchObject({
+        id: "work-out-3x",
+        startDate: TODAY,
+        endDate: "2027-01-05",
+      });
+      expect(templates[1]!.plan[0]!.when).toBe("Every week on Mon, Wed, Fri");
+    });
+
+    it("creates a goal from a template with its starter plan", async () => {
+      const person = await start();
+      const goal = await createGoal(person, workouts);
+      expect(goal.status).toBe("ACTIVE");
+      expect(goal.planItems.map((i) => i.title)).toEqual(["Work out"]);
+      expect(goal.planItems[0]).toMatchObject({ isKey: true, countsToward: true });
+      expect(goal.logLabel).toBe("Log a workout");
+      expect(goal.progress.summary).toBe("0 of 3 this week");
+    });
+
+    it("refuses unsafe weight loss, naming the earliest safe date", async () => {
+      const person = await start();
+      const res = await t.request("POST", "/v1/focus/goals", {
+        session: person,
+        body: { ...weight, endDate: "2026-12-10" },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error.code).toBe("INVALID_GOAL");
+      expect(res.json().error.message).toContain("2027-01-02");
+    });
+
+    it("keeps goals private: someone else's goal is not found", async () => {
+      const owner = await start();
+      const goal = await createGoal(owner, workouts);
+      const stranger = await start();
+      for (const [method, url, body] of [
+        ["GET", `/v1/focus/goals/${goal.id}`, undefined],
+        ["PATCH", `/v1/focus/goals/${goal.id}`, { version: 0, title: "Mine now" }],
+        ["POST", `/v1/focus/goals/${goal.id}/entries`, { date: TODAY, value: 1 }],
+        ["DELETE", `/v1/focus/plan-items/${goal.planItems[0]!.id}`, undefined],
+      ] as const) {
+        const res = await t.request(method, url, { session: stranger, body });
+        expect(res.statusCode, url).toBe(404);
+      }
+      const check = await t.request("POST", "/v1/focus/check-ins", {
+        session: stranger,
+        body: { planItemId: goal.planItems[0]!.id, date: TODAY },
+      });
+      expect(check.statusCode).toBe(404);
+    });
+
+    it("limits active goals to the plan, and pausing makes room", async () => {
+      const person = await start();
+      const goals: GoalDto[] = [];
+      for (let i = 0; i < 5; i++)
+        goals.push(await createGoal(person, { ...workouts, title: `Goal ${i}` }));
+      const sixth = await t.request("POST", "/v1/focus/goals", { session: person, body: workouts });
+      expect(sixth.statusCode).toBe(403);
+      expect(sixth.json().error.code).toBe("GOAL_LIMIT");
+
+      const paused = await t.request("POST", `/v1/focus/goals/${goals[0]!.id}/actions`, {
+        session: person,
+        body: { action: "pause", version: 0 },
+      });
+      expect(paused.json<GoalDto>().status).toBe("PAUSED");
+      await createGoal(person, workouts);
+      const resume = await t.request("POST", `/v1/focus/goals/${goals[0]!.id}/actions`, {
+        session: person,
+        body: { action: "resume", version: 1 },
+      });
+      expect(resume.json().error.code).toBe("GOAL_LIMIT");
+    });
+
+    it("needs a plan once the trial is over", async () => {
+      const person = await start();
+      t.advance(days(31));
+      const res = await t.request("POST", "/v1/focus/goals", {
+        session: await t.refresh(person),
+        body: { ...workouts, startDate: "2026-12-11", endDate: "2027-02-05" },
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.message).toContain("trial has ended");
+    });
+
+    it("records edits, refuses stale ones, and measures from the original start", async () => {
+      const person = await start();
+      const goal = await createGoal(person, weight);
+      await t.request("POST", `/v1/focus/goals/${goal.id}/entries`, {
+        session: person,
+        body: { date: TODAY, value: 196 },
+      });
+      const edited = await t.request("PATCH", `/v1/focus/goals/${goal.id}`, {
+        session: person,
+        body: { version: 0, targetValue: 190 },
+      });
+      expect(edited.statusCode).toBe(200);
+      const after = edited.json<GoalDto>();
+      expect(after.version).toBe(1);
+      expect(after.progress.summary).toBe("Down 4 of 10 lb");
+
+      const stale = await t.request("PATCH", `/v1/focus/goals/${goal.id}`, {
+        session: person,
+        body: { version: 0, title: "Old" },
+      });
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json().error.code).toBe("STALE_GOAL");
+
+      const detail = (
+        await t.request("GET", `/v1/focus/goals/${goal.id}`, { session: person })
+      ).json<GoalDetail>();
+      expect(detail.changes).toEqual([
+        expect.objectContaining({ field: "targetValue", from: "185", to: "190" }),
+      ]);
+      expect(detail.entries.map((e) => e.value)).toEqual([196]);
+    });
+  });
+
+  describe("today and check-offs", () => {
+    it("shows today's steps, checks them off once, and logs counted steps", async () => {
+      const person = await start();
+      // Starting Monday the 9th, so Tuesday has nothing due and Wednesday does.
+      const goal = await createGoal(person, { ...workouts, startDate: "2026-11-09" });
+      const itemId = goal.planItems[0]!.id;
+
+      const tuesday = (
+        await t.request("GET", "/v1/focus/today", { session: person })
+      ).json<FocusToday>();
+      expect(tuesday.goals[0]!.items).toEqual([]);
+
+      const notDue = await t.request("POST", "/v1/focus/check-ins", {
+        session: person,
+        body: { planItemId: itemId, date: TODAY },
+      });
+      expect(notDue.json().error.code).toBe("NOT_DUE");
+
+      // Catch up on Monday's workout (a day back is allowed), twice.
+      for (let i = 0; i < 2; i++) {
+        const res = await t.request("POST", "/v1/focus/check-ins", {
+          session: person,
+          body: { planItemId: itemId, date: "2026-11-09" },
+        });
+        expect(res.statusCode).toBe(200);
+      }
+      let detail = (
+        await t.request("GET", `/v1/focus/goals/${goal.id}`, { session: person })
+      ).json<GoalDetail>();
+      expect(detail.entries).toEqual([expect.objectContaining({ value: 1, fromCheckIn: true })]);
+      expect(detail.goal.progress.summary).toBe("1 of 3 this week");
+      expect(detail.goal.streak.current).toBe(1);
+
+      const monday = (
+        await t.request("GET", "/v1/focus/today?date=2026-11-09", { session: person })
+      ).json<FocusToday>();
+      expect(monday.goals[0]!.items).toEqual([
+        expect.objectContaining({ planItemId: itemId, isKey: true, done: true }),
+      ]);
+      expect(monday.streak.current).toBe(1);
+
+      // Undo removes the logged workout too.
+      const undo = await t.request("DELETE", "/v1/focus/check-ins", {
+        session: person,
+        body: { planItemId: itemId, date: "2026-11-09" },
+      });
+      expect(undo.json()).toEqual({ done: false });
+      detail = (
+        await t.request("GET", `/v1/focus/goals/${goal.id}`, { session: person })
+      ).json<GoalDetail>();
+      expect(detail.entries).toEqual([]);
+    });
+
+    it("refuses future days and days more than a week back", async () => {
+      const person = await start();
+      const goal = await createGoal(person, { ...weight, startDate: "2026-11-03" });
+      for (const date of ["2026-11-11", "2026-11-02"]) {
+        const res = await t.request("POST", `/v1/focus/goals/${goal.id}/entries`, {
+          session: person,
+          body: { date, value: 199 },
+        });
+        expect(res.statusCode, date).toBe(400);
+      }
+    });
+
+    it("keeps past streaks when a step's schedule changes", async () => {
+      const person = await start();
+      const goal = await createGoal(person, {
+        ...weight,
+        startDate: "2026-11-08",
+        planItems: [
+          { title: "Walk", recurrence: { freq: "DAILY", startDate: "2026-11-08" }, isKey: true },
+        ],
+      });
+      const walk = goal.planItems[0]!;
+      for (const date of ["2026-11-08", "2026-11-09"]) {
+        await t.request("POST", "/v1/focus/check-ins", {
+          session: person,
+          body: { planItemId: walk.id, date },
+        });
+      }
+      const changed = await t.request("PATCH", `/v1/focus/plan-items/${walk.id}`, {
+        session: person,
+        body: { recurrence: { freq: "WEEKLY", startDate: TODAY, byWeekday: [2, 4] } },
+      });
+      expect(changed.statusCode).toBe(200);
+      const replacement = changed.json<PlanItemDto>();
+      expect(replacement.id).not.toBe(walk.id);
+      expect(replacement.when).toBe("Every week on Tue, Thu");
+
+      const after = (
+        await t.request("GET", `/v1/focus/goals/${goal.id}`, { session: person })
+      ).json<GoalDetail>();
+      expect(after.goal.planItems.map((i) => i.id)).toEqual([replacement.id]);
+      expect(after.goal.streak.current).toBe(2);
+    });
+
+    it("deletes an entry logged by a check-off by undoing the check-off", async () => {
+      const person = await start();
+      const goal = await createGoal(person, { ...workouts, startDate: "2026-11-09" });
+      await t.request("POST", "/v1/focus/check-ins", {
+        session: person,
+        body: { planItemId: goal.planItems[0]!.id, date: "2026-11-09" },
+      });
+      const detail = (
+        await t.request("GET", `/v1/focus/goals/${goal.id}`, { session: person })
+      ).json<GoalDetail>();
+      const entry: GoalEntryDto = detail.entries[0]!;
+      const del = await t.request("DELETE", `/v1/focus/entries/${entry.id}`, { session: person });
+      expect(del.statusCode).toBe(204);
+      const monday = (
+        await t.request("GET", "/v1/focus/today?date=2026-11-09", { session: person })
+      ).json<FocusToday>();
+      expect(monday.goals[0]!.items[0]!.done).toBe(false);
+    });
+
+    it("lists goals with the plan", async () => {
+      const person = await start();
+      await createGoal(person, workouts);
+      const list = (
+        await t.request("GET", "/v1/focus/goals", { session: person })
+      ).json<GoalList>();
+      expect(list.goals).toHaveLength(1);
+      expect(list.plan.tier).toBe("GOLD");
+    });
+  });
+});

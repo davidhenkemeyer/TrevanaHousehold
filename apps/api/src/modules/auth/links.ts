@@ -28,7 +28,7 @@ import {
   signInLinkEmail,
   verifyEmailEmail,
 } from "@trevana/domain";
-import { type AppConfig, teamUrlFrom } from "../../config.js";
+import { type AppConfig, focusUrlFrom, teamUrlFrom } from "../../config.js";
 import type { Deps } from "../../deps.js";
 import { AppError, notFound, unauthorized } from "../../errors.js";
 import { randomToken, sha256 } from "../../lib/secrets.js";
@@ -41,13 +41,14 @@ type LinkDb = Pick<Deps["db"], "messageLink">;
 const EMAILED: ReadonlySet<LinkPurpose> = new Set(["SIGN_IN", "VERIFY_EMAIL", "PASSWORD_RESET"]);
 const HOUR_MS = 60 * 60_000;
 
-/** The web address of each Trevana app (Family at APP_URL, Team at TEAM_APP_URL). */
+/** The web address of each Trevana app (Family at APP_URL, Team at TEAM_APP_URL, Focus at FOCUS_APP_URL). */
 export function appUrlFor(
-  config: Pick<AppConfig, "appUrl"> & Partial<Pick<AppConfig, "teamAppUrl">>,
+  config: Pick<AppConfig, "appUrl"> & Partial<Pick<AppConfig, "teamAppUrl" | "focusAppUrl">>,
   app?: AppName,
 ): string {
-  if (app !== "team") return config.appUrl;
-  return config.teamAppUrl ?? teamUrlFrom(config.appUrl);
+  if (app === "team") return config.teamAppUrl ?? teamUrlFrom(config.appUrl);
+  if (app === "focus") return config.focusAppUrl ?? focusUrlFrom(config.appUrl);
+  return config.appUrl;
 }
 
 /**
@@ -56,7 +57,9 @@ export function appUrlFor(
  * /go page and use the same account, so the token works in either.
  */
 export async function createLink(
-  deps: { config: Pick<AppConfig, "appUrl"> & Partial<Pick<AppConfig, "teamAppUrl">> },
+  deps: {
+    config: Pick<AppConfig, "appUrl"> & Partial<Pick<AppConfig, "teamAppUrl" | "focusAppUrl">>;
+  },
   db: LinkDb,
   input: { userId: string; purpose: LinkPurpose; path: string; app?: AppName | undefined },
   now: Date,

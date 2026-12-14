@@ -53,6 +53,9 @@ model User {
   feedback          Feedback[]
   /// Trevana Team: the workspaces this account belongs to (the only link between the two products).
   workspaceMembers  WorkspaceMember[]
+  /// Trevana Focus: personal goals (its only link to the account).
+  focusProfile      FocusProfile?
+  focusGoals        FocusGoal[]
 
   @@index([phone])
 }
@@ -1004,4 +1007,141 @@ model TimeEntry {
 
   @@index([taskId])
   @@index([memberId, loggedOn])
+}
+
+// ---------------------------------------------------------------------------
+// Trevana Focus (personal goals). Tables point only at User, never at Family
+// or Team tables. Rules live in @trevana/focus-domain; rows become responses
+// only through modules/focus/views.ts.
+// ---------------------------------------------------------------------------
+
+enum FocusGoalShape {
+  REACH
+  TIMES_PER_WEEK
+  UNDER_LIMIT
+  DAILY
+  COUNT_UP
+  MILESTONE
+  SELF_RATED
+}
+
+enum FocusGoalStatus {
+  ACTIVE
+  PAUSED
+  DONE
+  ARCHIVED
+}
+
+/// A person's Focus settings. Created when they start using Focus (18+ confirmed).
+model FocusProfile {
+  userId            String    @id @db.Uuid
+  /// IANA zone; "today", the daily email, and streaks use it.
+  timeZone          String
+  /// When the person confirmed they're 18 or older (Focus is for adults).
+  ageConfirmedAt    DateTime
+  /// End of the free Gold trial (creation + 30 days).
+  trialEndsAt       DateTime
+  /// Local time of the daily email, "HH:MM".
+  digestTime        String    @default("07:30")
+  digestEmail       Boolean   @default(true)
+  /// The local date of the last daily email (claimed before sending, so it goes once).
+  lastDigestOn      DateTime? @db.Date
+  /// The person's Stripe customer, made at their first checkout.
+  billingCustomerId String?   @unique
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// One goal with one measure (see focus-domain goals.ts for the shapes).
+model FocusGoal {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  userId      String          @db.Uuid
+  /// The example goal it started from, if any.
+  templateId  String?
+  title       String
+  shape       FocusGoalShape
+  unit        String
+  startValue  Float?
+  targetValue Float?
+  /// Fixed once created: progress is always measured from here.
+  startDate   DateTime        @db.Date
+  endDate     DateTime?       @db.Date
+  status      FocusGoalStatus @default(ACTIVE)
+  /// Bumped on every change; edits send the version they saw (stale ones get 409).
+  version     Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planItems FocusPlanItem[]
+  entries   FocusEntry[]
+  changes   FocusGoalChange[]
+
+  @@index([userId, status])
+}
+
+/// The history of a goal's edits ("Target changed from 185 to 190 on Feb 3").
+model FocusGoalChange {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  goalId    String   @db.Uuid
+  field     String
+  fromValue String?
+  toValue   String?
+  createdAt DateTime @default(now())
+
+  goal FocusGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, createdAt])
+}
+
+/// A recurring step in a goal's plan. Removing one with history ends its rule instead.
+model FocusPlanItem {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  goalId       String   @db.Uuid
+  title        String
+  /// A RecurrenceRule from @trevana/domain.
+  recurrence   Json
+  /// Doing it makes the day count for the streak.
+  isKey        Boolean  @default(false)
+  /// Checking it off logs 1 toward the goal.
+  countsToward Boolean  @default(false)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  goal     FocusGoal      @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  checkIns FocusCheckIn[]
+
+  @@index([goalId])
+}
+
+/// A step done on a day.
+model FocusCheckIn {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  planItemId String   @db.Uuid
+  date       DateTime @db.Date
+  createdAt  DateTime @default(now())
+
+  planItem FocusPlanItem @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+  entry    FocusEntry?
+
+  @@unique([planItemId, date])
+}
+
+/// A logged value: a weight, an amount, one workout, a book, a rating.
+model FocusEntry {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  goalId    String   @db.Uuid
+  date      DateTime @db.Date
+  value     Float
+  note      String?
+  /// Set when a check-off logged it; undoing the check-off removes it.
+  checkInId String?  @unique @db.Uuid
+  createdAt DateTime @default(now())
+
+  goal    FocusGoal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  checkIn FocusCheckIn? @relation(fields: [checkInId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, date])
 }

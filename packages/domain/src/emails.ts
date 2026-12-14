@@ -11,8 +11,12 @@
 import { type DigestSummary, digestText } from "./notifications.js";
 
 /** Which Trevana app an account email is about (and whose page its link opens). */
-export type EmailApp = "family" | "team";
-const APP_NAMES: Record<EmailApp, string> = { family: "Trevana Family", team: "Trevana Team" };
+export type EmailApp = "family" | "team" | "focus";
+const APP_NAMES: Record<EmailApp, string> = {
+  family: "Trevana Family",
+  team: "Trevana Team",
+  focus: "Trevana Focus",
+};
 
 export interface EmailContent {
   subject: string;

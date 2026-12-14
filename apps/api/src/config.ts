@@ -46,6 +46,9 @@ const envSchema = z.object({
   // The Trevana Team web app's address (invites and Team links point here).
   // Defaults to APP_URL's host with "team." in front (port 8082 on localhost).
   TEAM_APP_URL: z.url().optional(),
+  // The Trevana Focus web app's address (Focus links point here).
+  // Defaults to APP_URL's host with "focus." in front (port 8083 on localhost).
+  FOCUS_APP_URL: z.url().optional(),
   // Email (Resend). Without a key, development keeps emails in the dev outbox
   // (GET /v1/dev/outbox); production requires one.
   RESEND_API_KEY: z.string().optional(),
@@ -121,6 +124,8 @@ export interface AppConfig {
   appUrl: string;
   /** The Trevana Team web app's address, without a trailing slash. */
   teamAppUrl: string;
+  /** The Trevana Focus web app's address, without a trailing slash. */
+  focusAppUrl: string;
   email: {
     from: string;
     /** Where app feedback is emailed. */
@@ -183,9 +188,18 @@ const DEV_S3_SECRET = "chores-dev-secret";
 /** Settings that are fine in development but unsafe or broken in production. */
 /** Trevana Team's address from Family's: team.<host>, or port 8082 on localhost. */
 export function teamUrlFrom(appUrl: string): string {
+  return siblingUrl(appUrl, "team", "8082");
+}
+
+/** Trevana Focus's address from Family's: focus.<host>, or port 8083 on localhost. */
+export function focusUrlFrom(appUrl: string): string {
+  return siblingUrl(appUrl, "focus", "8083");
+}
+
+function siblingUrl(appUrl: string, subdomain: string, localPort: string): string {
   const url = new URL(appUrl);
-  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") url.port = "8082";
-  else url.hostname = `team.${url.hostname}`;
+  if (url.hostname === "localhost" || url.hostname === "127.0.0.1") url.port = localPort;
+  else url.hostname = `${subdomain}.${url.hostname}`;
   return url.origin;
 }
 
@@ -303,6 +317,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       }),
     appUrl: e.APP_URL.replace(/\/+$/, ""),
     teamAppUrl: (e.TEAM_APP_URL ?? teamUrlFrom(e.APP_URL)).replace(/\/+$/, ""),
+    focusAppUrl: (e.FOCUS_APP_URL ?? focusUrlFrom(e.APP_URL)).replace(/\/+$/, ""),
     email: {
       from: e.EMAIL_FROM,
       feedbackTo: e.FEEDBACK_TO,

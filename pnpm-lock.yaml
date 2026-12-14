@@ -242,6 +242,12 @@ importers:
       '@trevana/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@trevana/focus-contracts':
+        specifier: workspace:*
+        version: link:../../packages/focus-contracts
+      '@trevana/focus-domain':
+        specifier: workspace:*
+        version: link:../../packages/focus-domain
       '@trevana/team-contracts':
         specifier: workspace:*
         version: link:../../packages/team-contracts

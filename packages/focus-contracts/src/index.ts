@@ -66,7 +66,7 @@ export type FocusProfileResponse = z.infer<typeof focusProfileResponseSchema>;
 export type FocusProfile = NonNullable<FocusProfileResponse["profile"]>;
 
 /**
- * PUT /v1/focus/profile. The first call creates the profile and needs
+ * PATCH /v1/focus/profile. The first call creates the profile and needs
  * `timeZone` and `ageConfirmed: true` (Focus is for adults); it starts the trial.
  */
 export const updateFocusProfileBodySchema = z.strictObject({
@@ -285,5 +285,5 @@ export type FocusToday = z.infer<typeof todaySchema>;
 
 export const todayQuerySchema = z.object({ date: plainDateSchema.optional() });
 
-/** PUT /v1/focus/check-ins answers with the day's state for that goal. */
+/** POST and DELETE /v1/focus/check-ins answer with the step's new state. */
 export const checkInResponseSchema = z.object({ done: z.boolean() });

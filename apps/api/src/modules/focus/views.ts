@@ -1,0 +1,170 @@
+/**
+ * The only place Trevana Focus rows become API responses. Progress and
+ * streaks are computed here from the rows (they're never stored).
+ */
+import type {
+  FocusPlanDto,
+  GoalChangeDto,
+  GoalDto,
+  GoalEntryDto,
+  PlanItemDto,
+} from "@trevana/focus-contracts";
+import { type PlainDate, type RecurrenceRule, describeRecurrence } from "@trevana/domain";
+import {
+  type FocusPlan,
+  type GoalSpec,
+  type GoalUnit,
+  type PlanItemSpec,
+  type Streak,
+  availableGoalActions,
+  findTemplate,
+  progressFor,
+} from "@trevana/focus-domain";
+import type {
+  FocusEntry,
+  FocusGoal,
+  FocusGoalChange,
+  FocusPlanItem,
+} from "../../generated/prisma/client.js";
+import { dbDateToPlain } from "../../lib/dates.js";
+
+export type GoalWithPlan = FocusGoal & { planItems: FocusPlanItem[] };
+
+export function toGoalSpec(goal: FocusGoal): GoalSpec {
+  return {
+    title: goal.title,
+    shape: goal.shape,
+    unit: goal.unit as GoalUnit,
+    startValue: goal.startValue,
+    targetValue: goal.targetValue,
+    startDate: dbDateToPlain(goal.startDate),
+    endDate: goal.endDate ? dbDateToPlain(goal.endDate) : null,
+  };
+}
+
+export function toPlanItemSpec(item: FocusPlanItem): PlanItemSpec {
+  return {
+    id: item.id,
+    goalId: item.goalId,
+    title: item.title,
+    recurrence: item.recurrence as unknown as RecurrenceRule,
+    isKey: item.isKey,
+    countsToward: item.countsToward,
+    sortOrder: item.sortOrder,
+  };
+}
+
+/** Plan items still in use on `today` (retired ones keep their history but leave the plan). */
+export function currentPlanItems(
+  items: readonly FocusPlanItem[],
+  today: PlainDate,
+): FocusPlanItem[] {
+  return items
+    .filter((i) => {
+      const end = (i.recurrence as unknown as RecurrenceRule).endDate;
+      return !end || end >= today;
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+export function toPlanItemDto(item: FocusPlanItem): PlanItemDto {
+  const recurrence = item.recurrence as unknown as RecurrenceRule;
+  return {
+    id: item.id,
+    title: item.title,
+    recurrence,
+    when: describeRecurrence(recurrence),
+    isKey: item.isKey,
+    countsToward: item.countsToward,
+    sortOrder: item.sortOrder,
+  };
+}
+
+/** The quick-log label: the template's, or a sensible one for the shape. */
+export function logLabelFor(goal: FocusGoal): string | null {
+  const fromTemplate = goal.templateId ? findTemplate(goal.templateId)?.logLabel : undefined;
+  if (fromTemplate) return fromTemplate;
+  switch (goal.shape) {
+    case "REACH":
+    case "MILESTONE":
+      return "Log a result";
+    case "UNDER_LIMIT":
+      return "Log spending";
+    case "COUNT_UP":
+      return "Log progress";
+    case "SELF_RATED":
+      return "Rate this week";
+    default:
+      return null;
+  }
+}
+
+export function toGoalDto(
+  goal: GoalWithPlan,
+  entries: readonly FocusEntry[],
+  streak: Streak,
+  today: PlainDate,
+): GoalDto {
+  const progress = progressFor(
+    toGoalSpec(goal),
+    entries.map((e) => ({ date: dbDateToPlain(e.date), value: e.value })),
+    today,
+  );
+  return {
+    id: goal.id,
+    templateId: goal.templateId,
+    title: goal.title,
+    shape: goal.shape,
+    unit: goal.unit as GoalUnit,
+    startValue: goal.startValue,
+    targetValue: goal.targetValue,
+    startDate: dbDateToPlain(goal.startDate),
+    endDate: goal.endDate ? dbDateToPlain(goal.endDate) : null,
+    status: goal.status,
+    version: goal.version,
+    availableActions: [...availableGoalActions(goal.status)],
+    logLabel: logLabelFor(goal),
+    progress: {
+      ...progress,
+      current: progress.current === null ? null : Math.round(progress.current * 100) / 100,
+      series: progress.series.map((p) => ({
+        date: p.date,
+        value: Math.round(p.value * 100) / 100,
+      })),
+    },
+    streak,
+    planItems: currentPlanItems(goal.planItems, today).map(toPlanItemDto),
+    createdAt: goal.createdAt.toISOString(),
+  };
+}
+
+export function toEntryDto(entry: FocusEntry): GoalEntryDto {
+  return {
+    id: entry.id,
+    date: dbDateToPlain(entry.date),
+    value: entry.value,
+    note: entry.note,
+    fromCheckIn: entry.checkInId !== null,
+    createdAt: entry.createdAt.toISOString(),
+  };
+}
+
+export function toChangeDto(change: FocusGoalChange): GoalChangeDto {
+  return {
+    id: change.id,
+    field: change.field,
+    from: change.fromValue,
+    to: change.toValue,
+    at: change.createdAt.toISOString(),
+  };
+}
+
+export function toPlanDto(plan: FocusPlan): FocusPlanDto {
+  return {
+    tier: plan.tier,
+    reason: plan.reason,
+    endsAt: plan.endsAt?.toISOString() ?? null,
+    maxActiveGoals: plan.maxActiveGoals,
+    features: plan.features,
+  };
+}

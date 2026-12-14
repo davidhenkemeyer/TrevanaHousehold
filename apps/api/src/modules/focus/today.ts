@@ -1,0 +1,128 @@
+/**
+ * Today in Trevana Focus: every active goal's steps due on a day, with
+ * check-offs. Checking off a step that counts toward its goal also logs 1
+ * (a workout, a day) in the same transaction; undoing it removes that entry.
+ */
+import type { CheckInBody, FocusToday } from "@trevana/focus-contracts";
+import { type PlainDate, type RecurrenceRule, compareDates, occursOn } from "@trevana/domain";
+import { EMPTY_STREAK, itemsDueOn, progressFor } from "@trevana/focus-domain";
+import type { Deps } from "../../deps.js";
+import { badRequest, conflict, notFound } from "../../errors.js";
+import { dbDateToPlain, plainToDbDate } from "../../lib/dates.js";
+import { isUniqueViolation } from "../../errors.js";
+import { dateProblem, loadGoalState, streaksOf } from "./goals.js";
+import { requireProfile, todayFor } from "./profile.js";
+import { logLabelFor, toGoalSpec, toPlanItemSpec } from "./views.js";
+
+type FocusDeps = Pick<Deps, "db" | "now">;
+
+export async function getToday(
+  deps: FocusDeps,
+  userId: string,
+  date?: PlainDate,
+): Promise<FocusToday> {
+  const profile = await requireProfile(deps, userId);
+  const today = todayFor(profile, deps.now());
+  if (date && compareDates(date, today) > 0)
+    throw badRequest("FUTURE_DATE", "That day hasn't happened yet.");
+  const day = date ?? today;
+  const state = await loadGoalState(deps.db, userId, today);
+  const { overall, byGoal } = streaksOf(state, today);
+  const done = new Set(state.checkIns.map((c) => `${c.planItemId}|${c.date}`));
+
+  const goals = state.goals
+    .filter((g) => g.status === "ACTIVE")
+    .filter((g) => compareDates(day, dbDateToPlain(g.startDate)) >= 0)
+    .map((g) => {
+      const progress = progressFor(
+        toGoalSpec(g),
+        (state.entries.get(g.id) ?? []).map((e) => ({
+          date: dbDateToPlain(e.date),
+          value: e.value,
+        })),
+        today,
+      );
+      const items = itemsDueOn(g.planItems.map(toPlanItemSpec), day).map((i) => ({
+        planItemId: i.id,
+        title: i.title,
+        isKey: i.isKey,
+        done: done.has(`${i.id}|${day}`),
+      }));
+      return {
+        goalId: g.id,
+        title: g.title,
+        shape: g.shape,
+        unit: toGoalSpec(g).unit,
+        logLabel: logLabelFor(g),
+        pace: progress.pace,
+        paceText: progress.paceText,
+        summary: progress.summary,
+        percent: progress.percent,
+        streak: byGoal.get(g.id) ?? EMPTY_STREAK,
+        items,
+      };
+    });
+  return { date: day, streak: overall, goals };
+}
+
+/** The step and its goal, if they're the caller's and the step is due that day. */
+async function requireDueItem(deps: FocusDeps, userId: string, body: CheckInBody) {
+  const profile = await requireProfile(deps, userId);
+  const item = await deps.db.focusPlanItem.findUnique({
+    where: { id: body.planItemId },
+    include: { goal: true },
+  });
+  if (!item || item.goal.userId !== userId)
+    throw notFound("PLAN_ITEM_NOT_FOUND", "Step not found.");
+  const today = todayFor(profile, deps.now());
+  const problem = dateProblem(item.goal, body.date, today);
+  if (problem) throw badRequest("INVALID_DATE", problem);
+  return item;
+}
+
+/** Checks a step off for a day. Doing it twice changes nothing. */
+export async function checkIn(
+  deps: FocusDeps,
+  userId: string,
+  body: CheckInBody,
+): Promise<{ done: true }> {
+  const item = await requireDueItem(deps, userId, body);
+  if (item.goal.status !== "ACTIVE")
+    throw conflict("GOAL_NOT_ACTIVE", "This goal is paused or finished.");
+  if (!occursOn(item.recurrence as unknown as RecurrenceRule, body.date)) {
+    throw badRequest("NOT_DUE", "This step isn't planned for that day.");
+  }
+  const date = plainToDbDate(body.date);
+  const existing = await deps.db.focusCheckIn.findUnique({
+    where: { planItemId_date: { planItemId: item.id, date } },
+  });
+  if (existing) return { done: true };
+  try {
+    await deps.db.$transaction(async (tx) => {
+      const checkIn = await tx.focusCheckIn.create({ data: { planItemId: item.id, date } });
+      if (item.countsToward) {
+        await tx.focusEntry.create({
+          data: { goalId: item.goalId, date, value: 1, checkInId: checkIn.id },
+        });
+      }
+    });
+  } catch (error) {
+    // Two taps at once: the other one already checked it off.
+    if (!isUniqueViolation(error)) throw error;
+  }
+  return { done: true };
+}
+
+/** Undoes a check-off (and the entry it logged). Undoing twice changes nothing. */
+export async function uncheck(
+  deps: FocusDeps,
+  userId: string,
+  body: CheckInBody,
+): Promise<{ done: false }> {
+  const item = await requireDueItem(deps, userId, body);
+  // The entry it logged goes with it (onDelete: Cascade).
+  await deps.db.focusCheckIn.deleteMany({
+    where: { planItemId: item.id, date: plainToDbDate(body.date) },
+  });
+  return { done: false };
+}

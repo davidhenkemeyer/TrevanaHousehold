@@ -89,7 +89,7 @@ export const emailLinkBodySchema = z.strictObject({ email: emailSchema });
 export type EmailLinkBody = z.infer<typeof emailLinkBodySchema>;
 
 /** Which Trevana web app a request comes from, so emails name it and links open it. */
-export const appSchema = z.enum(["family", "team"]);
+export const appSchema = z.enum(["family", "team", "focus"]);
 export type AppName = z.infer<typeof appSchema>;
 
 /** "Forgot your password?". Always answered 202; `app` defaults to Family. */

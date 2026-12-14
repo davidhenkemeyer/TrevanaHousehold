@@ -45,6 +45,8 @@
     "@sentry/node": "11.11.0",
     "@trevana/contracts": "workspace:*",
     "@trevana/domain": "workspace:*",
+    "@trevana/focus-contracts": "workspace:*",
+    "@trevana/focus-domain": "workspace:*",
     "@trevana/team-contracts": "workspace:*",
     "@trevana/team-domain": "workspace:*",
     "expo-server-sdk": "8.0.0",
