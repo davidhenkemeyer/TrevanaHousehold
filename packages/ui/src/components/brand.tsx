@@ -41,7 +41,30 @@ export function BrandHeader({ subtitle }: { subtitle: string }) {
  * a gear, or Trevana Team's "T" drawn as a task board (assets/brand/<app>).
  */
 export function TrevanaMark({ size = 56 }: { size?: number }) {
-  return theme.app === "team" ? <TeamMark size={size} /> : <FamilyMark size={size} />;
+  if (theme.app === "team") return <TeamMark size={size} />;
+  if (theme.app === "focus") return <FocusMark size={size} />;
+  return <FamilyMark size={size} />;
+}
+
+/** Trevana Focus: the "T" as the bullseye of a target. */
+function FocusMark({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="136 136 240 240" accessibilityLabel={appName}>
+      <Circle cx={256} cy={256} r={110} fill="none" stroke="#FFFFFF" strokeWidth={20} />
+      <Circle
+        cx={256}
+        cy={256}
+        r={66}
+        fill="#FFFFFF"
+        fillOpacity={0.14}
+        stroke="#FFFFFF"
+        strokeOpacity={0.45}
+        strokeWidth={14}
+      />
+      <Rect x={210} y={214} width={92} height={26} rx={6} fill="#FFFFFF" />
+      <Rect x={243} y={214} width={26} height={86} rx={6} fill="#FFFFFF" />
+    </Svg>
+  );
 }
 
 /** Trevana Team: the crossbar is the board's top; the columns are to do, in progress, done. */

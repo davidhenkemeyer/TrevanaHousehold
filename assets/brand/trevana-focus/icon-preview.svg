@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Trevana Focus app icon (rounded preview)</title>
+  <!--
+    Preview only: the master icon inside a rounded container (22.37% corner
+    radius ≈ 114.5 px on 512). Used for docs, the favicon, and the web app's
+    "any" icons; ship icon.svg where the platform masks it.
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C3AED" />
+      <stop offset="1" stop-color="#0D9488" />
+    </linearGradient>
+    <clipPath id="container">
+      <rect width="512" height="512" rx="114.5" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#container)">
+  <rect width="512" height="512" fill="url(#bg)" />
+  <g id="mark">
+    <!-- Target rings -->
+    <circle cx="256" cy="256" r="110" fill="none" stroke="#FFFFFF" stroke-width="20" />
+    <circle cx="256" cy="256" r="66" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF"
+      stroke-opacity="0.45" stroke-width="14" />
+    <!-- The T: crossbar and stem -->
+    <rect x="210" y="214" width="92" height="26" rx="6" fill="#FFFFFF" />
+    <rect x="243" y="214" width="26" height="86" rx="6" fill="#FFFFFF" />
+  </g>
+</g>
+</svg>

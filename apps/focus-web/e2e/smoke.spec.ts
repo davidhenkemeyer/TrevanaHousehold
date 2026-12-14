@@ -1,0 +1,82 @@
+/**
+ * End-to-end check of the Trevana Focus web app against the real API: someone
+ * signs up, confirms they're 18 or older, starts "Work out 3 times a week"
+ * from the examples, does today's workout (checking it off on a workout day,
+ * logging one on other days), and sees the pace move from 0 to 1. (The first
+ * week's target is prorated to the days left in it, so it depends on the day.)
+ *
+ * Needs the API on :3000 and the exported Focus app on :8083. The stack keeps
+ * earlier screens in the page, hidden, so the helpers only match visible
+ * elements.
+ */
+import { type Locator, type Page, expect, test } from "@playwright/test";
+
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `e2e/output/${name}.png`, fullPage: true });
+const visible = (locator: Locator) => locator.filter({ visible: true }).first();
+const text = (page: Page, value: string | RegExp, exact = false) =>
+  visible(page.getByText(value, { exact }));
+const field = (page: Page, label: string) => visible(page.getByLabel(label, { exact: true }));
+const button = (page: Page, name: string | RegExp) =>
+  visible(page.getByRole("button", { name, exact: typeof name === "string" }));
+const tab = (page: Page, name: string) =>
+  page
+    .getByRole("tab", { name: new RegExp(`^${name}`) })
+    .filter({ visible: true })
+    .last();
+
+test("someone starts a workout goal and does today's workout", async ({ page }) => {
+  const email = `e2e-focus-${Date.now()}@example.com`;
+
+  // Sign up.
+  await page.goto("/");
+  await expect(text(page, "Uninterrupted Flow, Continuous Growth.")).toBeVisible();
+  await shot(page, "01-sign-in");
+  await text(page, /New here\?/).click();
+  await field(page, "Your name").fill("Jordan");
+  await field(page, "Email").fill(email);
+  await field(page, "Password (at least 8 characters)").fill("correct horse battery");
+  await button(page, "Create account").click();
+
+  // Adults only: the start button waits for the 18+ box.
+  await expect(text(page, "Welcome, Jordan", true)).toBeVisible();
+  await visible(page.getByRole("checkbox", { name: "I'm 18 or older" })).click();
+  await shot(page, "02-welcome");
+  await button(page, "Start my first goal").click();
+
+  // Pick the workout example and start it as it comes.
+  await text(page, "Work out 3 times a week for the next 8 weeks", true).click();
+  await expect(text(page, "Your goal", true)).toBeVisible();
+  await shot(page, "03-new-goal");
+  await button(page, "Start this goal").click();
+
+  // The goal page: nothing done yet this week.
+  await expect(text(page, /Progress/)).toBeVisible();
+  await expect(text(page, /0 of \d this week/)).toBeVisible();
+  await shot(page, "04-goal");
+
+  // Back to the tabs, then Today: check the workout off if today is a workout
+  // day, otherwise log one.
+  await button(page, "Back").click();
+  await tab(page, "Today").click();
+  await expect(text(page, /Hi Jordan!/)).toBeVisible();
+  const workout = page.getByRole("checkbox", { name: /^Work out/ }).filter({ visible: true });
+  if ((await workout.count()) > 0) {
+    await workout.first().click();
+    await expect(workout.first()).toBeChecked();
+  } else {
+    await button(page, "Log a workout").click();
+    await button(page, "Log one for today").click();
+    await expect(text(page, /1 of \d this week/)).toBeVisible();
+    await button(page, "Back").click();
+  }
+
+  // The pace moved.
+  await expect(text(page, /1 of \d this week/)).toBeVisible();
+  await shot(page, "05-today");
+
+  // The goal shows on the Goals tab too.
+  await tab(page, "Goals").click();
+  await expect(text(page, /1 of \d this week/)).toBeVisible();
+  await shot(page, "06-goals");
+});
