@@ -13,13 +13,13 @@
 /** The facts only the owner can supply. Bracketed values must be replaced before launch. */
 export const LEGAL_DETAILS = {
   /** Who runs Trevana: a person's legal name or a business (e.g. "Trevana LLC"). */
-  operator: "[Operator: your legal name or business name]",
+  operator: "NetPositive Solutions LLC",
   /** A mailing address (required by some laws and by Stripe). */
-  address: "[Mailing address]",
+  address: "4550 Hummingbird Trail NE, Prior Lake, MN, 55372",
   /** The US state whose laws govern the terms. */
-  state: "[State]",
+  state: "Minnesota",
   /** Where photos are stored. */
-  photoStorage: "[Amazon Web Services or Cloudflare]",
+  photoStorage: "Amazon Web Services (Amazon S3, in the United States)",
   email: "hello@trevana.app",
   effective: "December 14, 2026",
 } as const;
