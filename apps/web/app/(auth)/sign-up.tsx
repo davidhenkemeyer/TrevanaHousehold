@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Link } from "expo-router";
 import { useState } from "react";
 import {
+  AgreementNote,
   AppText,
   BrandHeader,
   Button,
@@ -62,6 +63,7 @@ export default function SignUp() {
           loading={signUp.isPending}
           disabled={!displayName || !email || password.length < 8}
         />
+        <AgreementNote baseUrl="" />
       </Card>
       <Link href="/sign-in" style={{ alignSelf: "center" }}>
         <AppText variant="bodyStrong" color={colors.primary}>

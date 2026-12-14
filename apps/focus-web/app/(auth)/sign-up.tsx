@@ -4,6 +4,7 @@
  */
 import { useMutation } from "@tanstack/react-query";
 import {
+  AgreementNote,
   AppText,
   BackLink,
   BrandHeader,
@@ -72,6 +73,7 @@ export default function SignUp() {
           loading={signUp.isPending}
           disabled={!ready}
         />
+        <AgreementNote />
       </Card>
     </Screen>
   );

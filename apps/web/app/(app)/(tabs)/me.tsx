@@ -126,6 +126,7 @@ export default function Me() {
           onPress={() => router.push("/password")}
         />
       )}
+      <Button title="Privacy and terms" variant="ghost" onPress={() => router.push("/privacy")} />
       <Button
         title="Sign out"
         variant="ghost"
