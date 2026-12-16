@@ -10,11 +10,16 @@ import type {
   MeResponse,
   PasswordStatus,
   RedeemLinkResponse,
+  ServerFeatures,
   SignupBody,
   Tokens,
 } from "@trevana/contracts";
 import type {
   CheckInBody,
+  CoachThread,
+  ProfileFacts,
+  StartCoachThreadBody,
+  StartProposedGoalBody,
   CreateEntryBody,
   CreateGoalBody,
   CreatePlanItemBody,
@@ -52,6 +57,9 @@ export function createApi(http: HttpClient) {
         auth: false,
       }),
     me: () => http.request<MeResponse>("GET", "/v1/me"),
+    // What this server can do (the coach needs an AI key).
+    serverFeatures: () =>
+      http.request<ServerFeatures>("GET", "/v1/features", undefined, { auth: false }),
     // "Forgot your password?": the email names Trevana Focus and its link opens this app.
     requestPasswordReset: (email: string) =>
       http.request<void>(
@@ -109,6 +117,19 @@ export function createApi(http: HttpClient) {
     checkIn: (body: CheckInBody) => http.request<{ done: boolean }>("POST", f("/check-ins"), body),
     uncheck: (body: CheckInBody) =>
       http.request<{ done: boolean }>("DELETE", f("/check-ins"), body),
+
+    // The coach
+    startCoachChat: (body: StartCoachThreadBody) =>
+      http.request<CoachThread>("POST", f("/coach/threads"), body),
+    coachChat: (id: string) => http.request<CoachThread>("GET", f(`/coach/threads/${id}`)),
+    sendToCoach: (id: string, message: string) =>
+      http.request<CoachThread>("POST", f(`/coach/threads/${id}/messages`), { message }),
+    retryCoach: (id: string) =>
+      http.request<CoachThread>("POST", f(`/coach/threads/${id}/retry`), {}),
+    startProposedGoal: (id: string, body: StartProposedGoalBody) =>
+      http.request<GoalDto>("POST", f(`/coach/threads/${id}/start`), body),
+    coachFacts: () => http.request<ProfileFacts>("GET", f("/coach/facts")),
+    deleteCoachFact: (id: string) => http.request<void>("DELETE", f(`/coach/facts/${id}`)),
   };
 }
 

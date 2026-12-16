@@ -1,8 +1,10 @@
 /**
- * Me: the daily email (on or off, and when), the time zone, the plan, the
- * password, and signing out.
+ * Me: the daily email (on or off, and when), the time zone, what the coach
+ * knows about you (each fact deletable), the plan, the password, and
+ * signing out.
  */
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { FACT_KIND_LABELS, FACT_KINDS } from "@trevana/focus-domain";
 import {
   AppText,
   Button,
@@ -16,6 +18,7 @@ import {
   errorMessage,
 } from "@trevana/ui";
 import { useRouter } from "expo-router";
+import { View } from "react-native";
 import { browserZone } from "../../../src/features/dates";
 import {
   useApi,
@@ -23,6 +26,7 @@ import {
   useRefreshFocus,
   useSession,
 } from "../../../src/state/AppProvider";
+import { useServerFeatures } from "../../../src/state/serverFeatures";
 import { colors, spacing } from "../../../src/theme";
 
 const TIMES = ["06:00", "06:30", "07:00", "07:30", "08:00", "09:00"] as const;
@@ -89,6 +93,7 @@ export default function MeScreen() {
           )}
         </Section>
       )}
+      {p && <CoachFacts />}
       {p && (
         <Section title="Your plan">
           <AppText>
@@ -115,5 +120,55 @@ export default function MeScreen() {
         <Button title="Sign out" variant="ghost" onPress={() => void signOut()} />
       </Card>
     </Screen>
+  );
+}
+
+/** What the coach has learned about you, grouped by kind; each can be deleted. */
+function CoachFacts() {
+  const api = useApi();
+  const { coach } = useServerFeatures();
+  const facts = useQuery({ queryKey: ["coachFacts"], queryFn: () => api.coachFacts() });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteCoachFact(id),
+    onSuccess: () => facts.refetch(),
+  });
+  const list = facts.data?.facts ?? [];
+  // Shown when there's a coach, or facts from when there was one.
+  if (!coach && list.length === 0) return null;
+  return (
+    <Section
+      title="What your coach knows"
+      hint="Things you've told your coach, used to plan every goal. Delete anything you'd rather it didn't use."
+    >
+      <ErrorText message={errorMessage(facts.error ?? remove.error)} />
+      {facts.data && list.length === 0 && (
+        <AppText color={colors.textMuted}>Nothing yet. Your coach learns as you talk.</AppText>
+      )}
+      {FACT_KINDS.map((kind) => {
+        const ofKind = list.filter((f) => f.kind === kind);
+        if (ofKind.length === 0) return null;
+        return (
+          <View key={kind} style={{ gap: spacing.xs }}>
+            <AppText variant="caption" color={colors.textMuted}>
+              {FACT_KIND_LABELS[kind]}
+            </AppText>
+            {ofKind.map((fact) => (
+              <View
+                key={fact.id}
+                style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+              >
+                <AppText style={{ flex: 1 }}>{fact.text}</AppText>
+                <Button
+                  title="Delete"
+                  variant="ghost"
+                  loading={remove.isPending && remove.variables === fact.id}
+                  onPress={() => remove.mutate(fact.id)}
+                />
+              </View>
+            ))}
+          </View>
+        );
+      })}
+    </Section>
   );
 }

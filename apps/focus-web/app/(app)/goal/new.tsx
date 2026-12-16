@@ -1,6 +1,7 @@
 /**
- * New goal: pick one of the example goals (or start from scratch), then
- * adjust its numbers and dates. Example goals come with a starter plan; a
+ * New goal: plan it with the coach (when the server has one), or pick one
+ * of the example goals (or start from scratch) and adjust its numbers and
+ * dates. An example can also be handed to the coach to tailor. Example goals come with a starter plan; a
  * goal from scratch starts with none, and steps are added on its page.
  * One goal, one measure: there's no way to combine several.
  */
@@ -22,6 +23,7 @@ import {
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { savedThreadId } from "../../../src/features/coach";
 import { addDays, shortDate } from "../../../src/features/dates";
 import {
   type GoalForm,
@@ -35,6 +37,7 @@ import {
   withShape,
 } from "../../../src/features/goalForm";
 import { useApi, useRefreshFocus } from "../../../src/state/AppProvider";
+import { useServerFeatures } from "../../../src/state/serverFeatures";
 import { colors, spacing } from "../../../src/theme";
 
 export default function NewGoal() {
@@ -45,6 +48,18 @@ export default function NewGoal() {
   const [form, setForm] = useState<GoalForm | null>(null);
   const [template, setTemplate] = useState<GoalTemplateDto | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const { coach } = useServerFeatures();
+  const [wish, setWish] = useState("");
+
+  // Opens the chat; if the coach couldn't answer, the chat was saved anyway (with Retry).
+  const askCoach = useMutation({
+    mutationFn: (body: { message: string; templateId?: string }) => api.startCoachChat(body),
+    onSuccess: (thread) => router.push(`/goal/coach/${thread.id}`),
+    onError: (error) => {
+      const threadId = savedThreadId(error);
+      if (threadId) router.push(`/goal/coach/${threadId}`);
+    },
+  });
 
   const create = useMutation({
     mutationFn: () => {
@@ -78,12 +93,45 @@ export default function NewGoal() {
           <AppText color={colors.onGradient}>
             {form
               ? "Make the numbers yours. You can change them later."
-              : "One goal at a time works best. Start from an example, or from scratch."}
+              : coach
+                ? "One goal at a time works best. Plan it with your coach, or start from an example."
+                : "One goal at a time works best. Start from an example, or from scratch."}
           </AppText>
         </GradientHeader>
       }
     >
       <ErrorText message={errorMessage(templates.error)} />
+      {!form && coach && (
+        <Card style={{ gap: spacing.sm }}>
+          <AppText variant="h2">Plan it with your coach</AppText>
+          <AppText color={colors.textMuted}>
+            Tell your coach what you want. It asks a few questions, then builds a plan around your
+            life.
+          </AppText>
+          <TextField
+            label="What do you want to work toward?"
+            placeholder="Get stronger with the dumbbells I have at home"
+            value={wish}
+            onChangeText={setWish}
+            multiline
+            maxLength={2000}
+          />
+          <ErrorText
+            message={savedThreadId(askCoach.error) ? null : errorMessage(askCoach.error)}
+          />
+          <Button
+            title="Ask your coach"
+            disabled={!wish.trim()}
+            loading={askCoach.isPending}
+            onPress={() => askCoach.mutate({ message: wish.trim() })}
+          />
+        </Card>
+      )}
+      {!form && coach && (
+        <AppText variant="caption" color={colors.textMuted}>
+          Or start from an example:
+        </AppText>
+      )}
       {!form &&
         templates.data?.templates.map((t) => (
           <Pressable
@@ -132,6 +180,24 @@ export default function NewGoal() {
               else create.mutate();
             }}
           />
+          {coach && template && (
+            <>
+              <ErrorText
+                message={savedThreadId(askCoach.error) ? null : errorMessage(askCoach.error)}
+              />
+              <Button
+                title="Tailor it with your coach"
+                variant="ghost"
+                loading={askCoach.isPending}
+                onPress={() =>
+                  askCoach.mutate({
+                    message: `I'd like to work on this: ${template.title}`,
+                    templateId: template.id,
+                  })
+                }
+              />
+            </>
+          )}
         </>
       )}
     </Screen>

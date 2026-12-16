@@ -15,6 +15,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** The error's `details`, when the API sent any (e.g. COACH_UNAVAILABLE's threadId). */
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -72,6 +74,7 @@ function toError(status: number, data: unknown): ApiError {
     status,
     err?.code ?? "HTTP_ERROR",
     err?.message ?? `Request failed (${status}).`,
+    err?.details,
   );
 }
 

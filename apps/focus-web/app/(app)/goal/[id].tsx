@@ -1,5 +1,6 @@
 /**
- * A goal's page: progress against the pace line, the log, the plan (its
+ * A goal's page: progress against the pace line, the coach's advice (for
+ * goals started with the coach), the log, the plan (its
  * recurring steps), editing the goal (with its history), and pausing,
  * finishing, or archiving it. ?log=1 (Today's quick-log button) opens the
  * log form first.
@@ -24,6 +25,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { AdviceText } from "../../../src/features/CoachBits";
 import { GoalChart, PaceText, ProgressBar, StreakText } from "../../../src/features/GoalBits";
 import { WEEKDAYS, shortDate, todayIn } from "../../../src/features/dates";
 import { fieldsFor, logInputFor, parseAmount } from "../../../src/features/goalForm";
@@ -93,6 +95,11 @@ export default function GoalScreen() {
             label={g.streak.best > g.streak.current ? `(best ${g.streak.best})` : ""}
           />
           <GoalChart progress={g.progress} />
+        </Section>
+      )}
+      {goal.data?.recommendation && (
+        <Section title="Your coach's advice">
+          <AdviceText advice={goal.data.recommendation} />
         </Section>
       )}
       {goal.data && today && (
