@@ -36,6 +36,7 @@
     "push:keys": "web-push generate-vapid-keys"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.18.0",
     "@aws-sdk/client-s3": "3.1165.0",
     "@aws-sdk/s3-presigned-post": "3.1165.0",
     "@aws-sdk/s3-request-presigner": "3.1165.0",

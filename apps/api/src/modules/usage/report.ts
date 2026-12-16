@@ -41,6 +41,7 @@ export function usageSections(r: UsageReport): { title: string; lines: string[] 
         `New people: ${r.focus.new}`,
         `Active people: ${r.focus.active} of ${r.focus.total}`,
         `In the trial: ${r.focus.trialing}`,
+        `Coach: ${plural(r.focus.aiCalls, "AI call")}, ${dollars(r.focus.aiCostMicros)}`,
       ],
     },
   ];
@@ -119,6 +120,8 @@ export function usageTable(columns: readonly { label: string; report: UsageRepor
     ["Team: active workspaces", (r) => r.team.active],
     ["Focus: new people", (r) => r.focus.new],
     ["Focus: active people", (r) => r.focus.active],
+    ["Focus: AI calls", (r) => r.focus.aiCalls],
+    ["Focus: AI cost", (r) => dollars(r.focus.aiCostMicros)],
   ];
   const width = Math.max(...rows.map(([name]) => name.length));
   const cell = (v: string | number) => String(v).padStart(10);
@@ -135,4 +138,9 @@ export function usageTable(columns: readonly { label: string; report: UsageRepor
       ]
     : [];
   return [header, ...body, ...totals].join("\n");
+}
+
+/** Millionths of a dollar as "$1.23". */
+export function dollars(micros: number): string {
+  return `$${(micros / 1_000_000).toFixed(2)}`;
 }

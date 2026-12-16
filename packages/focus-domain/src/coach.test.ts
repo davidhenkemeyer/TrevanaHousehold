@@ -1,0 +1,159 @@
+import { type PlainDate, addDays } from "@trevana/domain";
+import { describe, expect, it } from "vitest";
+import {
+  MAX_FACTS,
+  type ProposedGoal,
+  checkProposal,
+  checkProposals,
+  costMicros,
+  factsToAdd,
+} from "./coach.js";
+
+const TODAY = "2027-01-04" as PlainDate;
+
+const workouts: ProposedGoal = {
+  title: "Strength train 3 times a week",
+  shape: "TIMES_PER_WEEK",
+  unit: "workouts",
+  startValue: null,
+  targetValue: 3,
+  startDate: TODAY,
+  endDate: addDays(TODAY, 56),
+  steps: [
+    {
+      title: "Dumbbell workout, 20 minutes",
+      freq: "WEEKLY",
+      byWeekday: [1, 3, 5],
+      isKey: true,
+      countsToward: true,
+    },
+    { title: "Stretch for 5 minutes", freq: "DAILY", isKey: false, countsToward: false },
+  ],
+  recommendation: {
+    approach: "Short dumbbell sessions before work.",
+    why: "You have dumbbells and 20 minutes in the morning.",
+    keyActions: ["Lay out the dumbbells the night before"],
+  },
+};
+
+const weightLoss: ProposedGoal = {
+  ...workouts,
+  title: "Lose 10 pounds",
+  shape: "REACH",
+  unit: "lb",
+  startValue: 190,
+  targetValue: 180,
+  endDate: addDays(TODAY, 70),
+  steps: [{ title: "Walk 30 minutes", freq: "DAILY", isKey: true, countsToward: false }],
+};
+
+describe("checkProposal", () => {
+  it("accepts a sensible goal and plan", () => {
+    expect(checkProposal(workouts, [], TODAY)).toEqual([]);
+    expect(checkProposal(weightLoss, [], TODAY)).toEqual([]);
+  });
+
+  it("applies the goal rules, including the safe weight-loss rate", () => {
+    const fast = { ...weightLoss, endDate: addDays(TODAY, 14) };
+    expect(checkProposal(fast, [], TODAY).join()).toContain("isn't safe");
+  });
+
+  it("rules out weight targets after a history of disordered eating", () => {
+    const facts = [{ noWeightTargets: true }];
+    expect(checkProposal(weightLoss, facts, TODAY).join()).toContain("weight target");
+    expect(checkProposal(workouts, facts, TODAY)).toEqual([]);
+  });
+
+  it("needs exactly one key step, with days for weekly steps", () => {
+    const twoKeys = {
+      ...workouts,
+      steps: workouts.steps.map((s) => ({ ...s, isKey: true })),
+    };
+    expect(checkProposal(twoKeys, [], TODAY).join()).toContain("exactly one");
+    const noDays = {
+      ...workouts,
+      steps: [{ ...workouts.steps[0]!, byWeekday: [] }],
+    };
+    expect(checkProposal(noDays, [], TODAY).join()).toContain("needs its days");
+    expect(checkProposal({ ...workouts, steps: [] }, [], TODAY).join()).toContain("at least one");
+  });
+
+  it("only lets steps count toward goals that count sessions", () => {
+    const counting = {
+      ...weightLoss,
+      steps: [{ ...weightLoss.steps[0]!, countsToward: true }],
+    };
+    expect(checkProposal(counting, [], TODAY).join()).toContain("countsToward");
+  });
+
+  it("starts today or within a month", () => {
+    expect(
+      checkProposal({ ...workouts, startDate: addDays(TODAY, -1) }, [], TODAY).join(),
+    ).toContain("start today");
+    const late = addDays(TODAY, 40);
+    expect(
+      checkProposal({ ...workouts, startDate: late, endDate: addDays(late, 56) }, [], TODAY).join(),
+    ).toContain("within 30 days");
+  });
+
+  it("needs a recommendation with 1 to 3 key actions", () => {
+    const none = { ...workouts, recommendation: { ...workouts.recommendation, keyActions: [] } };
+    expect(checkProposal(none, [], TODAY).join()).toContain("key actions");
+  });
+});
+
+describe("checkProposals", () => {
+  it("numbers problems when the person picks between several goals", () => {
+    const bad = { ...workouts, targetValue: 9 };
+    const problems = checkProposals([workouts, bad], [], TODAY);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/^Goal 2, targetValue/);
+    expect(checkProposals(Array(5).fill(workouts), [], TODAY)[0]).toContain("at most 4");
+  });
+});
+
+describe("factsToAdd", () => {
+  it("skips facts already known (ignoring case and punctuation) and empty ones", () => {
+    const added = factsToAdd(
+      [{ text: "Has dumbbells" }],
+      [
+        { kind: "EQUIPMENT", text: "has dumbbells.", noWeightTargets: false },
+        { kind: "SCHEDULE", text: "  Free 6–6:30am on weekdays ", noWeightTargets: false },
+        { kind: "OTHER", text: "  ", noWeightTargets: false },
+        { kind: "SCHEDULE", text: "free 6-6:30am on weekdays", noWeightTargets: false },
+      ],
+    );
+    expect(added.map((f) => f.text)).toEqual(["Free 6–6:30am on weekdays"]);
+  });
+
+  it("stops at the limit", () => {
+    const existing = Array.from({ length: MAX_FACTS - 1 }, (_, i) => ({ text: `fact ${i}` }));
+    const added = factsToAdd(existing, [
+      { kind: "OTHER", text: "one", noWeightTargets: false },
+      { kind: "OTHER", text: "two", noWeightTargets: false },
+    ]);
+    expect(added).toHaveLength(1);
+  });
+});
+
+describe("costMicros", () => {
+  it("prices Opus 5.5 calls, cache reads included", () => {
+    // 2,000 in ($0.008) + 500 out ($0.01) + 10,000 cache reads ($0.002) + 1,000 writes ($0.005)
+    expect(
+      costMicros("claude-opus-5-5", {
+        inputTokens: 2000,
+        outputTokens: 500,
+        cacheReadTokens: 10_000,
+        cacheWriteTokens: 1000,
+      }),
+    ).toBe(25_000);
+    expect(
+      costMicros("unknown", {
+        inputTokens: 1,
+        outputTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+      }),
+    ).toBe(0);
+  });
+});

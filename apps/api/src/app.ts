@@ -18,6 +18,7 @@ import type { Db } from "./db.js";
 import type { Deps } from "./deps.js";
 import { registerErrorHandling } from "./errors.js";
 import { createAccessTokenService } from "./lib/accessTokens.js";
+import type { Ai } from "./lib/ai/types.js";
 import type { Billing } from "./lib/billing/types.js";
 import type { Outbox } from "./lib/email/outbox.js";
 import {
@@ -25,6 +26,7 @@ import {
   createEmailSender,
   createNtfySender,
   createPushSender,
+  createAi,
   createSmsSender,
 } from "./lib/senders.js";
 import type { NtfySender } from "./lib/ntfy/ntfy.js";
@@ -71,6 +73,8 @@ export interface BuildAppOptions {
   sms?: SmsSender;
   /** Default: ntfy from NTFY_URL (or unavailable). Tests pass an outbox. */
   ntfy?: NtfySender;
+  /** Default: Claude from ANTHROPIC_API_KEY (or unavailable). Tests pass a fake. */
+  ai?: Ai;
 }
 
 /**
@@ -89,6 +93,7 @@ export function createDeps(options: BuildAppOptions): Deps {
     email: options.email ?? createEmailSender(config),
     sms: options.sms ?? createSmsSender(config),
     ntfy: options.ntfy ?? createNtfySender(config),
+    ai: options.ai ?? createAi(config),
     now: options.now ?? (() => new Date()),
   };
 }
@@ -149,6 +154,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     ntfy: deps.ntfy.available,
     texts: deps.sms.available,
     payments: deps.billing.configured,
+    coach: deps.ai.available,
   }));
 
   // Readiness: also checks the database.

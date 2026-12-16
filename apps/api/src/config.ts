@@ -78,6 +78,9 @@ const envSchema = z.object({
   // Optional; unset hides ntfy in the app.
   NTFY_URL: z.url().optional(),
   NTFY_TOKEN: z.string().optional(),
+  // Trevana Focus's AI coach (Claude, through the Anthropic API). Optional;
+  // unset hides the coach, and Focus works with its examples and forms.
+  ANTHROPIC_API_KEY: z.string().optional(),
   // Error tracking (Sentry). Optional; unset sends nothing anywhere.
   SENTRY_DSN: z.url().optional(),
 });
@@ -148,6 +151,8 @@ export interface AppConfig {
   sms?: { accountSid: string; authToken: string; from: string };
   /** The ntfy server (no trailing slash) and optional publish token; unset hides ntfy. */
   ntfy?: { url: string; token?: string };
+  /** The AI model's key; unset means Focus's coach isn't available. */
+  ai?: { anthropicApiKey: string };
   /** Sentry DSN; unset means errors are only logged. */
   sentryDsn?: string;
   /** "production" or "development" (for error reports). */
@@ -357,6 +362,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         ...(e.NTFY_TOKEN && { token: e.NTFY_TOKEN }),
       },
     }),
+    ...(e.ANTHROPIC_API_KEY && { ai: { anthropicApiKey: e.ANTHROPIC_API_KEY } }),
     ...(e.SENTRY_DSN && { sentryDsn: e.SENTRY_DSN }),
     environment: e.NODE_ENV,
     selfHosted: e.SELF_HOSTED === "true",

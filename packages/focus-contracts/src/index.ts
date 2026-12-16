@@ -10,6 +10,8 @@ import {
   timeZoneSchema,
 } from "@trevana/contracts";
 import {
+  COACH_MESSAGES_PER_DAY,
+  FACT_KINDS,
   FOCUS_FEATURES,
   FOCUS_PLAN_TIERS,
   GOAL_ACTIONS,
@@ -17,6 +19,7 @@ import {
   GOAL_STATUSES,
   GOAL_UNITS,
   MAX_GOAL_TITLE_LENGTH,
+  MAX_COACH_MESSAGE_LENGTH,
   MAX_GOAL_VALUE,
   MAX_PLAN_ITEM_TITLE_LENGTH,
   MAX_PLAN_ITEMS,
@@ -188,9 +191,19 @@ export const goalChangeSchema = z.object({
 });
 export type GoalChangeDto = z.infer<typeof goalChangeSchema>;
 
+/** The coach's advice on a goal: the approach, why it fits, and what matters most. */
+export const recommendationSchema = z.object({
+  approach: z.string(),
+  why: z.string(),
+  keyActions: z.array(z.string()),
+});
+export type RecommendationDto = z.infer<typeof recommendationSchema>;
+
 /** GET /v1/focus/goals/:goalId: the goal with its log and its change history. */
 export const goalDetailSchema = z.object({
   goal: goalSchema,
+  /** The coach's advice, for goals started with the coach. */
+  recommendation: recommendationSchema.nullable(),
   entries: z.array(goalEntrySchema),
   changes: z.array(goalChangeSchema),
 });
@@ -287,3 +300,126 @@ export const todayQuerySchema = z.object({ date: plainDateSchema.optional() });
 
 /** POST and DELETE /v1/focus/check-ins answer with the step's new state. */
 export const checkInResponseSchema = z.object({ done: z.boolean() });
+
+// The coach (stage 2)
+
+/**
+ * What the model must answer each turn (its structured output). Kept to
+ * plain JSON types, because the model's output format supports only a
+ * subset of JSON Schema: every field is required (null when unused), and
+ * dates, lengths and numbers are checked afterwards by the domain rules
+ * (checkProposals in @trevana/focus-domain), never trusted as-is.
+ */
+export const coachStepOutputSchema = z.object({
+  title: z.string(),
+  freq: z.enum(["DAILY", "WEEKLY"]),
+  /** WEEKLY: weekdays, 0 (Sunday) to 6 (Saturday). DAILY: null. */
+  byWeekday: z.array(z.number()).nullable(),
+  isKey: z.boolean(),
+  countsToward: z.boolean(),
+});
+
+export const coachGoalOutputSchema = z.object({
+  title: z.string(),
+  shape: goalShapeSchema,
+  unit: goalUnitSchema,
+  startValue: z.number().nullable(),
+  targetValue: z.number().nullable(),
+  /** YYYY-MM-DD. */
+  startDate: z.string(),
+  endDate: z.string().nullable(),
+  steps: z.array(coachStepOutputSchema),
+  recommendation: recommendationSchema,
+});
+export type CoachGoalOutput = z.infer<typeof coachGoalOutputSchema>;
+
+export const coachTurnSchema = z.object({
+  /** What the person sees: a question or two, or the proposal explained. */
+  reply: z.string(),
+  /** Facts about the person learned in this turn (not ones already known). */
+  newFacts: z.array(
+    z.object({ kind: z.enum(FACT_KINDS), text: z.string(), noWeightTargets: z.boolean() }),
+  ),
+  /** Null while still asking. Several goals when the person asked for several things. */
+  proposal: z.object({ goals: z.array(coachGoalOutputSchema) }).nullable(),
+});
+export type CoachTurn = z.infer<typeof coachTurnSchema>;
+
+export const factKindSchema = z.enum(FACT_KINDS);
+
+export const proposedGoalSchema = z.object({
+  title: z.string(),
+  shape: goalShapeSchema,
+  unit: goalUnitSchema,
+  startValue: z.number().nullable(),
+  targetValue: z.number().nullable(),
+  startDate: plainDateSchema,
+  endDate: plainDateSchema.nullable(),
+  steps: z.array(
+    z.object({
+      title: z.string(),
+      isKey: z.boolean(),
+      countsToward: z.boolean(),
+      /** "Every day", "Mon, Wed, Fri". */
+      when: z.string(),
+    }),
+  ),
+  recommendation: recommendationSchema,
+});
+export type ProposedGoalDto = z.infer<typeof proposedGoalSchema>;
+
+export const coachMessageSchema = z.object({
+  id: idSchema,
+  role: z.enum(["PERSON", "COACH"]),
+  text: z.string(),
+  /** The goals the coach proposes (several when the person picks one). */
+  proposal: z.array(proposedGoalSchema).nullable(),
+  createdAt: isoDateTimeSchema,
+});
+export type CoachMessageDto = z.infer<typeof coachMessageSchema>;
+
+export const coachThreadSchema = z.object({
+  id: idSchema,
+  status: z.enum(["OPEN", "DONE"]),
+  /** The goal started from this chat, once there is one. */
+  goalId: idSchema.nullable(),
+  messages: z.array(coachMessageSchema),
+  /** Messages left today (fair use: COACH_MESSAGES_PER_DAY). */
+  messagesLeftToday: z.int().min(0).max(COACH_MESSAGES_PER_DAY),
+});
+export type CoachThread = z.infer<typeof coachThreadSchema>;
+
+export const coachThreadParamsSchema = z.object({ threadId: idSchema });
+export const factParamsSchema = z.object({ factId: idSchema });
+
+const coachMessageTextSchema = z.string().trim().min(1).max(MAX_COACH_MESSAGE_LENGTH);
+
+/** POST /v1/focus/coach/threads: start a setup chat, optionally from an example goal. */
+export const startCoachThreadBodySchema = z.strictObject({
+  message: coachMessageTextSchema,
+  templateId: z.string().max(40).optional(),
+});
+export type StartCoachThreadBody = z.infer<typeof startCoachThreadBodySchema>;
+
+/** POST /v1/focus/coach/threads/:threadId/messages */
+export const coachMessageBodySchema = z.strictObject({ message: coachMessageTextSchema });
+export type CoachMessageBody = z.infer<typeof coachMessageBodySchema>;
+
+/** POST /v1/focus/coach/threads/:threadId/start: start one of a message's proposed goals. */
+export const startProposedGoalBodySchema = z.strictObject({
+  messageId: idSchema,
+  option: z.int().min(0).max(3).default(0),
+});
+export type StartProposedGoalBody = z.input<typeof startProposedGoalBodySchema>;
+
+export const profileFactSchema = z.object({
+  id: idSchema,
+  kind: factKindSchema,
+  text: z.string(),
+  createdAt: isoDateTimeSchema,
+});
+export type ProfileFactDto = z.infer<typeof profileFactSchema>;
+
+/** GET /v1/focus/coach/facts: what the coach knows about you. */
+export const profileFactsSchema = z.object({ facts: z.array(profileFactSchema) });
+export type ProfileFacts = z.infer<typeof profileFactsSchema>;

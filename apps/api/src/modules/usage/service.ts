@@ -61,6 +61,9 @@ export interface UsageReport extends UsageWindow {
     total: number;
     /** Focus people whose trial is still running (billing comes in a later stage). */
     trialing: number;
+    /** Calls to the AI model (the coach) and what they cost, in millionths of a dollar. */
+    aiCalls: number;
+    aiCostMicros: number;
   };
   /** Feedback messages received (Me > Send feedback). */
   feedback: number;
@@ -155,6 +158,7 @@ export async function collectUsage(db: Db, window: UsageWindow): Promise<UsageRe
       trialing: await db.focusProfile.count({
         where: { createdAt: { lt: to }, trialEndsAt: { gt: to } },
       }),
+      ...(await aiUsage(db, inWindow)),
     },
     feedback: await db.feedback.count({ where: { createdAt: inWindow } }),
   };
@@ -193,4 +197,17 @@ export async function newAccounts(db: Db, window: UsageWindow): Promise<NewAccou
       ...(u.focusProfile ? (["Focus"] as const) : []),
     ],
   }));
+}
+
+/** The AI coach's calls and their cost in a window. */
+async function aiUsage(
+  db: Db,
+  createdAt: { gte: Date; lt: Date },
+): Promise<{ aiCalls: number; aiCostMicros: number }> {
+  const sum = await db.focusAiUsage.aggregate({
+    where: { createdAt },
+    _count: true,
+    _sum: { costMicros: true },
+  });
+  return { aiCalls: sum._count, aiCostMicros: sum._sum.costMicros ?? 0 };
 }

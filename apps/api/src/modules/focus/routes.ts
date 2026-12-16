@@ -32,6 +32,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Deps } from "../../deps.js";
 import { createAuthenticateHook } from "../../plugins/authenticate.js";
+import { coachRoutes } from "./coach/routes.js";
 import * as goals from "./goals.js";
 import * as profile from "./profile.js";
 import * as today from "./today.js";
@@ -54,6 +55,9 @@ export const focusRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { 
     },
     async (request) => profile.updateProfile(deps, request.userId, request.body),
   );
+
+  // The AI coach (its own file; same hook)
+  await app.register(coachRoutes, { deps, prefix: "/coach" });
 
   app.get("/templates", { schema: { response: { 200: goalTemplatesSchema } } }, async (request) =>
     goals.listTemplates(deps, request.userId),

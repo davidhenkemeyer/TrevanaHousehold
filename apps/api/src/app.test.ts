@@ -176,6 +176,7 @@ describe("what the server can do", () => {
       ntfy: true,
       texts: true,
       payments: true,
+      coach: true,
     });
   });
 });

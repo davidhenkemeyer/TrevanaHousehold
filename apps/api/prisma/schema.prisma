@@ -56,6 +56,9 @@ model User {
   /// Trevana Focus: personal goals (its only link to the account).
   focusProfile      FocusProfile?
   focusGoals        FocusGoal[]
+  focusCoachThreads FocusCoachThread[]
+  focusFacts        FocusProfileFact[]
+  focusAiUsage      FocusAiUsage[]
 
   @@index([phone])
 }
@@ -1056,28 +1059,31 @@ model FocusProfile {
 
 /// One goal with one measure (see focus-domain goals.ts for the shapes).
 model FocusGoal {
-  id          String          @id @default(uuid(7)) @db.Uuid
-  userId      String          @db.Uuid
+  id             String          @id @default(uuid(7)) @db.Uuid
+  userId         String          @db.Uuid
   /// The example goal it started from, if any.
-  templateId  String?
-  title       String
-  shape       FocusGoalShape
-  unit        String
-  startValue  Float?
-  targetValue Float?
+  templateId     String?
+  title          String
+  shape          FocusGoalShape
+  unit           String
+  startValue     Float?
+  targetValue    Float?
   /// Fixed once created: progress is always measured from here.
-  startDate   DateTime        @db.Date
-  endDate     DateTime?       @db.Date
-  status      FocusGoalStatus @default(ACTIVE)
+  startDate      DateTime        @db.Date
+  endDate        DateTime?       @db.Date
+  status         FocusGoalStatus @default(ACTIVE)
+  /// The coach's advice ({ approach, why, keyActions }), for goals started with the coach.
+  recommendation Json?
   /// Bumped on every change; edits send the version they saw (stale ones get 409).
-  version     Int             @default(0)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  version        Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
-  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  planItems FocusPlanItem[]
-  entries   FocusEntry[]
-  changes   FocusGoalChange[]
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planItems    FocusPlanItem[]
+  entries      FocusEntry[]
+  changes      FocusGoalChange[]
+  coachThreads FocusCoachThread[]
 
   @@index([userId, status])
 }
@@ -1144,4 +1150,90 @@ model FocusEntry {
   checkIn FocusCheckIn? @relation(fields: [checkInId], references: [id], onDelete: Cascade)
 
   @@index([goalId, date])
+}
+
+// Trevana Focus's AI coach (stage 2). Rules live in focus-domain coach.ts; the
+// model is reached only through Deps.ai, and its answers are checked before
+// they're saved.
+
+enum FocusCoachThreadStatus {
+  OPEN
+  /// A goal was started from it, or it grew too long.
+  DONE
+}
+
+enum FocusCoachRole {
+  PERSON
+  COACH
+}
+
+/// A conversation with the coach about setting up a goal.
+model FocusCoachThread {
+  id         String                 @id @default(uuid(7)) @db.Uuid
+  userId     String                 @db.Uuid
+  /// The example goal it started from, if any.
+  templateId String?
+  status     FocusCoachThreadStatus @default(OPEN)
+  /// The goal started from this chat.
+  goalId     String?                @db.Uuid
+  createdAt  DateTime
+  updatedAt  DateTime
+
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal     FocusGoal?          @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  messages FocusCoachMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model FocusCoachMessage {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  threadId  String         @db.Uuid
+  role      FocusCoachRole
+  text      String
+  /// COACH only: the proposed goals (ProposedGoal[] from focus-domain), already checked.
+  proposal  Json?
+  /// Stamped by the app's clock (the fair-use count reads it).
+  createdAt DateTime
+
+  thread FocusCoachThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}
+
+/// Something the coach learned about the person ("has dumbbells"), used for every goal.
+model FocusProfileFact {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  userId          String   @db.Uuid
+  /// A FactKind from focus-domain coach.ts.
+  kind            String
+  text            String
+  /// A history of disordered eating: no weight targets.
+  noWeightTargets Boolean  @default(false)
+  createdAt       DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One call to the AI model: its tokens and cost, never its text.
+model FocusAiUsage {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  userId           String   @db.Uuid
+  /// What it was for ("focus-setup").
+  purpose          String
+  model            String
+  inputTokens      Int
+  outputTokens     Int
+  cacheWriteTokens Int
+  cacheReadTokens  Int
+  /// Millionths of a US dollar.
+  costMicros       Int
+  createdAt        DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }

@@ -63,6 +63,7 @@ import {
   toPlanDto,
   toPlanItemDto,
   toPlanItemSpec,
+  toRecommendationDto,
 } from "./views.js";
 
 type FocusDeps = Pick<Deps, "db" | "now">;
@@ -203,7 +204,7 @@ export async function getGoal(
   goalId: string,
 ): Promise<GoalDetail> {
   const profile = await requireProfile(deps, userId);
-  await requireGoal(deps.db, userId, goalId);
+  const goal = await requireGoal(deps.db, userId, goalId);
   const [entries, changes] = [
     await deps.db.focusEntry.findMany({
       where: { goalId },
@@ -214,6 +215,7 @@ export async function getGoal(
   ];
   return {
     goal: await goalDto(deps, profile, goalId),
+    recommendation: toRecommendationDto(goal.recommendation),
     entries: entries.map(toEntryDto),
     changes: changes.map(toChangeDto),
   };

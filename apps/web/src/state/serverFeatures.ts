@@ -14,6 +14,7 @@ const ALL: ServerFeatures = {
   ntfy: true,
   texts: true,
   payments: true,
+  coach: true,
 };
 
 export function useServerFeatures(): ServerFeatures {

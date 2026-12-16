@@ -1,3 +1,4 @@
+export * from "./coach.js";
 export * from "./emails.js";
 export * from "./format.js";
 export * from "./goals.js";

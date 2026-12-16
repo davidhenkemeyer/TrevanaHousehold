@@ -123,7 +123,14 @@ describe("usage numbers for the owner", () => {
       trialing: 1,
     });
     expect(r.team).toEqual({ new: 1, active: 1, total: 1 });
-    expect(r.focus).toEqual({ new: 1, active: 1, total: 1, trialing: 1 });
+    expect(r.focus).toEqual({
+      new: 1,
+      active: 1,
+      total: 1,
+      trialing: 1,
+      aiCalls: 0,
+      aiCostMicros: 0,
+    });
 
     // A day later, nobody new and nobody active; the totals stay.
     t.advance(25 * HOUR);

@@ -2,13 +2,15 @@
  * The only place Trevana Focus rows become API responses. Progress and
  * streaks are computed here from the rows (they're never stored).
  */
-import type {
-  FocusPlanDto,
-  GoalChangeDto,
-  GoalDto,
-  GoalEntryDto,
-  PlanItemDto,
+import {
+  type CoachMessageDto,
+  type FocusPlanDto,
+  type ProfileFactDto,
+  type ProposedGoalDto,
+  type RecommendationDto,
+  recommendationSchema,
 } from "@trevana/focus-contracts";
+import type { GoalChangeDto, GoalDto, GoalEntryDto, PlanItemDto } from "@trevana/focus-contracts";
 import { type PlainDate, type RecurrenceRule, describeRecurrence } from "@trevana/domain";
 import {
   type FocusPlan,
@@ -17,14 +19,19 @@ import {
   type PlanItemSpec,
   type Streak,
   availableGoalActions,
+  type FactKind,
+  type ProposedGoal,
   findTemplate,
   progressFor,
+  templateRule,
 } from "@trevana/focus-domain";
 import type {
+  FocusCoachMessage,
   FocusEntry,
   FocusGoal,
   FocusGoalChange,
   FocusPlanItem,
+  FocusProfileFact,
 } from "../../generated/prisma/client.js";
 import { dbDateToPlain } from "../../lib/dates.js";
 
@@ -166,5 +173,58 @@ export function toPlanDto(plan: FocusPlan): FocusPlanDto {
     endsAt: plan.endsAt?.toISOString() ?? null,
     maxActiveGoals: plan.maxActiveGoals,
     features: plan.features,
+  };
+}
+
+// The coach
+
+/** A goal's stored advice, or null (none, or not in the expected shape). */
+export function toRecommendationDto(value: unknown): RecommendationDto | null {
+  const parsed = recommendationSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+export function toProposedGoalDto(goal: ProposedGoal): ProposedGoalDto {
+  return {
+    title: goal.title,
+    shape: goal.shape,
+    unit: goal.unit,
+    startValue: goal.startValue,
+    targetValue: goal.targetValue,
+    startDate: goal.startDate,
+    endDate: goal.endDate,
+    steps: goal.steps.map((step) => ({
+      title: step.title,
+      isKey: step.isKey,
+      countsToward: step.countsToward,
+      when: describeRecurrence(templateRule(step, goal.startDate)),
+    })),
+    recommendation: goal.recommendation,
+  };
+}
+
+/** A message's stored proposal (checked before it was saved). */
+export function storedProposal(
+  message: Pick<FocusCoachMessage, "proposal">,
+): ProposedGoal[] | null {
+  return Array.isArray(message.proposal) ? (message.proposal as unknown as ProposedGoal[]) : null;
+}
+
+export function toCoachMessageDto(message: FocusCoachMessage): CoachMessageDto {
+  return {
+    id: message.id,
+    role: message.role,
+    text: message.text,
+    proposal: storedProposal(message)?.map(toProposedGoalDto) ?? null,
+    createdAt: message.createdAt.toISOString(),
+  };
+}
+
+export function toFactDto(fact: FocusProfileFact): ProfileFactDto {
+  return {
+    id: fact.id,
+    kind: fact.kind as FactKind,
+    text: fact.text,
+    createdAt: fact.createdAt.toISOString(),
   };
 }

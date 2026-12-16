@@ -3,6 +3,7 @@
  * (a test database, a controllable clock, in-memory photo storage).
  */
 import type { AppConfig } from "./config.js";
+import type { Ai } from "./lib/ai/types.js";
 import type { Db } from "./db.js";
 import type { AccessTokenService } from "./lib/accessTokens.js";
 import type { Billing } from "./lib/billing/types.js";
@@ -27,6 +28,8 @@ export interface Deps {
   sms: SmsSender;
   /** Notifications in the ntfy app (unavailable without NTFY_URL). */
   ntfy: NtfySender;
+  /** The AI model (Focus's coach; unavailable without ANTHROPIC_API_KEY). */
+  ai: Ai;
   /** The current time. Never call `new Date()` in services; use this. */
   now: () => Date;
 }
