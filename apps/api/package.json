@@ -28,6 +28,7 @@
     "job:send-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-digests",
     "job:send-focus-digests": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-focus-digests",
     "job:send-usage-report": "tsx --env-file-if-exists=.env src/jobs/run-once.ts send-usage-report",
+    "eval:coach": "tsx --env-file-if-exists=.env src/modules/focus/coach/eval/run.ts",
     "stats": "tsx --env-file-if-exists=.env src/jobs/run-once.ts stats",
     "storage:setup": "tsx --env-file-if-exists=.env src/jobs/run-once.ts storage-setup",
     "demo:reset": "tsx --env-file-if-exists=.env src/jobs/run-once.ts reset-demo",

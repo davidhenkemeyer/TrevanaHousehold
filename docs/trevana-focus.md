@@ -2,7 +2,7 @@
 
 **Trevana Focus** ("Uninterrupted Flow, Continuous Growth.") is the suite's app for one person's own goals: losing weight, working out, spending less, reading more, keeping a daily habit. Each goal gets its own plan, its own progress, and an AI coach that keeps adjusting the plan as life happens. It's the first Trevana app with AI on the backend.
 
-This doc is the agreed design. Where there was a real choice, it notes the options considered; the owner's decisions are listed at the end. Stage 1 (goals, progress, streaks, and the daily email, without AI) is built; see "Progress" below.
+This doc is the agreed design. Where there was a real choice, it notes the options considered; the owner's decisions are listed at the end. Stage 1 (goals, progress, streaks, and the daily email, without AI) and stage 2 (the AI coach's goal setup) are built; see "Progress" below.
 
 ## What the health coach taught us
 
@@ -243,7 +243,7 @@ Why these prices:
    - progress and pace lines;
    - streaks;
    - the daily email with one-tap check-in.
-2. **The AI coach:**
+2. ✅ **The AI coach:**
    - goal setup chat, profile, first plan, recommendations;
    - the combined-goal check and split;
    - an eval set and usage logging.
@@ -300,9 +300,24 @@ Why these prices:
   - The icon is a placeholder: the "T" as a target's bullseye.
   - A Playwright smoke test covers sign-up through checking off today's workout.
 
+### Stage 2, as built (December 2026)
+
+- **The goal-setup chat** (`/v1/focus/coach`; the web app's "Plan it with your coach" on New goal, or "Tailor it with your coach" on an example). The coach asks a question or two at a time, then proposes one goal with its plan and advice, or 2–4 single goals to pick from when the person asks for several things at once. "Start this goal" starts it through the same rules as the form.
+- **Checks on every answer** (`focus-domain/src/coach.ts`, `checkProposals`):
+  - the goal rules, including the safe weight-loss pace;
+  - exactly one key step, and steps that count toward the goal only where that makes sense;
+  - a start within 30 days;
+  - no weight target after a history of disordered eating.
+  - A failed answer gets one retry with the problems listed; a second failure shows a fallback question instead of the proposal.
+- **What the coach knows:** facts it learns (equipment, schedule, food, limits, health) are kept for every goal and listed in Me, where each can be deleted.
+- **Advice:** a goal started with the coach shows "Your coach's advice" (the approach, why it fits, and key actions).
+- **Model and cost:** Claude Opus 5.5, adaptive thinking at medium effort, structured output, with the instructions and the person's context cached. Every call's tokens and cost go to `FocusAiUsage`, and the daily usage email shows the coach's calls and cost. Fair use: 30 messages a day.
+- **The eval set:** 12 scripted conversations with checks in code (`apps/api/src/modules/focus/coach/eval`), run with `pnpm --filter @trevana/api eval:coach`. It calls the real model, so it costs money and never runs in CI.
+- **The privacy policy and terms** name Anthropic as the coach's provider and say what the coach keeps.
+
 ### Left for later stages
 
-- The AI coach and the combined-goal check (stage 2), feedback and weekly reviews (stage 3), texts and partners (stage 4).
+- Feedback and weekly reviews, with refreshed advice (stage 3); texts and partners (stage 4).
 - Stripe, gift codes, and pausing goals when the trial ends (stage 5). Stage 1 stores the trial date and enforces the trial's Gold limit of 5; after the trial, no new goals can be started until billing exists.
 - Launch: `focus.trevana.app` (Pages project, DNS, production CORS and `FOCUS_APP_URL`), the final icon, and a demo person (stage 6).
 - Emails' From name is still "Trevana Family" for all three apps.

@@ -21,7 +21,7 @@ export const LEGAL_DETAILS = {
   /** Where photos are stored. */
   photoStorage: "Amazon Web Services (Amazon S3, in the United States)",
   email: "hello@trevana.app",
-  effective: "December 14, 2026",
+  effective: "December 15, 2026",
 } as const;
 
 export interface LegalSection {
@@ -55,7 +55,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Your account: your name, email address, and password (stored only as a secure hash, never in readable form).",
         "Trevana Family: your family's name and time zone; the people in it, their role (parent or kid), and optionally a kid's age group; kid PINs (hashed); chores, schedules, checklists, and their history; photos taken to show a chore is done, and reference photos; review notes; points, money amounts, rewards, XP, and badges.",
         "Trevana Team: your workspace and teams, invitations, tasks, comments, and the time you log.",
-        "Trevana Focus: your goals and the steps you plan, and what you log against them. Depending on your goals this can include health information, such as your weight or workouts, and spending amounts.",
+        "Trevana Focus: your goals and the steps you plan, and what you log against them. Depending on your goals this can include health information, such as your weight or workouts, and spending amounts. If you plan with the coach: your conversations with it, and the facts it keeps about you to plan every goal (such as your equipment, schedule, food preferences, or health details you mention).",
         "Your settings: notification choices, the time of your daily email, and, if you turn texts on, your phone number and the wording you agreed to.",
         "Messages you send us, such as feedback from the app, along with your browser's name and version so we can reproduce problems.",
       ],
@@ -67,6 +67,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: "How we use it",
       bullets: [
         "To run the apps: schedule and assign chores and tasks, show progress, keep history, and work out streaks and rewards.",
+        "To plan with you: Trevana Focus's coach uses what you tell it, and what it has kept about you, to suggest goals, plans, and advice. Nothing it suggests becomes a goal until you start it.",
         "To contact you: sign-in links, password resets, the daily summary or texts you've chosen, alerts about things waiting for you, and notices about your account or billing.",
         "To keep Trevana working and secure: preventing abuse, fixing errors, and keeping counts of sign-ups and activity so we know how the apps are used.",
         "To answer you when you write to us.",
@@ -94,6 +95,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         `${D.photoStorage} (stores photos).`,
         "Cloudflare (serves the web app and our domain).",
         "Resend (sends email).",
+        "Anthropic (runs Trevana Focus's AI coach, only if you use it). It receives your messages to the coach, the facts the coach keeps about you, and the names of your current goals, to write the coach's answers. Under its commercial terms, it doesn't use them to train its models.",
         "Twilio (sends texts, only if you turn them on).",
         "Stripe (takes payments; we never see or store your card number).",
         "Sentry (error reports, which we keep free of personal information).",
@@ -128,7 +130,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: "How long we keep it",
       bullets: [
         "Chore photos are deleted automatically 90 days after they're reviewed.",
-        "Everything else is kept while your account is open, so your history is there when you need it.",
+        "Everything else is kept while your account is open, so your history is there when you need it. That includes your conversations with Trevana Focus's coach; you can delete any fact the coach keeps about you at any time (Me > What your coach knows).",
         "When you ask us to delete your account, we delete your information within 30 days, including from backups. If you're part of a family or workspace, the shared history stays for the others, without your personal details.",
         "Server logs are kept for a short time, normally a few weeks.",
       ],
@@ -236,6 +238,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       heading: "Trevana Focus is not professional advice",
       paragraphs: [
         "Trevana Focus helps you plan and track your own goals. It isn't medical, nutritional, fitness, or financial advice. Talk to a doctor before starting a new diet or exercise plan, and to a qualified adviser about money. Use your own judgment, and stop anything that doesn't feel right.",
+        "The coach is an AI. Its suggestions can be wrong or not right for you, even though we check them against safety limits. You decide what to start, and you can change or stop any goal or plan at any time.",
       ],
     },
     {

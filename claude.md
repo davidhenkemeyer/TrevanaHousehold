@@ -103,7 +103,8 @@
   - Plans: Basic (1 active goal), Silver (3), Gold (5), with a 30-day Gold trial, in `focus-domain/src/plans.ts`, enforced only in `modules/focus/plans.ts` (`GOAL_LIMIT`). Billing is stage 5.
   - Rows become responses only through `modules/focus/views.ts`.
   - The daily email (`jobs/focusDigest.ts`, every 15 minutes) goes to confirmed addresses with the email on and an active goal, at the person's time; its link opens Focus (`createLink(..., { app: "focus" })`) and it carries its own one-click unsubscribe (`focusUnsubscribeToken`, `POST /v1/focus/unsubscribe`). `FOCUS_APP_URL` defaults to `focus.` plus APP_URL's host (`:8083` on localhost).
-  - Theme `themeFor("focus")` (light; Zen Violet and Calming Teal). Tests: `modules/focus/focus.test.ts`; e2e: `pnpm --filter @trevana/focus-web e2e`.
+  - **The AI coach** (stage 2, `modules/focus/coach`): the model is reached only through `Deps.ai` (`lib/ai`: Claude Opus 5.5 via `@anthropic-ai/sdk`, structured output from `coachTurnSchema`, the instructions and the person's context cached; `t.ai` scripted fake in tests, so CI never calls it). Every answer is checked (`coachTurnSchema`, then `checkProposals` in `focus-domain/src/coach.ts`): a failure gets one retry with the problems, a second keeps the reply without the proposal. A proposal becomes a goal only through `createGoal` (`POST .../start`). Facts the coach learns (`FocusProfileFact`) are kept even from a rejected answer, deletable in Me; `noWeightTargets` (a history of disordered eating) rules out weight goals. Every call is logged in `FocusAiUsage` (tokens and cost, never text); message text and facts never go to logs or Sentry. Fair use: `COACH_MESSAGES_PER_DAY`. Without `ANTHROPIC_API_KEY`, `/v1/features` says `coach: false` and the app hides it. The eval set (`coach/eval`, `pnpm --filter @trevana/api eval:coach`) calls the real model and costs money: never in CI.
+  - Theme `themeFor("focus")` (light; Zen Violet and Calming Teal). Tests: `modules/focus/focus.test.ts`, `modules/focus/coach/coach.test.ts`; e2e: `pnpm --filter @trevana/focus-web e2e`.
 - Inside a Prisma transaction, run queries one at a time (no `Promise.all` on `tx`): a transaction has one connection. Prisma 7 itself still triggers a `pg` "client.query() while executing" deprecation warning internally; it's harmless on pg 8.
 
 ## Layout
@@ -114,7 +115,7 @@ apps/team-web       Trevana Team's web app (team.trevana.app): app/ (auth) sign-
 packages/ui         shared app kit: components, HTTP client, session manager (source, bundled by each app)
 packages/team-domain, packages/team-contracts   Team's rules and API schemas
 apps/focus-web      Trevana Focus's web app (focus.trevana.app): app/ (auth) sign-in, sign-up; unsubscribe;
-                    (app) welcome (18+), goal/new, goal/[id]; (tabs) Today, Goals, Me
+                    (app) welcome (18+), goal/new, goal/[id], goal/coach/[threadId]; (tabs) Today, Goals, Me
 packages/focus-domain, packages/focus-contracts Focus's rules and API schemas
 apps/web            the web app (Expo Router + react-native-web, static build)
   app/              routes: go/[token] (one-tap links); privacy, terms (public); (auth) sign-in, sign-up, email-link, forgot-password, pair, claim; (app) onboarding (4-step setup), who, password, feedback,
@@ -158,6 +159,7 @@ apps/api            Fastify API + background jobs
   src/lib/senders.ts the real email and push senders for a config (app, server, worker, run-once)
   src/lib/unsubscribe.ts  signed unsubscribe tokens and List-Unsubscribe headers
   src/lib/billing/  Billing interface + Stripe adapter
+  src/lib/ai/       Ai interface + Anthropic adapter + scripted fake (Focus's coach)
   src/jobs/         pg-boss scheduling; planning.ts, lateness.ts, photoCleanup.ts hold the job logic
   src/worker.ts     optional standalone job worker (no HTTP)
   src/test/         test harness (useTestApp) and DB setup
@@ -192,6 +194,7 @@ deploy/selfhost/    self-hosting: docker-compose.yml, web.Dockerfile (Caddy), Ca
 - `pnpm --filter @trevana/team-web dev` (port 8082), `export:web`, `serve` (:8082), `e2e` (needs the API on :3000 in development and the served Team app): the Trevana Team web app
 - `pnpm --filter @trevana/focus-web dev` (port 8083), `export:web`, `serve` (:8083), `e2e` (needs the API on :3000 and the served Focus app): the Trevana Focus web app
 - `pnpm --filter @trevana/api job:send-focus-digests`: send Focus's daily emails that are due, now
+- `pnpm --filter @trevana/api eval:coach [scenario-id ...]`: run Focus's coach eval set against the real model (needs `ANTHROPIC_API_KEY`; costs money, prints the total)
 - `pnpm --filter @trevana/web e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
 - `pnpm --filter @trevana/web icons` / `team-web icons` / `focus-web icons`: re-export that app's icon PNGs and web app manifest after editing `assets/brand/<app>` or the palette
 - Single package: `pnpm --filter @trevana/domain test`

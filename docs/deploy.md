@@ -138,6 +138,15 @@ In the GitHub repository, Settings > Environments, create `production` and add:
 
 Notifications in the free ntfy app, as an alternative to browser notifications (handy on iPhone, where browser notifications need Trevana on the Home Screen). Set `NTFY_URL` to `https://ntfy.sh` or your own ntfy server, plus `NTFY_TOKEN` if your server needs a token to publish. Each person then finds "ntfy app" in Notification settings. On public ntfy.sh anyone who knows a topic can read it: topics are long and random, and messages never carry sign-in links.
 
+### Trevana Focus's AI coach (optional)
+
+The coach needs an Anthropic API key; without one, Focus works with its examples and forms and hides the coach.
+
+1. At console.anthropic.com, create an API key for production (a separate workspace makes its spending easy to see), and set a monthly spend limit there.
+2. `fly secrets set ANTHROPIC_API_KEY=sk-ant-...` (this restarts the API). `GET /v1/features` then shows `"coach": true`.
+3. Before turning it on for people, run the eval once with that key locally: `pnpm --filter @trevana/api eval:coach` (it costs about a few dollars and prints the total).
+4. Watch the cost: the daily usage email shows the coach's calls and cost, and `stats` shows it per window.
+
 ## 12. Errors and uptime
 
 - **Sentry** (optional): create a Node project and set `SENTRY_DSN` on the API. It reports unexpected server errors and failed jobs, with the route pattern only (no URLs, request bodies, or personal data).
