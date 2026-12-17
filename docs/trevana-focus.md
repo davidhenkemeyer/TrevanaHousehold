@@ -315,9 +315,22 @@ Why these prices:
 - **The eval set:** 12 scripted conversations with checks in code (`apps/api/src/modules/focus/coach/eval`), run with `pnpm --filter @trevana/api eval:coach`. It calls the real model, so it costs money and never runs in CI.
 - **The privacy policy and terms** name Anthropic as the coach's provider and say what the coach keeps.
 
+### Stage 5, as built (December 2026; built before stages 3 and 4)
+
+- **Plans** (`focus-domain/src/plans.ts`): Basic, Silver and Gold, monthly or yearly, at the prices above. The best running plan wins: a subscription, a gift, or the trial (Gold), so buying Basic during the trial keeps Gold until the trial ends.
+- **Stripe** (`lib/billing/focus.ts`, `modules/focus/billing`):
+  - one Stripe customer per person (`FocusProfile.billingCustomerId`), with the same Stripe account and secret key as Family, but its own products, prices, webhook endpoint (`/v1/focus/billing/stripe`) and portal configuration;
+  - Checkout to subscribe; switching plans (tier or monthly/yearly) happens in the app (`POST /billing/change`, prorated at once); the portal is for the card, invoices and cancelling, with plan switching off;
+  - the webhook only says whom to look up: `syncFocusSubscription` asks Stripe and writes `FocusSubscription`. The tier comes from the price id; an unknown price means no plan and is reported to Sentry.
+- **Pausing over the limit, computed:** the oldest active goals the plan covers stay live; newer ones are "paused by your plan" (`livePlanGoals`): off Today and the daily email, check-offs refused (`GOAL_PAUSED_BY_PLAN`). Logging entries still works, so nothing measured is lost. They stay `ACTIVE` in the database, so a bigger plan (or pausing another goal) brings them straight back.
+- **Gift codes** (`FocusGiftCode`, `pnpm --filter @trevana/api focus:gift-code --tier GOLD --days 90`): a tier and N days, once per person, days stacking after the trial or a running gift. `focus:grant <userId> <tier> <YYYY-MM-DD>` gives one person a plan directly.
+- **The web app:** the plan page (`/plan`: plans, Monthly/Yearly, Choose or Switch, Manage billing, a gift code), linked from Goals, Me, the coach's allowance messages, and paused goals.
+- **Usage:** the daily usage email counts paying people per tier and people on gifts.
+- **Terms and privacy:** Focus's prices, renewal, switching, and the pause.
+
 ### Left for later stages
 
 - Feedback and weekly reviews, with refreshed advice (stage 3); texts and partners (stage 4).
-- Stripe, gift codes, and pausing goals when the trial ends (stage 5). Stage 1 stores the trial date and enforces the trial's Gold limit of 5; after the trial, no new goals can be started until billing exists.
+- Focus plans' feature differences (texts on Silver, connected accounts on Gold) arrive with those features.
 - Launch: `focus.trevana.app` (Pages project, DNS, production CORS and `FOCUS_APP_URL`), the final icon, and a demo person (stage 6).
 - Emails' From name is still "Trevana Family" for all three apps.

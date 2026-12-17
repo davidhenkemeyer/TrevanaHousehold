@@ -138,6 +138,17 @@ In the GitHub repository, Settings > Environments, create `production` and add:
 
 Notifications in the free ntfy app, as an alternative to browser notifications (handy on iPhone, where browser notifications need Trevana on the Home Screen). Set `NTFY_URL` to `https://ntfy.sh` or your own ntfy server, plus `NTFY_TOKEN` if your server needs a token to publish. Each person then finds "ntfy app" in Notification settings. On public ntfy.sh anyone who knows a topic can read it: topics are long and random, and messages never carry sign-in links.
 
+### Selling Trevana Focus (optional)
+
+Focus uses the same Stripe account and `STRIPE_SECRET_KEY`, with its own products, webhook endpoint, and portal configuration, so Family's portal never offers Focus plans and the other way round. Unset, Focus has nothing for sale; the trial and gift codes still work.
+
+1. Products: "Trevana Focus Basic" ($3.99 monthly, $29.99 yearly), "Trevana Focus Silver" ($6.99, $54.99), and "Trevana Focus Gold" ($9.99, $79.99), each a recurring price. Copy the six Price ids. Don't add Stripe trials (the app has its own 30 days of Gold).
+2. Webhook: a second endpoint, `https://api.trevana.app/v1/focus/billing/stripe`, with the same events as Family's. Copy its signing secret.
+3. Portal configuration: `pnpm --filter @trevana/api stripe:focus-portal` with the key in the environment (and `APP_URL`/`FOCUS_APP_URL` set to production) prints a `bpc_...` id. It allows the card, invoices, and cancelling at the period's end; switching plans happens in the app.
+4. `fly secrets set STRIPE_FOCUS_WEBHOOK_SECRET=... STRIPE_FOCUS_PORTAL_CONFIG=... STRIPE_FOCUS_PRICE_BASIC_MONTHLY=... STRIPE_FOCUS_PRICE_BASIC_YEARLY=... STRIPE_FOCUS_PRICE_SILVER_MONTHLY=... STRIPE_FOCUS_PRICE_SILVER_YEARLY=... STRIPE_FOCUS_PRICE_GOLD_MONTHLY=... STRIPE_FOCUS_PRICE_GOLD_YEARLY=...` (all or none; the API refuses a partial set). `GET /v1/features` then shows `"focusPayments": true`.
+5. Check in test mode first: `stripe listen --forward-to localhost:3000/v1/focus/billing/stripe`, buy Basic with `4242 4242 4242 4242` on Focus's plan page, switch to Gold, then cancel from Manage billing; the plan page shows each step.
+6. Free plans: `focus:gift-code --tier GOLD --days 90 [--uses 5] [--expires YYYY-MM-DD] [--note ...]` prints a code redeemed on the plan page; `focus:grant <userId> <tier> <YYYY-MM-DD>` gives one person a plan. Never edit `FocusSubscription` rows by hand.
+
 ### Trevana Focus's AI coach (optional)
 
 The coach needs an Anthropic API key; without one, Focus works with its examples and forms and hides the coach.

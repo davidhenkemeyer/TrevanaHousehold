@@ -21,7 +21,7 @@ export const LEGAL_DETAILS = {
   /** Where photos are stored. */
   photoStorage: "Amazon Web Services (Amazon S3, in the United States)",
   email: "hello@trevana.app",
-  effective: "December 15, 2026",
+  effective: "December 16, 2026",
 } as const;
 
 export interface LegalSection {
@@ -97,7 +97,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Resend (sends email).",
         "Anthropic (runs Trevana Focus's AI coach, only if you use it). It receives your messages to the coach, the facts the coach keeps about you, and the names of your current goals, to write the coach's answers. Under its commercial terms, it doesn't use them to train its models.",
         "Twilio (sends texts, only if you turn them on).",
-        "Stripe (takes payments; we never see or store your card number).",
+        "Stripe (takes payments for Trevana Family and Trevana Focus; we never see or store your card number).",
         "Sentry (error reports, which we keep free of personal information).",
         "Your browser's push service, such as Google, Apple, or Mozilla, when you turn on browser notifications; and ntfy, only if you choose to get notifications there.",
       ],
@@ -209,8 +209,10 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       heading: "Plans, trials, and billing",
       bullets: [
         "Trevana Family has a free plan (Basic) and a paid plan (Pro). New families get 30 days of Pro free, with no card needed; afterwards Pro features pause unless a parent subscribes.",
-        "Trevana Family Pro costs $4.99 a month or $34.99 a year in US dollars, plus any sales tax. Trevana Team and Trevana Focus plans and prices are shown in each app before you subscribe.",
-        "Subscriptions renew automatically at the end of each month or year until you cancel. Cancel any time from the app's Pro screen; your plan stays on until the end of the period you've paid for.",
+        "Trevana Family Pro costs $4.99 a month or $34.99 a year in US dollars, plus any sales tax. Trevana Team plans and prices are shown in the app before you subscribe.",
+        "Trevana Focus starts with 30 days of Gold free, with no card needed. Its plans, in US dollars plus any sales tax: Basic (1 active goal) $3.99 a month or $29.99 a year; Silver (3 active goals) $6.99 a month or $54.99 a year; Gold (5 active goals) $9.99 a month or $79.99 a year. Each plan includes a monthly amount of use of the AI coach, shown on the plan page; when it's used up, the coach waits until the next month or a bigger plan.",
+        "Subscriptions renew automatically at the end of each month or year until you cancel. Cancel any time from the app (Family's Pro screen, or Manage billing on Focus's plan page); your plan stays on until the end of the period you've paid for.",
+        "When you switch Trevana Focus plans, the change applies right away and you're charged or credited the difference for the rest of the current period.",
         "Payments are handled by Stripe. If a payment fails, you'll be told by email, and paid features may pause until it's fixed.",
         "If we change a price, we'll email you at least 30 days before it applies to you, and you can cancel before then.",
         "Gift codes and promotional offers follow the terms shown with them, and have no cash value.",
@@ -226,6 +228,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       heading: "When a paid plan ends",
       paragraphs: [
         "Nothing is deleted: chores, history, balances, and earned progress stay, and the paid features come back if you subscribe again.",
+        "In Trevana Focus, if you have more active goals than your plan covers (for example after a trial, or after moving to a smaller plan), your oldest goals keep going and the newest ones wait, paused, until your plan covers them again or you pause another goal. Their history and progress are kept.",
       ],
     },
     {
