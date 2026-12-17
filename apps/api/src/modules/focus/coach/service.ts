@@ -22,13 +22,21 @@ import type {
   StartProposedGoalBody,
 } from "@trevana/focus-contracts";
 import { coachTurnSchema } from "@trevana/focus-contracts";
-import { type PlainDate, addDays, compareDates, daysBetween, isPlainDate } from "@trevana/domain";
+import {
+  type PlainDate,
+  addDays,
+  compareDates,
+  daysBetween,
+  isPlainDate,
+  zonedDateTimeToInstant,
+} from "@trevana/domain";
 import {
   COACH_MESSAGES_PER_DAY,
   MAX_THREAD_MESSAGES,
   type ProfileFact,
   type ProposedGoal,
   checkProposals,
+  coachAllowanceMonth,
   costMicros,
   factsToAdd,
   findTemplate,
@@ -98,6 +106,49 @@ async function requireMessagesLeft(deps: CoachDeps, userId: string): Promise<voi
   }
 }
 
+/** What the coach has cost the person since the 1st of this month, in their time zone. */
+export async function coachSpentThisMonth(
+  deps: Pick<Deps, "db" | "now">,
+  profile: FocusProfile,
+): Promise<{ micros: number; resetsOn: PlainDate }> {
+  const month = coachAllowanceMonth(todayFor(profile, deps.now()));
+  const since = zonedDateTimeToInstant(month.start, "00:00", profile.timeZone);
+  const spent = await deps.db.focusAiUsage.aggregate({
+    where: { userId: profile.userId, createdAt: { gte: since } },
+    _sum: { costMicros: true },
+  });
+  return { micros: spent._sum.costMicros ?? 0, resetsOn: month.next };
+}
+
+/**
+ * The plan's monthly allowance for the coach (focus-domain plans.ts). It's
+ * checked before a turn, so the last turn can go a little over; that's the
+ * price of never cutting the coach off mid-answer.
+ */
+async function requireCoachAllowance(deps: CoachDeps, profile: FocusProfile): Promise<void> {
+  const plan = planForProfile(profile, deps.now());
+  if (plan.tier === null) {
+    throw new AppError(
+      403,
+      "PLAN_REQUIRED",
+      "Your free trial has ended. Choose a plan to keep working with your coach.",
+    );
+  }
+  const spent = await coachSpentThisMonth(deps, profile);
+  if (spent.micros < plan.coachAllowanceMicros) return;
+  const resumes = new Date(`${spent.resetsOn}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  throw new AppError(
+    429,
+    "COACH_ALLOWANCE",
+    `You've used this month's coaching on your plan. Your coach is back on ${resumes}; your goals and check-ins keep working until then.`,
+    { resetsOn: spent.resetsOn },
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Threads
 
@@ -145,6 +196,7 @@ export async function startThread(
   // No point planning a goal there's no room to start.
   await requireRoomForGoal(deps.db, profile, deps.now());
   await requireMessagesLeft(deps, userId);
+  await requireCoachAllowance(deps, profile);
 
   const now = deps.now();
   const thread = await deps.db.focusCoachThread.create({
@@ -168,6 +220,7 @@ export async function sendMessage(
   const profile = await requireProfile(deps, userId);
   const thread = await requireOpenThread(deps, userId, threadId);
   await requireMessagesLeft(deps, userId);
+  await requireCoachAllowance(deps, profile);
   const count = await deps.db.focusCoachMessage.count({ where: { threadId } });
   if (count >= MAX_THREAD_MESSAGES) {
     throw conflict(
@@ -198,6 +251,7 @@ export async function retryTurn(
   if (last?.role !== "PERSON") {
     throw conflict("NOTHING_TO_RETRY", "The coach has already answered.");
   }
+  await requireCoachAllowance(deps, profile);
   await runTurn(deps, profile, thread);
   return threadDto(deps, await requireThread(deps, userId, threadId));
 }

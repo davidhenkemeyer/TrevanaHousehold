@@ -5,9 +5,11 @@ import {
   type ProposedGoal,
   checkProposal,
   checkProposals,
+  coachAllowanceMonth,
   costMicros,
   factsToAdd,
 } from "./coach.js";
+import { focusPlanFor } from "./plans.js";
 
 const TODAY = "2027-01-04" as PlainDate;
 
@@ -133,6 +135,29 @@ describe("factsToAdd", () => {
       { kind: "OTHER", text: "two", noWeightTargets: false },
     ]);
     expect(added).toHaveLength(1);
+  });
+});
+
+describe("the coach's monthly allowance", () => {
+  it("counts the calendar month, across a year's end", () => {
+    expect(coachAllowanceMonth("2026-11-10" as PlainDate)).toEqual({
+      start: "2026-11-01",
+      next: "2026-12-01",
+    });
+    expect(coachAllowanceMonth("2026-12-31" as PlainDate)).toEqual({
+      start: "2026-12-01",
+      next: "2027-01-01",
+    });
+  });
+
+  it("comes with the plan, and none without one", () => {
+    const now = new Date("2027-01-04T12:00:00Z");
+    const plan = (tier: "BASIC" | "SILVER" | "GOLD" | null) =>
+      focusPlanFor({ trialEndsAt: null, subscription: tier && { tier, endsAt: null } }, now)
+        .coachAllowanceMicros;
+    expect([plan("BASIC"), plan("SILVER"), plan("GOLD"), plan(null)]).toEqual([
+      2_500_000, 5_000_000, 8_000_000, 0,
+    ]);
   });
 });
 

@@ -26,6 +26,19 @@ const FEATURES: Record<FocusPlanTier, readonly FocusFeature[]> = {
   GOLD: ["texts", "connectedAccounts"],
 };
 
+/**
+ * What the AI coach may cost per person per calendar month (in their time
+ * zone), in millionths of a US dollar, by plan. It keeps the plan's price
+ * above its AI cost (docs/trevana-focus.md, "Plans"): past it, the coach
+ * rests until the 1st; goals, check-ins, and the daily email keep working.
+ * The trial is Gold, so it gets Gold's allowance. No plan, no coach.
+ */
+export const COACH_MONTHLY_ALLOWANCE_MICROS: Record<FocusPlanTier, number> = {
+  BASIC: 2_500_000,
+  SILVER: 5_000_000,
+  GOLD: 8_000_000,
+};
+
 export const FOCUS_TRIAL_DAYS = 30;
 export const FOCUS_TRIAL_TIER: FocusPlanTier = "GOLD";
 
@@ -48,6 +61,8 @@ export interface FocusPlan {
   reason: "TRIAL" | "SUBSCRIPTION" | null;
   endsAt: Date | null;
   maxActiveGoals: number;
+  /** The coach's monthly allowance (COACH_MONTHLY_ALLOWANCE_MICROS); 0 without a plan. */
+  coachAllowanceMicros: number;
   features: Record<FocusFeature, boolean>;
 }
 
@@ -63,6 +78,7 @@ export function focusPlanFor(facts: FocusPlanFacts, now: Date): FocusPlan {
     reason: null,
     endsAt: null,
     maxActiveGoals: 0,
+    coachAllowanceMicros: 0,
     features: { texts: false, connectedAccounts: false },
   };
 }
@@ -75,7 +91,14 @@ function planOf(
   const features = Object.fromEntries(
     FOCUS_FEATURES.map((f) => [f, FEATURES[tier].includes(f)]),
   ) as Record<FocusFeature, boolean>;
-  return { tier, reason, endsAt, maxActiveGoals: FOCUS_GOAL_LIMITS[tier], features };
+  return {
+    tier,
+    reason,
+    endsAt,
+    maxActiveGoals: FOCUS_GOAL_LIMITS[tier],
+    coachAllowanceMicros: COACH_MONTHLY_ALLOWANCE_MICROS[tier],
+    features,
+  };
 }
 
 /** The end of a trial that starts now. */

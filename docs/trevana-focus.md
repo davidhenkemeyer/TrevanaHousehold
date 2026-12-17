@@ -193,7 +193,7 @@ Why these prices:
 - **Basic** is under every AI coach on the market (Rocky about $10 a month, the cheap AI apps $20–60 a year). One goal costs about $1–1.50 a month in AI, which leaves a margin after Stripe's fee.
 - **Silver** sits with Strides and Habit AI, with a real plan and texts.
 - **Gold** matches Fitbod and Strava. A heavy user costs about $5–7.50 in AI and about $1 in texts, and a typical one much less.
-- **Daily limits** on coach messages (fair use) protect the margin on every plan.
+- **Limits protect the margin on every plan:** 30 coach messages a day (fair use), and a monthly coaching allowance in dollars per plan (decided December 2026): Basic $2.50, Silver $5, Gold $8 (the trial is Gold). Past it, the coach rests until the 1st; goals, check-ins, and the email keep working. Without a plan, there's no coach.
 - **Later:** a Trevana bundle (Family Pro with Focus Gold), since one account already works across the apps.
 
 **Trial (decided): 30 days of Gold, no card.**
@@ -311,7 +311,7 @@ Why these prices:
   - A failed answer gets one retry with the problems listed; a second failure shows a fallback question instead of the proposal.
 - **What the coach knows:** facts it learns (equipment, schedule, food, limits, health) are kept for every goal and listed in Me, where each can be deleted.
 - **Advice:** a goal started with the coach shows "Your coach's advice" (the approach, why it fits, and key actions).
-- **Model and cost:** Claude Opus 5.5, adaptive thinking at medium effort, structured output, with the instructions and the person's context cached. Every call's tokens and cost go to `FocusAiUsage`, and the daily usage email shows the coach's calls and cost. Fair use: 30 messages a day.
+- **Model and cost:** Claude Opus 5.5, adaptive thinking at medium effort, structured output, with the instructions and the person's context cached. Every call's tokens and cost go to `FocusAiUsage`, and the daily usage email shows the coach's calls and cost. Fair use: 30 messages a day, plus the plan's monthly allowance (`COACH_MONTHLY_ALLOWANCE_MICROS`, checked before each turn: `COACH_ALLOWANCE`, or `PLAN_REQUIRED` once the trial is over). Answers are capped at 8,000 tokens.
 - **The eval set:** 12 scripted conversations with checks in code (`apps/api/src/modules/focus/coach/eval`), run with `pnpm --filter @trevana/api eval:coach`. It calls the real model, so it costs money and never runs in CI.
 - **The privacy policy and terms** name Anthropic as the coach's provider and say what the coach keeps.
 

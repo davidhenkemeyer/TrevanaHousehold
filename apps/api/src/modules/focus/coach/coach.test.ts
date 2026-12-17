@@ -313,6 +313,57 @@ describe("Trevana Focus's coach", () => {
     expect(t.ai.calls).toHaveLength(1);
   });
 
+  it("keeps to the plan's monthly coaching allowance", async () => {
+    const person = await start();
+    t.ai.reply(asking("What's the goal?"));
+    const thread = await startChat(person, "Hi");
+    const send = () =>
+      t.request("POST", `/v1/focus/coach/threads/${thread.id}/messages`, {
+        session: person,
+        body: { message: "Strength" },
+      });
+    const usage = (costMicros: number, createdAt: Date) => ({
+      userId: person.user.id,
+      purpose: "focus-setup",
+      model: "claude-opus-5-5",
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheWriteTokens: 0,
+      cacheReadTokens: 0,
+      costMicros,
+      createdAt,
+    });
+
+    // Last month's spending doesn't count (Oct 31, late evening in Chicago).
+    await t.db.focusAiUsage.create({
+      data: usage(50_000_000, new Date("2026-11-01T04:00:00Z")),
+    });
+    t.ai.reply(asking("How many days a week?"));
+    expect((await send()).statusCode).toBe(200);
+
+    // The trial is Gold: $8 this month, and this chat has used a little already.
+    await t.db.focusAiUsage.create({ data: usage(8_000_000, t.deps().now()) });
+    const res = await send();
+    expect(res.statusCode).toBe(429);
+    expect(res.json().error).toMatchObject({
+      code: "COACH_ALLOWANCE",
+      details: { resetsOn: "2026-12-01" },
+    });
+    expect(res.json().error.message).toContain("December 1");
+    expect(t.ai.calls).toHaveLength(2);
+
+    // Without a plan (the trial over), no coach at all.
+    await t.db.focusAiUsage.deleteMany({});
+    await t.db.focusProfile.update({
+      where: { userId: person.user.id },
+      data: { trialEndsAt: t.deps().now() },
+    });
+    const ended = await send();
+    expect(ended.statusCode).toBe(403);
+    expect(ended.json().error.code).toBe("PLAN_REQUIRED");
+    expect(t.ai.calls).toHaveLength(2);
+  });
+
   it("keeps everything private: someone else's chats and facts are 404", async () => {
     const person = await start();
     t.ai.reply({

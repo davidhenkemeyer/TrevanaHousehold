@@ -17,7 +17,8 @@ import { COACH_MODEL } from "@trevana/focus-domain";
 import { type Ai, type AiRequest, type AiResult, AiUnavailableError } from "./types.js";
 
 /** Room for thinking plus the answer; coach answers themselves are short. */
-const MAX_TOKENS = 16_000;
+// A coach answer, thinking included, needs far less; the cap bounds a runaway answer's cost ($0.16).
+const MAX_TOKENS = 8_000;
 
 export function createAnthropicAi(options: { apiKey: string }): Ai {
   const client = new Anthropic({

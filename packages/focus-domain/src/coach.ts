@@ -230,6 +230,22 @@ export const MAX_COACH_MESSAGE_LENGTH = 2000;
 /** A setup chat this long is wandering: it's closed and a new one can start. */
 export const MAX_THREAD_MESSAGES = 60;
 
+/**
+ * The calendar month the coach's allowance counts (plans.ts,
+ * COACH_MONTHLY_ALLOWANCE_MICROS): from the 1st of today's month to the 1st
+ * of the next, as dates in the person's time zone.
+ */
+export function coachAllowanceMonth(today: PlainDate): { start: PlainDate; next: PlainDate } {
+  const [year, month] = today.split("-").map(Number) as [number, number];
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return {
+    start: `${year}-${pad(month)}-01` as PlainDate,
+    next: `${nextYear}-${pad(nextMonth)}-01` as PlainDate,
+  };
+}
+
 export const COACH_MODEL = "claude-opus-5-5";
 
 export interface AiUsage {
