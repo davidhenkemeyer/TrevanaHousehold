@@ -18,7 +18,7 @@ import type { Deps } from "../deps.js";
 import { dbDateToPlain, plainToDbDate } from "../lib/dates.js";
 import { focusUnsubscribeHeaders, focusUnsubscribePageUrl } from "../lib/unsubscribe.js";
 import { createLink } from "../modules/auth/links.js";
-import { loadGoalState, streaksOf } from "../modules/focus/goals.js";
+import { isLive, loadGoalStateFor, streaksOf } from "../modules/focus/goals.js";
 import { todayFor } from "../modules/focus/profile.js";
 import { toGoalSpec, toPlanItemSpec } from "../modules/focus/views.js";
 
@@ -57,10 +57,11 @@ export async function sendFocusDigests(deps: FocusJobDeps, log: Log): Promise<nu
     });
     if (claimed.count === 0 || !profile.user.email) continue;
 
-    const state = await loadGoalState(deps.db, profile.userId, today);
+    const state = await loadGoalStateFor(deps, profile, today);
     const { overall } = streaksOf(state, today);
+    // Goals over the plan's limit are paused by it: not in the email.
     const goals = state.goals
-      .filter((g) => g.status === "ACTIVE" && dbDateToPlain(g.startDate) <= today)
+      .filter((g) => isLive(state, g) && dbDateToPlain(g.startDate) <= today)
       .map((g) => ({
         title: g.title,
         paceText: progressFor(

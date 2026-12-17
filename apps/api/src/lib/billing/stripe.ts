@@ -17,7 +17,7 @@ export interface StripeConfig {
 }
 
 /** Statuses during which the family has Pro (past_due: Stripe is retrying the card). */
-const LIVE = new Set(["active", "trialing", "past_due"]);
+export const LIVE = new Set(["active", "trialing", "past_due"]);
 
 /** The fields this code reads from a Stripe subscription (kept small for tests). */
 export interface SubscriptionLike {

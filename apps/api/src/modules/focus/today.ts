@@ -10,7 +10,8 @@ import type { Deps } from "../../deps.js";
 import { badRequest, conflict, notFound } from "../../errors.js";
 import { dbDateToPlain, plainToDbDate } from "../../lib/dates.js";
 import { isUniqueViolation } from "../../errors.js";
-import { dateProblem, loadGoalState, streaksOf } from "./goals.js";
+import { dateProblem, isLive, loadGoalStateFor, streaksOf } from "./goals.js";
+import { goalsPausedByPlan } from "./plans.js";
 import { requireProfile, todayFor } from "./profile.js";
 import { logLabelFor, toGoalSpec, toPlanItemSpec } from "./views.js";
 
@@ -26,12 +27,13 @@ export async function getToday(
   if (date && compareDates(date, today) > 0)
     throw badRequest("FUTURE_DATE", "That day hasn't happened yet.");
   const day = date ?? today;
-  const state = await loadGoalState(deps.db, userId, today);
+  const state = await loadGoalStateFor(deps, profile, today);
   const { overall, byGoal } = streaksOf(state, today);
   const done = new Set(state.checkIns.map((c) => `${c.planItemId}|${c.date}`));
 
+  // Goals over the plan's limit are paused by it: not on Today.
   const goals = state.goals
-    .filter((g) => g.status === "ACTIVE")
+    .filter((g) => isLive(state, g))
     .filter((g) => compareDates(day, dbDateToPlain(g.startDate)) >= 0)
     .map((g) => {
       const progress = progressFor(
@@ -77,7 +79,7 @@ async function requireDueItem(deps: FocusDeps, userId: string, body: CheckInBody
   const today = todayFor(profile, deps.now());
   const problem = dateProblem(item.goal, body.date, today);
   if (problem) throw badRequest("INVALID_DATE", problem);
-  return item;
+  return { item, profile };
 }
 
 /** Checks a step off for a day. Doing it twice changes nothing. */
@@ -86,9 +88,15 @@ export async function checkIn(
   userId: string,
   body: CheckInBody,
 ): Promise<{ done: true }> {
-  const item = await requireDueItem(deps, userId, body);
+  const { item, profile } = await requireDueItem(deps, userId, body);
   if (item.goal.status !== "ACTIVE")
     throw conflict("GOAL_NOT_ACTIVE", "This goal is paused or finished.");
+  if ((await goalsPausedByPlan(deps.db, profile, deps.now())).has(item.goalId)) {
+    throw conflict(
+      "GOAL_PAUSED_BY_PLAN",
+      "This goal is paused: your plan covers fewer goals. Choose a bigger plan, or pause another goal to make room.",
+    );
+  }
   if (!occursOn(item.recurrence as unknown as RecurrenceRule, body.date)) {
     throw badRequest("NOT_DUE", "This step isn't planned for that day.");
   }
@@ -119,7 +127,8 @@ export async function uncheck(
   userId: string,
   body: CheckInBody,
 ): Promise<{ done: false }> {
-  const item = await requireDueItem(deps, userId, body);
+  const { item } = await requireDueItem(deps, userId, body);
+  // Always allowed, even on a paused goal: undoing never needs a plan.
   // The entry it logged goes with it (onDelete: Cascade).
   await deps.db.focusCheckIn.deleteMany({
     where: { planItemId: item.id, date: plainToDbDate(body.date) },

@@ -128,6 +128,8 @@ describe("usage numbers for the owner", () => {
       active: 1,
       total: 1,
       trialing: 1,
+      paying: { BASIC: 0, SILVER: 0, GOLD: 0 },
+      gifted: 0,
       aiCalls: 0,
       aiCostMicros: 0,
     });

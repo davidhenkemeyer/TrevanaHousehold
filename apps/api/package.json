@@ -34,6 +34,9 @@
     "demo:reset": "tsx --env-file-if-exists=.env src/jobs/run-once.ts reset-demo",
     "gift:code": "tsx --env-file-if-exists=.env src/jobs/run-once.ts gift-code",
     "grant:pro": "tsx --env-file-if-exists=.env src/jobs/run-once.ts grant-pro",
+    "focus:gift-code": "tsx --env-file-if-exists=.env src/jobs/run-once.ts focus-gift-code",
+    "focus:grant": "tsx --env-file-if-exists=.env src/jobs/run-once.ts focus-grant",
+    "stripe:focus-portal": "tsx --env-file-if-exists=.env src/jobs/run-once.ts stripe-focus-portal",
     "push:keys": "web-push generate-vapid-keys"
   },
   "dependencies": {

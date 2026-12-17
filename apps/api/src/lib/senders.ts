@@ -6,6 +6,11 @@
 import type { AppConfig } from "../config.js";
 import { createAnthropicAi } from "./ai/anthropic.js";
 import { type Ai, unavailableAi } from "./ai/types.js";
+import {
+  type FocusBilling,
+  createFocusStripeBilling,
+  unconfiguredFocusBilling,
+} from "./billing/focus.js";
 import { createStripeBilling, unconfiguredBilling } from "./billing/stripe.js";
 import type { Billing } from "./billing/types.js";
 import { createOutbox } from "./email/outbox.js";
@@ -55,6 +60,13 @@ export function createPushSender(config: Pick<AppConfig, "push">): PushSender {
 /** Stripe when it's set up; otherwise nothing is for sale (trials still work). */
 export function createBilling(config: Pick<AppConfig, "billing">): Billing {
   return config.billing ? createStripeBilling(config.billing) : unconfiguredBilling;
+}
+
+/** Stripe for Trevana Focus's plans when they're set up; otherwise nothing is for sale. */
+export function createFocusBilling(config: Pick<AppConfig, "focusBilling">): FocusBilling {
+  return config.focusBilling
+    ? createFocusStripeBilling(config.focusBilling)
+    : unconfiguredFocusBilling;
 }
 
 /** Claude when ANTHROPIC_API_KEY is set; otherwise Focus's coach is hidden. */

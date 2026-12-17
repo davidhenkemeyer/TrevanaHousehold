@@ -32,6 +32,7 @@ import type {
   FocusGoalChange,
   FocusPlanItem,
   FocusProfileFact,
+  FocusSubscription,
 } from "../../generated/prisma/client.js";
 import { dbDateToPlain } from "../../lib/dates.js";
 
@@ -111,6 +112,8 @@ export function toGoalDto(
   entries: readonly FocusEntry[],
   streak: Streak,
   today: PlainDate,
+  /** Over the plan's limit (plans.ts goalsPausedByPlan). */
+  pausedByPlan = false,
 ): GoalDto {
   const progress = progressFor(
     toGoalSpec(goal),
@@ -128,6 +131,7 @@ export function toGoalDto(
     startDate: dbDateToPlain(goal.startDate),
     endDate: goal.endDate ? dbDateToPlain(goal.endDate) : null,
     status: goal.status,
+    pausedByPlan,
     version: goal.version,
     availableActions: [...availableGoalActions(goal.status)],
     logLabel: logLabelFor(goal),
@@ -166,13 +170,36 @@ export function toChangeDto(change: FocusGoalChange): GoalChangeDto {
   };
 }
 
-export function toPlanDto(plan: FocusPlan): FocusPlanDto {
+/** The plan as the app sees it: today's plan, plus what's paid for and given, and the pause. */
+export function toPlanDto(
+  plan: FocusPlan,
+  sub: FocusSubscription | null,
+  activeGoals: number,
+  now: Date,
+): FocusPlanDto {
+  const paid = sub?.tier && sub.expiresAt && sub.expiresAt > now ? sub : null;
+  const gift = sub?.giftTier && sub.giftEndsAt && sub.giftEndsAt > now ? sub : null;
   return {
     tier: plan.tier,
     reason: plan.reason,
     endsAt: plan.endsAt?.toISOString() ?? null,
     maxActiveGoals: plan.maxActiveGoals,
+    coachAllowanceCents: Math.round(plan.coachAllowanceMicros / 10_000),
     features: plan.features,
+    paid:
+      paid?.tier && paid.expiresAt
+        ? {
+            tier: paid.tier,
+            interval: paid.interval === "year" ? "year" : "month",
+            periodEndsAt: paid.expiresAt.toISOString(),
+            willRenew: paid.willRenew,
+          }
+        : null,
+    gift:
+      gift?.giftTier && gift.giftEndsAt
+        ? { tier: gift.giftTier, endsAt: gift.giftEndsAt.toISOString() }
+        : null,
+    goalsPausedByPlan: Math.max(0, activeGoals - plan.maxActiveGoals),
   };
 }
 

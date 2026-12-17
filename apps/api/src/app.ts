@@ -19,11 +19,13 @@ import type { Deps } from "./deps.js";
 import { registerErrorHandling } from "./errors.js";
 import { createAccessTokenService } from "./lib/accessTokens.js";
 import type { Ai } from "./lib/ai/types.js";
+import type { FocusBilling } from "./lib/billing/focus.js";
 import type { Billing } from "./lib/billing/types.js";
 import type { Outbox } from "./lib/email/outbox.js";
 import {
   createBilling,
   createEmailSender,
+  createFocusBilling,
   createNtfySender,
   createPushSender,
   createAi,
@@ -55,6 +57,7 @@ import { inviteRoutes } from "./modules/invites/routes.js";
 import { billingRoutes, billingWebhookRoutes } from "./modules/billing/routes.js";
 import { textRoutes, textWebhookRoutes } from "./modules/texts/routes.js";
 import { focusPublicRoutes, focusRoutes } from "./modules/focus/routes.js";
+import { focusBillingWebhookRoutes } from "./modules/focus/billing/routes.js";
 import { teamPublicRoutes, teamRoutes } from "./modules/team/routes.js";
 
 export interface BuildAppOptions {
@@ -67,6 +70,8 @@ export interface BuildAppOptions {
   push?: PushSender;
   /** Default: Stripe (or nothing for sale, without its settings). Tests pass an in-memory fake. */
   billing?: Billing;
+  /** Default: Stripe for Focus (or nothing for sale). Tests pass an in-memory fake. */
+  focusBilling?: FocusBilling;
   /** Default: Resend when a key is set, else the in-memory dev outbox. Tests pass an outbox. */
   email?: EmailSender;
   /** Default: Twilio (or the dev outbox, or unavailable). Tests pass an outbox. */
@@ -90,6 +95,7 @@ export function createDeps(options: BuildAppOptions): Deps {
     storage: options.storage ?? createS3Storage(config.storage),
     push: options.push ?? createPushSender(config),
     billing: options.billing ?? createBilling(config),
+    focusBilling: options.focusBilling ?? createFocusBilling(config),
     email: options.email ?? createEmailSender(config),
     sms: options.sms ?? createSmsSender(config),
     ntfy: options.ntfy ?? createNtfySender(config),
@@ -155,6 +161,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     texts: deps.sms.available,
     payments: deps.billing.configured,
     coach: deps.ai.available,
+    focusPayments: deps.focusBilling.configured,
   }));
 
   // Readiness: also checks the database.
@@ -195,6 +202,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       // Trevana Focus: personal goals, also on the shared account.
       await v1.register(focusRoutes, { deps, prefix: "/focus" });
       await v1.register(focusPublicRoutes, { deps, prefix: "/focus" });
+      await v1.register(focusBillingWebhookRoutes, { deps, prefix: "/focus" });
       // Development only: read emails the outbox kept instead of sending.
       if (config.devTools && isOutbox(deps.email)) {
         await v1.register(devRoutes, {

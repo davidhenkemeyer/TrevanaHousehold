@@ -10,6 +10,7 @@ import {
   timeZoneSchema,
 } from "@trevana/contracts";
 import {
+  BILLING_INTERVALS,
   COACH_MESSAGES_PER_DAY,
   FACT_KINDS,
   FOCUS_FEATURES,
@@ -42,15 +43,64 @@ export const entryParamsSchema = z.object({ entryId: idSchema });
 
 // Profile and plan
 
+export const focusPlanTierSchema = z.enum(FOCUS_PLAN_TIERS);
+export const billingIntervalSchema = z.enum(BILLING_INTERVALS);
+
 export const focusPlanSchema = z.object({
-  /** Null once the trial is over without a plan: goals pause until one is chosen. */
-  tier: z.enum(FOCUS_PLAN_TIERS).nullable(),
-  reason: z.enum(["TRIAL", "SUBSCRIPTION"]).nullable(),
+  /** Null once the trial is over without a plan: new goals and the coach wait for one. */
+  tier: focusPlanTierSchema.nullable(),
+  /** Where today's plan comes from (the best running one counts). */
+  reason: z.enum(["TRIAL", "SUBSCRIPTION", "GIFT"]).nullable(),
   endsAt: isoDateTimeSchema.nullable(),
   maxActiveGoals: z.int(),
+  /** The coach's monthly allowance, in US cents. */
+  coachAllowanceCents: z.int(),
   features: z.record(z.enum(FOCUS_FEATURES), z.boolean()),
+  /** The paid plan (Stripe), even while a trial or gift covers more; null if never bought or ended. */
+  paid: z
+    .object({
+      tier: focusPlanTierSchema,
+      interval: billingIntervalSchema,
+      /** End of the paid period: when it renews, or when it ends if cancelled. */
+      periodEndsAt: isoDateTimeSchema,
+      willRenew: z.boolean(),
+    })
+    .nullable(),
+  /** A running gift (a gift code), or null. */
+  gift: z.object({ tier: focusPlanTierSchema, endsAt: isoDateTimeSchema }).nullable(),
+  /** Active goals over the plan's limit: paused by the plan until it grows (nothing is deleted). */
+  goalsPausedByPlan: z.int(),
 });
 export type FocusPlanDto = z.infer<typeof focusPlanSchema>;
+
+// Billing (Stripe Checkout and the billing portal are Stripe's own pages)
+
+const priceSchema = z.object({ amount: z.int(), currency: z.string() }).nullable();
+
+/** GET /v1/focus/billing/prices. Not available: nothing is for sale (gift codes still work). */
+export const focusPricesSchema = z.object({
+  available: z.boolean(),
+  prices: z.record(focusPlanTierSchema, z.object({ month: priceSchema, year: priceSchema })),
+});
+export type FocusPrices = z.infer<typeof focusPricesSchema>;
+
+export const focusChoosePlanBodySchema = z.object({
+  tier: focusPlanTierSchema,
+  interval: billingIntervalSchema,
+});
+export type FocusChoosePlanBody = z.infer<typeof focusChoosePlanBodySchema>;
+
+export const focusRedeemGiftBodySchema = z.object({
+  /** XXXX-XXXX-XXXX; dashes, spaces, and case don't matter. */
+  code: z
+    .string()
+    .trim()
+    .max(40)
+    .transform((c) => c.replace(/[\s-]/g, "").toUpperCase())
+    .pipe(z.string().min(1, "Enter the code")),
+});
+
+export const focusRedirectSchema = z.object({ url: z.url() });
 
 /** GET /v1/focus/profile. `profile` is null until the person starts using Focus. */
 export const focusProfileResponseSchema = z.object({
@@ -157,6 +207,8 @@ export const goalSchema = z.object({
   startDate: plainDateSchema,
   endDate: plainDateSchema.nullable(),
   status: goalStatusSchema,
+  /** ACTIVE, but over the plan's limit: off Today, no check-ins, until the plan grows or another goal is paused. */
+  pausedByPlan: z.boolean(),
   version: z.int(),
   availableActions: z.array(goalActionSchema),
   /** The quick-log button's label ("Log weight"), or null when check-offs are enough. */

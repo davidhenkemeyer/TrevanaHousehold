@@ -51,7 +51,7 @@ import type { Deps } from "../../deps.js";
 import { AppError, badRequest, conflict, notFound } from "../../errors.js";
 import type { FocusEntry, FocusGoal, FocusProfile, Prisma } from "../../generated/prisma/client.js";
 import { dbDateToPlain, plainToDbDate } from "../../lib/dates.js";
-import { planForProfile, requireRoomForGoal } from "./plans.js";
+import { focusPlanDto, goalsPausedByPlan, requireRoomForGoal } from "./plans.js";
 import { requireProfile, todayFor } from "./profile.js";
 import {
   type GoalWithPlan,
@@ -60,7 +60,6 @@ import {
   toEntryDto,
   toGoalDto,
   toGoalSpec,
-  toPlanDto,
   toPlanItemDto,
   toPlanItemSpec,
   toRecommendationDto,
@@ -76,19 +75,25 @@ export const BACKFILL_DAYS = 7;
 
 // Loading and views
 
-/** Goals with their plans, entries, and the check-ins streaks need. */
+/**
+ * Goals with their plans, entries, and the check-ins streaks need.
+ * `pausedByPlan`: active goals over the plan's limit (plans.ts
+ * goalsPausedByPlan); they count as paused for streaks and views.
+ */
 export async function loadGoalState(
   db: DbOrTx,
   userId: string,
   today: PlainDate,
-  goalIds?: string[],
+  pausedByPlan: ReadonlySet<string> = new Set(),
 ) {
   const goals = await db.focusGoal.findMany({
-    where: { userId, ...(goalIds && { id: { in: goalIds } }) },
+    where: { userId },
     include: { planItems: true },
     orderBy: { createdAt: "asc" },
   });
-  if (goals.length === 0) return { goals, entries: new Map<string, FocusEntry[]>(), checkIns: [] };
+  if (goals.length === 0) {
+    return { goals, entries: new Map<string, FocusEntry[]>(), checkIns: [], pausedByPlan };
+  }
   const ids = goals.map((g) => g.id);
   const entries = await db.focusEntry.findMany({
     where: { goalId: { in: ids } },
@@ -111,16 +116,34 @@ export async function loadGoalState(
     goals,
     entries: byGoal,
     checkIns: checkIns.map((c) => ({ planItemId: c.planItemId, date: dbDateToPlain(c.date) })),
+    pausedByPlan,
   };
 }
 
 export type GoalState = Awaited<ReturnType<typeof loadGoalState>>;
 
+/** Active and covered by the plan: shown on Today, in the email, and open to check-offs. */
+export function isLive(state: Pick<GoalState, "pausedByPlan">, goal: FocusGoal): boolean {
+  return goal.status === "ACTIVE" && !state.pausedByPlan.has(goal.id);
+}
+
+/** The caller's goals, loaded with the plan's pause applied. */
+export async function loadGoalStateFor(deps: FocusDeps, profile: FocusProfile, today: PlainDate) {
+  const paused = await goalsPausedByPlan(deps.db, profile, deps.now());
+  return loadGoalState(deps.db, profile.userId, today, paused);
+}
+
 /** Every goal's response, with progress and streaks computed. */
 export function goalDtos(state: GoalState, today: PlainDate): GoalDto[] {
   const { byGoal } = streaksOf(state, today);
   return state.goals.map((g) =>
-    toGoalDto(g, state.entries.get(g.id) ?? [], byGoal.get(g.id) ?? EMPTY_STREAK, today),
+    toGoalDto(
+      g,
+      state.entries.get(g.id) ?? [],
+      byGoal.get(g.id) ?? EMPTY_STREAK,
+      today,
+      state.pausedByPlan.has(g.id),
+    ),
   );
 }
 
@@ -130,7 +153,7 @@ export function streaksOf(state: GoalState, today: PlainDate) {
       id: g.id,
       startDate: dbDateToPlain(g.startDate),
       endDate: g.endDate ? dbDateToPlain(g.endDate) : null,
-      active: g.status === "ACTIVE",
+      active: isLive(state, g),
     })),
     state.goals.flatMap((g) => g.planItems.map(toPlanItemSpec)),
     state.checkIns,
@@ -150,7 +173,7 @@ async function requireGoal(db: DbOrTx, userId: string, goalId: string): Promise<
 
 async function goalDto(deps: FocusDeps, profile: FocusProfile, goalId: string): Promise<GoalDto> {
   const today = todayFor(profile, deps.now());
-  const state = await loadGoalState(deps.db, profile.userId, today);
+  const state = await loadGoalStateFor(deps, profile, today);
   const dto = goalDtos(state, today).find((g) => g.id === goalId);
   if (!dto) throw notFound("GOAL_NOT_FOUND", "Goal not found.");
   return dto;
@@ -194,8 +217,8 @@ export async function listTemplates(deps: FocusDeps, userId: string): Promise<Go
 export async function listGoals(deps: FocusDeps, userId: string): Promise<GoalList> {
   const profile = await requireProfile(deps, userId);
   const today = todayFor(profile, deps.now());
-  const state = await loadGoalState(deps.db, userId, today);
-  return { goals: goalDtos(state, today), plan: toPlanDto(planForProfile(profile, deps.now())) };
+  const state = await loadGoalStateFor(deps, profile, today);
+  return { goals: goalDtos(state, today), plan: await focusPlanDto(deps.db, profile, deps.now()) };
 }
 
 export async function getGoal(

@@ -14,6 +14,7 @@ const ALL: ServerFeatures = {
   texts: true,
   payments: true,
   coach: true,
+  focusPayments: true,
 };
 
 export function useServerFeatures(): ServerFeatures {

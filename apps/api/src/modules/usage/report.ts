@@ -41,11 +41,15 @@ export function usageSections(r: UsageReport): { title: string; lines: string[] 
         `New people: ${r.focus.new}`,
         `Active people: ${r.focus.active} of ${r.focus.total}`,
         `In the trial: ${r.focus.trialing}`,
+        `Paying: ${focusPaying(r)} (Basic ${r.focus.paying.BASIC}, Silver ${r.focus.paying.SILVER}, Gold ${r.focus.paying.GOLD}); on a gift: ${r.focus.gifted}`,
         `Coach: ${plural(r.focus.aiCalls, "AI call")}, ${dollars(r.focus.aiCostMicros)}`,
       ],
     },
   ];
 }
+
+const focusPaying = (r: UsageReport) =>
+  r.focus.paying.BASIC + r.focus.paying.SILVER + r.focus.paying.GOLD;
 
 const TEXT = "#0F172A";
 const MUTED = "#475569";
@@ -120,6 +124,7 @@ export function usageTable(columns: readonly { label: string; report: UsageRepor
     ["Team: active workspaces", (r) => r.team.active],
     ["Focus: new people", (r) => r.focus.new],
     ["Focus: active people", (r) => r.focus.active],
+    ["Focus: paying", focusPaying],
     ["Focus: AI calls", (r) => r.focus.aiCalls],
     ["Focus: AI cost", (r) => dollars(r.focus.aiCostMicros)],
   ];

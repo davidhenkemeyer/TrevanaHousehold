@@ -3,7 +3,20 @@
  * The server refuses to start with a missing or weak setting.
  */
 import { networkInterfaces } from "node:os";
+import type { FocusPriceIds } from "@trevana/focus-domain";
 import { z } from "zod";
+
+/** Trevana Focus's Stripe settings: all of them, or none. */
+const FOCUS_STRIPE_VARS = [
+  "STRIPE_FOCUS_WEBHOOK_SECRET",
+  "STRIPE_FOCUS_PORTAL_CONFIG",
+  "STRIPE_FOCUS_PRICE_BASIC_MONTHLY",
+  "STRIPE_FOCUS_PRICE_BASIC_YEARLY",
+  "STRIPE_FOCUS_PRICE_SILVER_MONTHLY",
+  "STRIPE_FOCUS_PRICE_SILVER_YEARLY",
+  "STRIPE_FOCUS_PRICE_GOLD_MONTHLY",
+  "STRIPE_FOCUS_PRICE_GOLD_YEARLY",
+] as const;
 
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
@@ -41,6 +54,17 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PRICE_MONTHLY: z.string().optional(),
   STRIPE_PRICE_YEARLY: z.string().optional(),
+  // Selling Trevana Focus's plans, with the same STRIPE_SECRET_KEY: its own
+  // webhook endpoint's signing secret, its billing-portal configuration
+  // (`pnpm stripe:focus-portal`), and its six Price ids. Optional: all or none.
+  STRIPE_FOCUS_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_FOCUS_PORTAL_CONFIG: z.string().optional(),
+  STRIPE_FOCUS_PRICE_BASIC_MONTHLY: z.string().optional(),
+  STRIPE_FOCUS_PRICE_BASIC_YEARLY: z.string().optional(),
+  STRIPE_FOCUS_PRICE_SILVER_MONTHLY: z.string().optional(),
+  STRIPE_FOCUS_PRICE_SILVER_YEARLY: z.string().optional(),
+  STRIPE_FOCUS_PRICE_GOLD_MONTHLY: z.string().optional(),
+  STRIPE_FOCUS_PRICE_GOLD_YEARLY: z.string().optional(),
   // The web app's address; one-tap links in emails and texts point here.
   APP_URL: z.url().default("http://localhost:8081"),
   // The Trevana Team web app's address (invites and Team links point here).
@@ -127,6 +151,13 @@ export interface AppConfig {
     webhookSecret: string;
     priceMonthly: string;
     priceYearly: string;
+  };
+  /** Stripe settings for Trevana Focus's plans; unset means Focus has nothing for sale. */
+  focusBilling?: {
+    secretKey: string;
+    webhookSecret: string;
+    portalConfiguration: string;
+    prices: FocusPriceIds;
   };
   /** The web app's address, without a trailing slash (links point here). */
   appUrl: string;
@@ -245,6 +276,10 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
       problems.push(`  ${name}: set it from the Stripe dashboard (selling Pro)`);
     }
   }
+  const focusStripe = FOCUS_STRIPE_VARS.filter((name) => e[name]).length;
+  if (focusStripe > 0 && focusStripe < FOCUS_STRIPE_VARS.length) {
+    problems.push(`  ${FOCUS_STRIPE_VARS.join(", ")}: set all of them, or none`);
+  }
   if (e.STRIPE_SECRET_KEY?.startsWith("sk_test_")) {
     problems.push("  STRIPE_SECRET_KEY: use the live key in production, not a test key");
   }
@@ -265,6 +300,32 @@ function productionProblems(e: z.infer<typeof envSchema>, corsOrigins: string[])
     problems.push("  RESEND_API_KEY: set Resend's API key (sign-in links and daily emails)");
   }
   return problems;
+}
+
+function focusBillingConfig(e: z.infer<typeof envSchema>): Pick<AppConfig, "focusBilling"> {
+  if (!e.STRIPE_SECRET_KEY || FOCUS_STRIPE_VARS.some((name) => !e[name])) return {};
+  const v = (name: (typeof FOCUS_STRIPE_VARS)[number]) => e[name] as string;
+  return {
+    focusBilling: {
+      secretKey: e.STRIPE_SECRET_KEY,
+      webhookSecret: v("STRIPE_FOCUS_WEBHOOK_SECRET"),
+      portalConfiguration: v("STRIPE_FOCUS_PORTAL_CONFIG"),
+      prices: {
+        BASIC: {
+          month: v("STRIPE_FOCUS_PRICE_BASIC_MONTHLY"),
+          year: v("STRIPE_FOCUS_PRICE_BASIC_YEARLY"),
+        },
+        SILVER: {
+          month: v("STRIPE_FOCUS_PRICE_SILVER_MONTHLY"),
+          year: v("STRIPE_FOCUS_PRICE_SILVER_YEARLY"),
+        },
+        GOLD: {
+          month: v("STRIPE_FOCUS_PRICE_GOLD_MONTHLY"),
+          year: v("STRIPE_FOCUS_PRICE_GOLD_YEARLY"),
+        },
+      },
+    },
+  };
 }
 
 function parseTrustProxy(value: string): boolean | number {
@@ -327,6 +388,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           priceYearly: e.STRIPE_PRICE_YEARLY,
         },
       }),
+    ...focusBillingConfig(e),
     appUrl: e.APP_URL.replace(/\/+$/, ""),
     teamAppUrl: (e.TEAM_APP_URL ?? teamUrlFrom(e.APP_URL)).replace(/\/+$/, ""),
     focusAppUrl: (e.FOCUS_APP_URL ?? focusUrlFrom(e.APP_URL)).replace(/\/+$/, ""),

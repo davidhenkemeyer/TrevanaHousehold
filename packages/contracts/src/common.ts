@@ -76,5 +76,7 @@ export const serverFeaturesSchema = z.object({
   payments: z.boolean(),
   /** Trevana Focus's AI coach (needs ANTHROPIC_API_KEY). */
   coach: z.boolean(),
+  /** Trevana Focus's plans are for sale (its Stripe prices are set). */
+  focusPayments: z.boolean(),
 });
 export type ServerFeatures = z.infer<typeof serverFeaturesSchema>;

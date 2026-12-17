@@ -59,8 +59,12 @@ export interface UsageReport extends UsageWindow {
     /** People who checked off a step or logged something. */
     active: number;
     total: number;
-    /** Focus people whose trial is still running (billing comes in a later stage). */
+    /** Focus people whose trial is still running. */
     trialing: number;
+    /** People with a running paid plan, by plan. */
+    paying: { BASIC: number; SILVER: number; GOLD: number };
+    /** People with a running gift (gift codes, focus:grant). */
+    gifted: number;
     /** Calls to the AI model (the coach) and what they cost, in millionths of a dollar. */
     aiCalls: number;
     aiCostMicros: number;
@@ -158,6 +162,16 @@ export async function collectUsage(db: Db, window: UsageWindow): Promise<UsageRe
       trialing: await db.focusProfile.count({
         where: { createdAt: { lt: to }, trialEndsAt: { gt: to } },
       }),
+      paying: {
+        BASIC: await db.focusSubscription.count({
+          where: { tier: "BASIC", expiresAt: { gt: to } },
+        }),
+        SILVER: await db.focusSubscription.count({
+          where: { tier: "SILVER", expiresAt: { gt: to } },
+        }),
+        GOLD: await db.focusSubscription.count({ where: { tier: "GOLD", expiresAt: { gt: to } } }),
+      },
+      gifted: await db.focusSubscription.count({ where: { giftEndsAt: { gt: to } } }),
       ...(await aiUsage(db, inWindow)),
     },
     feedback: await db.feedback.count({ where: { createdAt: inWindow } }),

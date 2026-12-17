@@ -15,16 +15,11 @@
  * Gifts (PROMOTIONAL rows, `grant:pro`) are kept while they outlast whatever
  * Stripe says.
  */
-import { randomInt } from "node:crypto";
-import {
-  type BillingPrices,
-  GIFT_CODE_LENGTH,
-  PAIRING_ALPHABET,
-  type Plan,
-} from "@trevana/contracts";
+import type { BillingPrices, Plan } from "@trevana/contracts";
 import { MAX_GIFT_DAYS, MAX_GIFT_USES, giftEndsAt } from "@trevana/domain";
 import type { Deps } from "../../deps.js";
 import { AppError, badRequest, conflict, isUniqueViolation, notFound } from "../../errors.js";
+import { displayGiftCode, newGiftCode } from "../../lib/giftCodes.js";
 import { sha256 } from "../../lib/secrets.js";
 import type { BillingInterval } from "../../lib/billing/types.js";
 import { requireParent } from "../access.js";
@@ -209,17 +204,6 @@ export async function grantPro(
 }
 
 // Gift codes: free Pro for a number of days.
-
-const GIFT_ALPHABET = PAIRING_ALPHABET;
-
-function newGiftCode(): string {
-  let code = "";
-  for (let i = 0; i < GIFT_CODE_LENGTH; i++) code += GIFT_ALPHABET[randomInt(GIFT_ALPHABET.length)];
-  return code;
-}
-
-/** "ABCD2345EFGH" → "ABCD-2345-EFGH". */
-const displayGiftCode = (code: string) => code.match(/.{1,4}/g)?.join("-") ?? code;
 
 /** Makes a gift code (`pnpm gift:code`). Returns it as XXXX-XXXX-XXXX; it's never shown again. */
 export async function createGiftCode(

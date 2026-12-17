@@ -25,6 +25,7 @@ import { type FakeAi, createFakeAi } from "../lib/ai/fake.js";
 import { type SmsOutbox, createSmsOutbox } from "../lib/sms/outbox.js";
 import { type NtfyOutbox, createNtfyOutbox } from "../lib/ntfy/ntfy.js";
 import { type FakeBilling, createFakeBilling } from "./fakeBilling.js";
+import { type FakeFocusBilling, createFakeFocusBilling } from "./fakeFocusBilling.js";
 import { type FakePush, createFakePush } from "./fakePush.js";
 import { type FakeStorage, createFakeStorage } from "./fakeStorage.js";
 import { testDatabaseUrl } from "./testDatabase.js";
@@ -45,6 +46,8 @@ export interface TestApp {
   push: FakePush;
   /** In-memory Stripe: set subscriptions by customer id (reset before each test). */
   billing: FakeBilling;
+  /** In-memory Stripe for Focus's plans (reset before each test). */
+  focusBilling: FakeFocusBilling;
   /** Emails the API sent (reset before each test). */
   email: Outbox;
   /** Texts the API sent (reset before each test). */
@@ -144,6 +147,7 @@ export function useTestApp(): TestApp {
   const storage = createFakeStorage();
   const push = createFakePush();
   const billing = createFakeBilling();
+  const focusBilling = createFakeFocusBilling();
   const email = createOutbox({ now: () => now });
   const sms = createSmsOutbox({ now: () => now });
   const ntfy = createNtfyOutbox();
@@ -169,6 +173,7 @@ export function useTestApp(): TestApp {
       storage,
       push,
       billing,
+      focusBilling,
       email,
       sms,
       ntfy,
@@ -184,6 +189,7 @@ export function useTestApp(): TestApp {
     push.sent.length = 0;
     push.gone.clear();
     billing.reset();
+    focusBilling.reset();
     email.clear();
     email.failing = false;
     sms.clear();
@@ -207,6 +213,7 @@ export function useTestApp(): TestApp {
     storage,
     push,
     billing,
+    focusBilling,
     email,
     sms,
     ntfy,
@@ -225,6 +232,7 @@ export function useTestApp(): TestApp {
         storage,
         push,
         billing,
+        focusBilling,
         email,
         sms,
         ntfy,

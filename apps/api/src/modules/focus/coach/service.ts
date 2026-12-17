@@ -126,7 +126,7 @@ export async function coachSpentThisMonth(
  * price of never cutting the coach off mid-answer.
  */
 async function requireCoachAllowance(deps: CoachDeps, profile: FocusProfile): Promise<void> {
-  const plan = planForProfile(profile, deps.now());
+  const plan = await planForProfile(deps.db, profile, deps.now());
   if (plan.tier === null) {
     throw new AppError(
       403,
@@ -294,7 +294,7 @@ async function runTurn(
       select: { title: true },
     }),
   ];
-  const plan = planForProfile(profile, deps.now());
+  const plan = await planForProfile(deps.db, profile, deps.now());
   const active = await countActiveGoals(deps.db, userId);
   const context = coachContext({
     today,

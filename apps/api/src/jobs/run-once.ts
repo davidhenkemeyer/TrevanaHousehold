@@ -25,6 +25,12 @@ import { collectUsage } from "../modules/usage/service.js";
 import { createDeps } from "../app.js";
 import { createGiftCode, grantPro } from "../modules/billing/service.js";
 import { resetDemo } from "../modules/demo/service.js";
+import { createFocusGiftCode, grantFocus } from "../modules/focus/billing/service.js";
+import { createFocusPortalConfiguration } from "../lib/billing/focus.js";
+import { FOCUS_PLAN_TIERS, type FocusPlanTier } from "@trevana/focus-domain";
+
+const isFocusTier = (value: string): value is FocusPlanTier =>
+  (FOCUS_PLAN_TIERS as readonly string[]).includes(value);
 
 const job = process.argv[2];
 const config = loadConfig();
@@ -100,6 +106,58 @@ try {
       note: opt("note") ?? "",
     });
     console.log(`Gift code: ${code}  (enter it on the Pro screen under "Have a code?")`);
+  } else if (job === "focus-gift-code") {
+    // focus:gift-code --tier GOLD --days 90 [--uses 1] [--expires YYYY-MM-DD] [--note "Beta testers"]
+    const args = process.argv.slice(3);
+    const opt = (name: string) => {
+      const i = args.indexOf(`--${name}`);
+      return i >= 0 ? args[i + 1] : undefined;
+    };
+    const tier = (opt("tier") ?? "").toUpperCase();
+    if (!isFocusTier(tier)) {
+      console.error(
+        "Usage: focus:gift-code --tier BASIC|SILVER|GOLD --days N [--uses N] [--expires YYYY-MM-DD] [--note ...]",
+      );
+      process.exitCode = 1;
+    } else {
+      const expires = opt("expires");
+      const code = await createFocusGiftCode(deps, {
+        tier,
+        days: Number(opt("days")),
+        uses: Number(opt("uses") ?? 1),
+        expiresAt: expires ? new Date(`${expires}T23:59:59Z`) : null,
+        note: opt("note") ?? "",
+      });
+      console.log(
+        `Focus gift code: ${code}  (enter it on Focus's plan page, under "Have a code?")`,
+      );
+    }
+  } else if (job === "focus-grant") {
+    // A gift of a Focus plan: focus-grant <userId> <BASIC|SILVER|GOLD> <YYYY-MM-DD>.
+    const [userId, tierArg, until] = process.argv.slice(3);
+    const tier = (tierArg ?? "").toUpperCase();
+    const end = until ? new Date(`${until}T23:59:59Z`) : null;
+    if (!userId || !isFocusTier(tier) || !end || Number.isNaN(end.getTime())) {
+      console.error("Usage: focus:grant <userId> <BASIC|SILVER|GOLD> <YYYY-MM-DD>");
+      process.exitCode = 1;
+    } else {
+      await grantFocus(deps, userId, tier, end);
+      console.log({ userId, tier, until: end.toISOString() });
+    }
+  } else if (job === "stripe-focus-portal") {
+    // Makes Focus's billing-portal configuration; set its id as STRIPE_FOCUS_PORTAL_CONFIG.
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+    if (!secretKey) {
+      console.error("Set STRIPE_SECRET_KEY (the live key for production) first.");
+      process.exitCode = 1;
+    } else {
+      const id = await createFocusPortalConfiguration(secretKey, {
+        privacyUrl: `${config.appUrl}/privacy`,
+        termsUrl: `${config.appUrl}/terms`,
+        returnUrl: `${config.focusAppUrl}/plan`,
+      });
+      console.log(`STRIPE_FOCUS_PORTAL_CONFIG=${id}`);
+    }
   } else if (job === "reset-demo") {
     console.log({ demoFamily: await resetDemo(createDeps(deps)) });
   } else if (job === "grant-pro") {
@@ -115,7 +173,7 @@ try {
     }
   } else {
     console.error(
-      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | send-focus-digests | send-usage-report | stats | storage-setup | grant-pro | gift-code | reset-demo>",
+      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | send-focus-digests | send-usage-report | stats | storage-setup | grant-pro | gift-code | focus-gift-code | focus-grant | stripe-focus-portal | reset-demo>",
     );
     process.exitCode = 1;
   }

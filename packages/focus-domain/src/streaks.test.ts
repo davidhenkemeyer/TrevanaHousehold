@@ -110,9 +110,9 @@ describe("plans", () => {
     });
   });
 
-  it("uses the subscription over the trial", () => {
+  it("uses the subscription once the trial is over (plans.test.ts covers the rest)", () => {
     const p = focusPlanFor(
-      { trialEndsAt: focusTrialEndsAt(now), subscription: { tier: "BASIC", endsAt: null } },
+      { trialEndsAt: null, subscription: { tier: "BASIC", endsAt: null } },
       now,
     );
     expect(p).toMatchObject({ tier: "BASIC", maxActiveGoals: 1, features: { texts: false } });

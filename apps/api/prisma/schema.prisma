@@ -46,7 +46,7 @@ model User {
 
   memberships       Membership[]
   refreshTokens     RefreshToken[]
-  invitesSent       Invite[]           @relation("InviteCreatedBy")
+  invitesSent       Invite[]              @relation("InviteCreatedBy")
   pushSubscriptions PushSubscription[]
   messageLinks      MessageLink[]
   phoneCodes        PhoneCode[]
@@ -59,6 +59,8 @@ model User {
   focusCoachThreads FocusCoachThread[]
   focusFacts        FocusProfileFact[]
   focusAiUsage      FocusAiUsage[]
+  focusSubscription FocusSubscription?
+  focusGifts        FocusGiftRedemption[]
 
   @@index([phone])
 }
@@ -1236,4 +1238,65 @@ model FocusAiUsage {
 
   @@index([createdAt])
   @@index([userId, createdAt])
+}
+
+enum FocusPlanTier {
+  BASIC
+  SILVER
+  GOLD
+}
+
+/// What a person has bought or been given in Trevana Focus (focus-domain
+/// plans.ts). Written only by modules/focus/billing/service.ts: the Stripe
+/// part by syncFocusSubscription (it asks Stripe), the gift part by gift
+/// codes and `focus:grant`. Both can run at once; the better one counts.
+model FocusSubscription {
+  userId     String         @id @db.Uuid
+  /// The Stripe subscription's plan; null when never bought, or its price isn't one of Focus's.
+  tier       FocusPlanTier?
+  /// The Stripe Price id, and whether it's "month" or "year".
+  priceId    String?
+  interval   String?
+  /// End of the paid period (in the past once it has ended).
+  expiresAt  DateTime?
+  /// False once cancelled (it still runs to expiresAt) or a payment is failing.
+  willRenew  Boolean        @default(false)
+  /// A gift: its plan and end.
+  giftTier   FocusPlanTier?
+  giftEndsAt DateTime?
+  checkedAt  DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// A code for free Focus (a plan for a number of days), made with
+/// `pnpm --filter @trevana/api focus:gift-code`. Only the SHA-256 of the code is stored.
+model FocusGiftCode {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  codeHash  String        @unique
+  /// Who or what it's for, for your own records ("Beta testers").
+  note      String        @default("")
+  tier      FocusPlanTier
+  days      Int
+  maxUses   Int
+  uses      Int           @default(0)
+  /// Can't be redeemed after this; null means no deadline.
+  expiresAt DateTime?
+  createdAt DateTime
+
+  redemptions FocusGiftRedemption[]
+}
+
+/// A person used a Focus gift code (each person can use a given code once).
+model FocusGiftRedemption {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  codeId     String   @db.Uuid
+  userId     String   @db.Uuid
+  redeemedAt DateTime
+
+  code FocusGiftCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([codeId, userId])
+  @@index([userId])
 }

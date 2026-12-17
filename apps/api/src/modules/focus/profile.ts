@@ -10,8 +10,7 @@ import type { Deps } from "../../deps.js";
 import { AppError, badRequest, notFound } from "../../errors.js";
 import type { FocusProfile } from "../../generated/prisma/client.js";
 import { readFocusUnsubscribeToken } from "../../lib/unsubscribe.js";
-import { countActiveGoals, planForProfile } from "./plans.js";
-import { toPlanDto } from "./views.js";
+import { countActiveGoals, focusPlanDto } from "./plans.js";
 
 type ProfileDeps = Pick<Deps, "db" | "now">;
 
@@ -36,7 +35,7 @@ export async function getProfile(deps: ProfileDeps, userId: string): Promise<Foc
       digestTime: profile.digestTime,
       digestEmail: profile.digestEmail,
       ageConfirmedAt: profile.ageConfirmedAt.toISOString(),
-      plan: toPlanDto(planForProfile(profile, deps.now())),
+      plan: await focusPlanDto(deps.db, profile, deps.now()),
       activeGoals: await countActiveGoals(deps.db, userId),
     },
   };

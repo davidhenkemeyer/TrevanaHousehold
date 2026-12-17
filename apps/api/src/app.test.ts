@@ -177,6 +177,7 @@ describe("what the server can do", () => {
       texts: true,
       payments: true,
       coach: true,
+      focusPayments: true,
     });
   });
 });

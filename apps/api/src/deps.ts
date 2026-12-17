@@ -6,6 +6,7 @@ import type { AppConfig } from "./config.js";
 import type { Ai } from "./lib/ai/types.js";
 import type { Db } from "./db.js";
 import type { AccessTokenService } from "./lib/accessTokens.js";
+import type { FocusBilling } from "./lib/billing/focus.js";
 import type { Billing } from "./lib/billing/types.js";
 import type { EmailSender } from "./lib/email/types.js";
 import type { PushSender } from "./lib/push/types.js";
@@ -20,8 +21,10 @@ export interface Deps {
   storage: PhotoStorage;
   /** Push delivery; used only by background jobs. */
   push: PushSender;
-  /** Subscription status (RevenueCat). */
+  /** Selling Family's Pro (Stripe). */
   billing: Billing;
+  /** Selling Trevana Focus's plans (Stripe; nothing for sale without its settings). */
+  focusBilling: FocusBilling;
   /** Email delivery (Resend; the in-memory outbox in development and tests). */
   email: EmailSender;
   /** Text messages (Twilio; the in-memory outbox in development and tests). */
