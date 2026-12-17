@@ -22,7 +22,12 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { AdviceText, COACH_DISCLAIMER } from "../../../../src/features/CoachBits";
-import { awaitingCoach, currentProposal, proposalTarget } from "../../../../src/features/coach";
+import {
+  awaitingCoach,
+  currentProposal,
+  needsPlan,
+  proposalTarget,
+} from "../../../../src/features/coach";
 import { useApi, useRefreshFocus } from "../../../../src/state/AppProvider";
 import { colors, radii, spacing } from "../../../../src/theme";
 
@@ -104,7 +109,11 @@ export default function CoachChat() {
         <Card style={{ gap: spacing.sm }}>
           <AppText color={colors.textMuted}>Your coach didn't get to answer that.</AppText>
           <ErrorText message={errorMessage(retry.error)} />
-          <Button title="Try again" variant="secondary" onPress={() => retry.mutate()} />
+          {needsPlan(retry.error) ? (
+            <Button title="See plans" variant="secondary" onPress={() => router.push("/plan")} />
+          ) : (
+            <Button title="Try again" variant="secondary" onPress={() => retry.mutate()} />
+          )}
         </Card>
       )}
       {t && !open && (
@@ -132,6 +141,9 @@ export default function CoachChat() {
             editable={!thinking}
           />
           <ErrorText message={errorMessage(send.error)} />
+          {needsPlan(send.error) && (
+            <Button title="See plans" variant="secondary" onPress={() => router.push("/plan")} />
+          )}
           <Button
             title="Send"
             disabled={!draft.trim() || thinking}

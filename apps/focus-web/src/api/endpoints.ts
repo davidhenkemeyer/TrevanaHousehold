@@ -23,6 +23,9 @@ import type {
   CreateEntryBody,
   CreateGoalBody,
   CreatePlanItemBody,
+  FocusChoosePlanBody,
+  FocusPlanDto,
+  FocusPrices,
   FocusProfileResponse,
   FocusToday,
   GoalActionBody,
@@ -130,6 +133,17 @@ export function createApi(http: HttpClient) {
       http.request<GoalDto>("POST", f(`/coach/threads/${id}/start`), body),
     coachFacts: () => http.request<ProfileFacts>("GET", f("/coach/facts")),
     deleteCoachFact: (id: string) => http.request<void>("DELETE", f(`/coach/facts/${id}`)),
+
+    // Plans and billing (Checkout and the portal are Stripe's own pages)
+    planPrices: () => http.request<FocusPrices>("GET", f("/billing/prices")),
+    checkout: (body: FocusChoosePlanBody) =>
+      http.request<{ url: string }>("POST", f("/billing/checkout"), body),
+    changePlan: (body: FocusChoosePlanBody) =>
+      http.request<FocusPlanDto>("POST", f("/billing/change"), body),
+    billingPortal: () => http.request<{ url: string }>("POST", f("/billing/portal"), {}),
+    refreshPlan: () => http.request<FocusPlanDto>("POST", f("/billing/refresh"), {}),
+    redeemGift: (code: string) =>
+      http.request<FocusPlanDto>("POST", f("/billing/redeem"), { code }),
   };
 }
 

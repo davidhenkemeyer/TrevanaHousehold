@@ -20,6 +20,7 @@ import {
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { browserZone } from "../../../src/features/dates";
+import { planSummary } from "../../../src/features/plan";
 import {
   useApi,
   useFocusProfile,
@@ -96,19 +97,17 @@ export default function MeScreen() {
       {p && <CoachFacts />}
       {p && (
         <Section title="Your plan">
-          <AppText>
-            {p.plan.tier
-              ? `${p.plan.tier[0]}${p.plan.tier.slice(1).toLowerCase()}${p.plan.reason === "TRIAL" ? " (free trial)" : ""}: up to ${p.plan.maxActiveGoals} active goals.`
-              : "Your free trial has ended. Plans are coming soon."}
-          </AppText>
-          {p.plan.endsAt && (
+          <AppText variant="bodyStrong">{planSummary(p.plan).title}</AppText>
+          {planSummary(p.plan).detail && (
             <AppText variant="caption" color={colors.textMuted}>
-              {`${p.plan.reason === "TRIAL" ? "Trial ends" : "Renews"} ${new Date(p.plan.endsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`}
+              {planSummary(p.plan).detail}
             </AppText>
           )}
-          <AppText variant="caption" color={colors.textMuted}>
-            Basic: 1 goal, $3.99 a month. Silver: 3 goals, $6.99. Gold: 5 goals, $9.99.
-          </AppText>
+          <Button
+            title={p.plan.paid ? "Plan and billing" : "See plans"}
+            variant="secondary"
+            onPress={() => router.push("/plan")}
+          />
         </Section>
       )}
       <Card style={{ gap: spacing.sm }}>

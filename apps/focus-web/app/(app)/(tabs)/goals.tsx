@@ -26,11 +26,13 @@ export default function GoalsScreen() {
   const router = useRouter();
   const goals = useQuery({ queryKey: ["goals"], queryFn: () => api.goals() });
   const list = goals.data?.goals ?? [];
-  const active = list.filter((g) => g.status === "ACTIVE");
+  const active = list.filter((g) => g.status === "ACTIVE" && !g.pausedByPlan);
+  // Active, but over the plan's limit: paused by the plan until it grows.
+  const pausedByPlan = list.filter((g) => g.status === "ACTIVE" && g.pausedByPlan);
   const paused = list.filter((g) => g.status === "PAUSED");
   const finished = list.filter((g) => g.status === "DONE" || g.status === "ARCHIVED");
   const plan = goals.data?.plan;
-  const full = plan !== undefined && active.length >= plan.maxActiveGoals;
+  const full = plan !== undefined && active.length + pausedByPlan.length >= plan.maxActiveGoals;
 
   return (
     <Screen
@@ -51,13 +53,26 @@ export default function GoalsScreen() {
       {full && (
         <AppText variant="caption" color={colors.textMuted}>
           {plan.maxActiveGoals === 0
-            ? "Your trial has ended. Choose a plan to keep going (coming soon)."
-            : "You're at your plan's limit. Pause or finish a goal to start another."}
+            ? "Your trial has ended. Choose a plan to keep going; nothing you've done is lost."
+            : "You're at your plan's limit. Pause or finish a goal to start another, or choose a bigger plan."}
         </AppText>
+      )}
+      {plan && (full || plan.tier === null || plan.reason === "TRIAL") && (
+        <Button title="See plans" variant="secondary" onPress={() => router.push("/plan")} />
       )}
       {active.map((g) => (
         <GoalCard key={g.id} goal={g} />
       ))}
+      {pausedByPlan.length > 0 && (
+        <Section
+          title="Paused by your plan"
+          hint={`Your plan covers ${plan?.maxActiveGoals ?? 0} active ${plan?.maxActiveGoals === 1 ? "goal" : "goals"}. A bigger plan brings these back, or pause another goal to swap. Nothing is lost.`}
+        >
+          {pausedByPlan.map((g) => (
+            <GoalCard key={g.id} goal={g} compact />
+          ))}
+        </Section>
+      )}
       {paused.length > 0 && (
         <Section title="Paused">
           {paused.map((g) => (
@@ -96,7 +111,8 @@ function GoalCard({ goal, compact = false }: { goal: GoalDto; compact?: boolean 
 }
 
 function planLine(plan: FocusPlanDto, active: number): string {
-  const name = plan.tier ? plan.tier[0] + plan.tier.slice(1).toLowerCase() : "No plan";
+  if (!plan.tier) return "No plan";
+  const name = plan.tier[0] + plan.tier.slice(1).toLowerCase();
   const ends = plan.endsAt
     ? ` · trial ends ${new Date(plan.endsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
     : "";

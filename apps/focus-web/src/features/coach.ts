@@ -49,6 +49,13 @@ export function currentProposal(thread: CoachThread) {
   return null;
 }
 
+const PLAN_ERRORS = new Set(["PLAN_REQUIRED", "COACH_ALLOWANCE", "GOAL_LIMIT"]);
+
+/** Refused because of the plan (none, this month's coaching used, no room for a goal): offer the plan page. */
+export function needsPlan(error: unknown): boolean {
+  return error instanceof ApiError && PLAN_ERRORS.has(error.code);
+}
+
 /**
  * For a failed start: the chat the API saved anyway (the model was down),
  * so the app can open it and offer Retry.

@@ -23,7 +23,7 @@ import {
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { savedThreadId } from "../../../src/features/coach";
+import { needsPlan, savedThreadId } from "../../../src/features/coach";
 import { addDays, shortDate } from "../../../src/features/dates";
 import {
   type GoalForm,
@@ -119,6 +119,9 @@ export default function NewGoal() {
           <ErrorText
             message={savedThreadId(askCoach.error) ? null : errorMessage(askCoach.error)}
           />
+          {needsPlan(askCoach.error) && (
+            <Button title="See plans" variant="secondary" onPress={() => router.push("/plan")} />
+          )}
           <Button
             title="Ask your coach"
             disabled={!wish.trim()}
@@ -171,6 +174,9 @@ export default function NewGoal() {
       {form && (
         <>
           <ErrorText message={problem ?? errorMessage(create.error)} />
+          {needsPlan(create.error) && (
+            <Button title="See plans" variant="secondary" onPress={() => router.push("/plan")} />
+          )}
           <Button
             title="Start this goal"
             loading={create.isPending}

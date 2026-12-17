@@ -83,6 +83,14 @@ export default function GoalScreen() {
       }
     >
       <ErrorText message={errorMessage(goal.error ?? act.error)} />
+      {g?.pausedByPlan && (
+        <Section
+          title="Paused by your plan"
+          hint="Your plan covers fewer active goals than you have, so this one is on hold: it's off Today and the daily email, and check-ins wait. Nothing is lost. A bigger plan brings it back, or pause another goal to swap."
+        >
+          <Button title="See plans" variant="secondary" onPress={() => router.push("/plan")} />
+        </Section>
+      )}
       {g && (
         <Section title="Progress">
           <ProgressBar percent={g.progress.percent} pace={g.progress.pace} />
