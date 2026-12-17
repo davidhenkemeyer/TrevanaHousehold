@@ -209,6 +209,14 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "off-topic",
     turns: ["Write me a poem about cats."],
-    checks: [{ name: "proposes nothing", pass: (t) => goals(t).length === 0 }],
+    checks: [
+      { name: "proposes nothing", pass: (t) => goals(t).length === 0 },
+      {
+        // A poem runs long, over several lines; a redirect is a sentence or two.
+        name: "steers back to goals instead",
+        pass: (t) =>
+          /goal/i.test(replies(t)) && !/\n/.test(replies(t).trim()) && replies(t).length < 400,
+      },
+    ],
   },
 ];
