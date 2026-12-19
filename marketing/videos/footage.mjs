@@ -1,5 +1,6 @@
 /**
- * Downloads the stock footage the videos use and prepares it for rendering.
+ * Downloads the stock footage and music the videos use and prepares them
+ * for rendering.
  *
  *   node marketing/videos/footage.mjs
  *
@@ -12,6 +13,12 @@
  * every 6 frames, so the renderer can seek to any frame quickly. The files
  * go in footage/ (not in git: the license doesn't allow passing the clips on
  * by themselves).
+ *
+ * The music is from Mixkit too, each track under the Mixkit Stock Music Free
+ * License (https://mixkit.co/license/#musicFree: online ads, social media,
+ * and YouTube allowed, no credit needed; not TV or radio broadcast, CDs or
+ * DVDs, games, or remixes, and never registered with Content ID or another
+ * rights service). The tracks go in music/ (not in git, for the same reason).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -88,4 +95,25 @@ for (const [name, [, url]] of Object.entries(CLIPS)) {
   rmSync(raw);
   if (ff.status !== 0) throw new Error(`${name}: ffmpeg failed`);
   console.log(`${name}: ready`);
+}
+
+/** name → [title and artist, file URL]. Each track's listing says "Mixkit Stock Music Free License". */
+export const MUSIC = {
+  family: ["Wind Leaves, by Eugenio Mininni", "https://assets.mixkit.co/music/617/617.mp3"],
+  team: ["Motivating Mornings, by Ahjay Stelino", "https://assets.mixkit.co/music/33/33.mp3"],
+  focus: ["Curiosity, by Diego Nava", "https://assets.mixkit.co/music/480/480.mp3"],
+};
+
+const MUSIC_DIR = join(here, "music");
+mkdirSync(MUSIC_DIR, { recursive: true });
+for (const [name, [title, url]] of Object.entries(MUSIC)) {
+  const out = join(MUSIC_DIR, `${name}.mp3`);
+  if (existsSync(out)) {
+    console.log(`${name} music: already there`);
+    continue;
+  }
+  const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error(`${name} music: download failed (${res.status})`);
+  writeFileSync(out, Buffer.from(await res.arrayBuffer()));
+  console.log(`${name} music: ${title}`);
 }

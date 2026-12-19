@@ -1,23 +1,36 @@
 # Product videos
 
-Three ~48-second product videos, one per app, 1920×1080 at 30 fps:
+Three ~54-second product videos, one per app, 1920×1080 at 30 fps:
 `out/trevana-family.mp4`, `out/trevana-team.mp4`, `out/trevana-focus.mp4` (plus a poster frame each).
 
-Each video runs: a title card over stock footage, the setting (a mom and daughter cleaning
+Each video runs: a cold open, a title card over stock footage, the setting (a mom and daughter cleaning
 the living room, a team meeting, a home workout), four features shown on the real app screens, pricing, and a closing card
-over footage with the address. They have no sound: add music or a voice-over in an editor if you
-want one.
+over footage with the address. Each has a music track (no voice-over), faded in and out.
+
+The cold open is "same work, different glass": people judge a product by how it's presented
+before they ever use it. It shows one job the way people meet it today (a sticky note on the fridge,
+a reply-all thread, a napkin), then the same job on the app's screen, then the line ("Same chores.
+Different glass."). Keep the plain version and the screen about the same job: the note says
+"Fold the laundry" because that's the first chore on the screen. It's the `glass` part of each
+page's config, drawn in HTML and CSS (`.glass` in `engine.css`); the poster frame is taken from it.
 
 ## Files
 
 - `family.html`, `team.html`, `focus.html`: each video's words, screens, colors, and prices. Open
   one in a browser to preview it (Space pauses, ←/→ seek 2 s, Home restarts).
 - `engine.js`, `engine.css`: the shared timeline and layouts. `fonts/`: Unbounded and DM Sans
-  (SIL Open Font License), from the apps.
+  (SIL Open Font License), from the apps, and Caveat, the cold open's handwriting (SIL Open Font
+  License, `fonts/Caveat-OFL.txt`; from Google Fonts).
 - `footage.mjs`: downloads the stock clips into `footage/` (not in git) and re-encodes them for
   frame-exact seeking. They're from Mixkit, each under the Mixkit Stock Video Free License
   (commercial use, no credit; the clip pages are listed in the script). Mixkit's Restricted License
   doesn't allow advertising, so check a clip's page before adding one.
+  It also downloads the music into `music/` (not in git): Family "Wind Leaves" (Eugenio Mininni),
+  Team "Motivating Mornings" (Ahjay Stelino), Focus "Curiosity" (Diego Nava), each under the Mixkit
+  Stock Music Free License. That allows online ads, social media, and YouTube with no credit, but
+  not TV or radio broadcast, and the tracks must never be registered with Content ID or another
+  rights service. If a platform flags a video anyway, Mixkit asks for the claim at team@mixkit.co.
+  The preview pages are silent; the music is added when rendering.
 - `shots/`: screenshots of the real apps, made by `capture.mjs`.
 - `out/`: the rendered videos (not in git).
 
@@ -30,6 +43,10 @@ want one.
 2. Footage (once): `node marketing/videos/footage.mjs`.
 3. Video: `node marketing/videos/render.mjs [family|team|focus]` (needs ffmpeg). To check frames
    without rendering, `node marketing/videos/render.mjs focus --frames 8,25` writes PNG stills.
+4. Landing pages: `node marketing/videos/render.mjs --publish` puts a web-sized copy of each video
+   (H.264 at CRF 27, AAC 128k, about 6 MB), a JPEG poster, and the screenshots the landing page
+   shows into each app's `public/landing/`. Commit those with the change. The file names stay the
+   same, so the service workers never cache them (a re-published video would otherwise stay stale).
 
 ## Keep them true
 

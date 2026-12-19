@@ -23,7 +23,7 @@ export const LANDING: LandingContent = {
   video: {
     src: "/landing/trevana-focus.mp4",
     poster: "/landing/trevana-focus-poster.jpg",
-    label: "A 50-second tour of Trevana Focus",
+    label: "A 54-second tour of Trevana Focus",
   },
   features: [
     {

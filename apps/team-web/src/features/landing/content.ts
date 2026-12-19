@@ -19,7 +19,7 @@ export const LANDING: LandingContent = {
   video: {
     src: "/landing/trevana-team.mp4",
     poster: "/landing/trevana-team-poster.jpg",
-    label: "A 50-second tour of Trevana Team",
+    label: "A 54-second tour of Trevana Team",
   },
   features: [
     {

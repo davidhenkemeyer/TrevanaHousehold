@@ -550,3 +550,171 @@ body {
     14px/1.4 system-ui,
     sans-serif;
 }
+
+/* Cold open: "same work, different glass" */
+@font-face {
+  font-family: "Caveat";
+  font-weight: 400 700;
+  src: url("fonts/Caveat-Variable.ttf");
+}
+.glass .plain,
+.glass .themed {
+  position: absolute;
+  inset: 0;
+}
+.glass .themed {
+  background: var(--bg);
+}
+.glass .obj {
+  position: absolute;
+  left: 150px;
+  top: 96px;
+  width: 680px;
+  height: 560px;
+  transform-origin: 0 0;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.28);
+}
+.glass .device-slot {
+  left: 1250px;
+  right: 120px;
+}
+.glass .line {
+  position: absolute;
+  left: 150px;
+  top: 470px;
+  width: 1050px;
+}
+.glass .line .h {
+  font-size: 92px;
+  line-height: 1.12;
+}
+.glass .line .h span {
+  display: block;
+}
+.glass .line .h .l1 {
+  color: var(--accent);
+}
+.glass .line p {
+  margin-top: 34px;
+  font-size: 40px;
+  color: var(--muted);
+}
+.hand {
+  font-family: "Caveat", cursive;
+  font-weight: 700;
+  color: #22252e;
+}
+
+/* Family: a sticky note on the fridge */
+.glass.note .plain {
+  background: linear-gradient(160deg, #e9e7e2, #cfccc5);
+}
+.glass.note .obj {
+  background: linear-gradient(170deg, #fff27a, #f7e15a);
+  padding: 100px 50px 0;
+  text-align: center;
+}
+.glass.note .obj::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  width: 64px;
+  height: 64px;
+  margin-left: -32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a80, #d32f2f 70%);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+}
+.glass.note .big {
+  font-size: 132px;
+  line-height: 0.95;
+  transform: rotate(-2deg);
+}
+.glass.note .small {
+  margin-top: 44px;
+  font-size: 80px;
+  transform: rotate(1deg);
+}
+
+/* Team: a reply-all thread */
+.glass.email .plain {
+  background: linear-gradient(160deg, #dfe2e6, #c4c8ce);
+}
+.glass.email .obj {
+  background: #fff;
+  border: 1px solid #b9bec6;
+  font-family: Arial, sans-serif;
+  color: #333;
+  overflow: hidden;
+}
+.glass.email .bar {
+  background: #eceff3;
+  border-bottom: 1px solid #c9ced6;
+  padding: 22px 32px;
+  font-size: 34px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+.glass.email .meta {
+  padding: 18px 32px 6px;
+  font-size: 24px;
+  color: #777;
+}
+.glass.email .q {
+  padding: 6px 32px;
+  font-size: 30px;
+  color: #555;
+}
+.glass.email .q.d2 {
+  padding-left: 64px;
+  color: #7a4fa0;
+  border-left: 4px solid #c9b3dd;
+  margin-left: 32px;
+}
+.glass.email .q.d3 {
+  padding-left: 96px;
+  color: #3d7a59;
+  border-left: 4px solid #a9d3bb;
+  margin-left: 32px;
+}
+.glass.email .unread {
+  position: absolute;
+  right: 24px;
+  bottom: 22px;
+  padding: 8px 18px;
+  border-radius: 24px;
+  background: #d93025;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+/* Focus: a napkin on a cafe table */
+.glass.napkin .plain {
+  background: linear-gradient(160deg, #a77b55, #7a5536);
+}
+.glass.napkin .obj {
+  background:
+    radial-gradient(
+      circle at 84% 88%,
+      transparent 92px,
+      rgba(140, 95, 50, 0.28) 96px,
+      transparent 104px
+    ),
+    linear-gradient(135deg, transparent 49.6%, rgba(0, 0, 0, 0.06) 50%, transparent 50.4%), #fbf8f1;
+  padding: 110px 64px 0;
+}
+.glass.napkin .big {
+  font-size: 120px;
+  line-height: 1;
+  color: #1f3a8a;
+  transform: rotate(-3deg);
+}
+.glass.napkin .small {
+  margin-top: 36px;
+  margin-left: 40px;
+  font-size: 76px;
+  color: #1f3a8a;
+  transform: rotate(-1deg);
+}

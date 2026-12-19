@@ -15,6 +15,7 @@
  */
 (function () {
   const EASE = "cubic-bezier(.2,.8,.2,1)";
+  const GLASS = 6400;
   const TITLE = 3800;
   const SCENE = 7600;
   const BEAT = 6200;
@@ -45,6 +46,7 @@
       segs.push(span);
       return span;
     };
+    const tGlass = cfg.glass ? add(GLASS) : null;
     const tTitle = add(TITLE);
     const tScene = add(SCENE);
     const tBeats = cfg.beats.map((b) => add(b.duration ?? BEAT));
@@ -107,6 +109,71 @@
       show(node, span[0], span[1], { from: "none", to: "none", fadeIn: OVERLAP, fadeOut: OVERLAP });
       return node;
     };
+
+    // 0. Cold open, "same work, different glass": the job as people meet it
+    // today (a sticky note, an email thread, a napkin), then the same job in
+    // the app, then the line.
+    if (tGlass) {
+      const g = cfg.glass;
+      const [g0] = tGlass;
+      const s = segment(`glass ${g.kind}`, tGlass);
+      // The plain world, then the app's own background fades in at the turn.
+      const plain = el("div", "plain");
+      const themed = el("div", "themed");
+      themed.append(blobLayer(cfg));
+      s.append(plain, themed);
+      play(themed, [
+        { offset: 0, opacity: 0 },
+        { offset: o(g0 + 2500), opacity: 0, easing: "ease-in-out" },
+        { offset: o(g0 + 3400), opacity: 1 },
+        { offset: 1, opacity: 1 },
+      ]);
+
+      // The object: centred and big, then it moves to the top left and shrinks.
+      // It's laid out at its final place; the transform carries it there.
+      const obj = el("div", "obj", g.html);
+      s.append(obj);
+      const W = 680;
+      const H = 560;
+      const LEFT = 150;
+      const TOP = 96;
+      const center = `translate(${960 - W / 2 - LEFT}px, ${540 - H / 2 - TOP}px)`;
+      play(obj, [
+        { offset: 0, opacity: 0, transform: `${center} scale(.92) rotate(-2deg)` },
+        {
+          offset: o(g0 + 150),
+          opacity: 0,
+          transform: `${center} scale(.92) rotate(-2deg)`,
+          easing: EASE,
+        },
+        { offset: o(g0 + 800), opacity: 1, transform: `${center} scale(1) rotate(-3deg)` },
+        {
+          offset: o(g0 + 2500),
+          opacity: 1,
+          transform: `${center} scale(1.03) rotate(-3deg)`,
+          easing: EASE,
+        },
+        { offset: o(g0 + 3500), opacity: 1, transform: "scale(.5) rotate(-6deg)" },
+        { offset: 1, opacity: 1, transform: "scale(.5) rotate(-6deg)" },
+      ]);
+
+      // The same job in the app slides in from the right.
+      const slot = el("div", "device-slot");
+      const device = phone(g);
+      slot.append(device.node);
+      s.append(slot);
+      show(device.node, g0 + 2600, D, { from: "translateX(700px) rotate(4deg)", fadeIn: 900 });
+      drift(slot, g0 + 2600, tGlass[1], 1.0, 1.03);
+
+      // The line.
+      const line = el("div", "line");
+      const h = el("div", "h", g.line.map((l, i) => `<span class="l${i}">${l}</span>`).join(""));
+      line.append(h);
+      if (g.small) line.append(el("p", "", g.small));
+      s.append(line);
+      show(h, g0 + 3500, D, { from: "translateY(40px)" });
+      if (g.small) show(line.lastChild, g0 + 4200, D);
+    }
 
     // 1. Title
     {
