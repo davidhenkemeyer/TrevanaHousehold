@@ -21,7 +21,7 @@ export const LEGAL_DETAILS = {
   /** Where photos are stored. */
   photoStorage: "Amazon Web Services (Amazon S3, in the United States)",
   email: "hello@trevana.app",
-  effective: "December 16, 2026",
+  effective: "December 19, 2026",
 } as const;
 
 export interface LegalSection {
@@ -54,7 +54,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       bullets: [
         "Your account: your name, email address, and password (stored only as a secure hash, never in readable form).",
         "Trevana Family: your family's name and time zone; the people in it, their role (parent or kid), and optionally a kid's age group; kid PINs (hashed); chores, schedules, checklists, and their history; photos taken to show a chore is done, and reference photos; review notes; points, money amounts, rewards, XP, and badges.",
-        "Trevana Team: your workspace and teams, invitations, tasks, comments, and the time you log.",
+        "Trevana Team: your workspace and teams, invitations, tasks, comments, sprints, and the time you log; and, if you or a manager enter it, the dates you're away (only the dates, never a reason).",
         "Trevana Focus: your goals and the steps you plan, and what you log against them. Depending on your goals this can include health information, such as your weight or workouts, and spending amounts. If you plan with the coach: your conversations with it, and the facts it keeps about you to plan every goal (such as your equipment, schedule, food preferences, or health details you mention).",
         "Your settings: notification choices, the time of your daily email, and, if you turn texts on, your phone number and the wording you agreed to.",
         "Messages you send us, such as feedback from the app, along with your browser's name and version so we can reproduce problems.",

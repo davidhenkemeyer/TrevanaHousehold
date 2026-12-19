@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- Trevana Team: the product video. Open in a browser to preview; render with render.mjs. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trevana Team: product video</title>
+    <link rel="stylesheet" href="engine.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script src="engine.js"></script>
+    <script>
+      Video.build({
+        // packages/tokens: accents.team (Deep Slate, Electric Indigo, Cyan)
+        theme: {
+          bg: "#F1F5F9",
+          surface: "#FFFFFF",
+          border: "#E2E8F0",
+          text: "#0F172A",
+          muted: "#334155",
+          primary: "#4F46E5",
+          "on-primary": "#FFFFFF",
+          accent: "#4F46E5",
+          "caption-accent": "#67E8F9",
+          success: "#059669",
+          shadow: "rgba(79,70,229,.22)",
+          g1: "#1E293B",
+          g2: "#4F46E5",
+          "cta-bg": "#FFFFFF",
+          "cta-text": "#4F46E5",
+        },
+        blobs: ["#4F46E5", "#06B6D4"],
+        blobOpacity: 0.28,
+        icon: "../../assets/brand/trevana-team/icon.svg",
+        name: "Trevana Team",
+        tagline: "Precision Execution for Modern Teams.",
+        titleVideo: { src: "footage/team-laptop.mp4", from: 0 },
+        scene: {
+          video: { src: "footage/team-meeting.mp4", from: 0.5 },
+          kicker: "Monday at Northwind",
+          title: "The whole office, on one board.",
+          body: "Every task, who's on it, when it's due, and what's waiting for review.",
+        },
+        beats: [
+          {
+            kicker: "The board",
+            title: "Every task at a glance",
+            body: "To do, in progress, in review, done. With time logged against each estimate.",
+            shot: "shots/team-board-wide.png",
+            device: "laptop",
+          },
+          {
+            kicker: "Your day",
+            title: "What needs you today",
+            body: "Your own tasks, what's coming up, and the work waiting for your review.",
+            shot: "shots/team-today.png",
+          },
+          {
+            kicker: "Review",
+            title: "Done means done",
+            body: "Work goes to a reviewer before it's closed. Approve it, or send it back with a note.",
+            chips: ["Reviewers", "Time tracking", "Due dates"],
+            shot: "shots/team-task.png",
+          },
+          {
+            kicker: "Anywhere",
+            title: "At your desk or on the go",
+            body: "It runs in any browser, on a laptop or a phone. Nothing to install, and one sign-in for every Trevana app.",
+            shot: "shots/team-board-phone.png",
+          },
+        ],
+        pricing: {
+          title: "Free for small teams.",
+          plans: [
+            {
+              name: "Free",
+              price: "$0",
+              alt: "for up to 5 people",
+              features: [
+                "Up to 5 people",
+                "1 team",
+                "Tasks, board, and review",
+                "Time tracking",
+                "30 days of history",
+              ],
+            },
+            {
+              name: "Pro",
+              price: "$6",
+              per: "/ person / month",
+              alt: "billed yearly, or $8 month to month",
+              featured: true,
+              features: [
+                "Unlimited people and teams",
+                "Full history",
+                "Sprints, burndown, and velocity",
+                "Workload view and time off",
+              ],
+            },
+          ],
+          note: "No seat minimums. Prices in US dollars.",
+        },
+        cta: {
+          video: { src: "footage/team-laptop.mp4", from: 1.5 },
+          title: "Bring your team<br/>onto one board.",
+          url: "team.trevana.app",
+          body: "Free for up to 5 people. Works in any browser.",
+        },
+      });
+    </script>
+  </body>
+</html>

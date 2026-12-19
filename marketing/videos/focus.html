@@ -1,0 +1,109 @@
+<!doctype html>
+<!-- Trevana Focus: the product video. Open in a browser to preview; render with render.mjs. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trevana Focus: product video</title>
+    <link rel="stylesheet" href="engine.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script src="engine.js"></script>
+    <script>
+      Video.build({
+        // packages/tokens: accents.focus (Zen Violet, Calming Teal, Coral Energy)
+        theme: {
+          bg: "#F1F5F9",
+          surface: "#FFFFFF",
+          border: "#E2E8F0",
+          text: "#0F172A",
+          muted: "#334155",
+          primary: "#7C3AED",
+          "on-primary": "#FFFFFF",
+          accent: "#7C3AED",
+          "caption-accent": "#5EEAD4",
+          success: "#0D9488",
+          shadow: "rgba(124,58,237,.22)",
+          g1: "#7C3AED",
+          g2: "#0D9488",
+          "cta-bg": "#FFFFFF",
+          "cta-text": "#7C3AED",
+        },
+        blobs: ["#7C3AED", "#0D9488"],
+        blobOpacity: 0.28,
+        icon: "../../assets/brand/trevana-focus/icon.svg",
+        name: "Trevana Focus",
+        tagline: "Uninterrupted Flow, Continuous Growth.",
+        titleVideo: { src: "footage/focus-rest.mp4", from: 0 },
+        scene: {
+          video: { src: "footage/focus-home.mp4", from: 1 },
+          kicker: "6:40 a.m., before work",
+          title: "Your goals, one step at a time.",
+          body: "Today's plan, your streak, and whether you're on pace.",
+        },
+        beats: [
+          {
+            kicker: "Today",
+            title: "Just today's steps",
+            body: "Check them off as you go. Do the ★ key step and the day counts toward your streak.",
+            chips: ["Daily email at your time", "Streak freezes"],
+            shot: "shots/focus-today.png",
+          },
+          {
+            kicker: "Pace",
+            title: "Always know if you're on track",
+            body: "Every goal has a pace line from where you started to where you're going.",
+            shot: "shots/focus-goal-weight.png",
+          },
+          {
+            kicker: "AI coach",
+            title: "Plan it with your coach",
+            body: "Say what you want. Your coach asks a few questions, then builds a plan around your life, with safe limits built in.",
+            shot: "shots/focus-new-goal.png",
+          },
+          {
+            kicker: "Your goals",
+            title: "Fitness, health, money, reading",
+            body: "Each goal gets its own plan, progress, and history. Start from an example or from scratch.",
+            shot: "shots/focus-goals.png",
+          },
+        ],
+        pricing: {
+          title: "Start with 30 days of Gold, free.",
+          plans: [
+            {
+              name: "Basic",
+              price: "$3.99",
+              per: "/ month",
+              alt: "or $29.99 a year",
+              features: ["1 active goal", "AI coach", "Daily email and streaks"],
+            },
+            {
+              name: "Silver",
+              price: "$6.99",
+              per: "/ month",
+              alt: "or $54.99 a year",
+              features: ["3 active goals", "Twice the coaching", "Everything in Basic"],
+            },
+            {
+              name: "Gold",
+              price: "$9.99",
+              per: "/ month",
+              alt: "or $79.99 a year",
+              badge: "30-DAY FREE TRIAL",
+              featured: true,
+              features: ["5 active goals", "The most coaching", "Everything in Silver"],
+            },
+          ],
+          note: "No card needed for the trial. For adults 18+. Not medical advice. Prices in US dollars.",
+        },
+        cta: {
+          video: { src: "footage/focus-rest.mp4", from: 7 },
+          title: "Pick one goal.<br/>Start today.",
+          url: "focus.trevana.app",
+          body: "Works on any phone or computer. Add it to your home screen.",
+        },
+      });
+    </script>
+  </body>
+</html>

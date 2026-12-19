@@ -93,7 +93,9 @@
   - No per-person productivity rankings anywhere.
   - The Team web app adopts the shared sign-in cookie when it has no session of its own (`AppProvider`).
   - Pages keep a phone-width column (`<Screen>`, 640px); side-by-side layouts such as the board pass `width="wide"` (1440px) and size their columns from their own measured width (`boardColumnsPerRow`: 4, 2, or 1).
-  - Tests: `modules/team/team.test.ts`; e2e: `pnpm --filter @trevana/team-web e2e`.
+  - **Sprints** (Pro feature `sprints`, plus `Team.sprintsEnabled`; turning on needs Pro, off is always allowed and keeps everything): `modules/team/sprints.ts` is the only writer of `Task.sprintId`, `Task.backlogRank`, `Task.carriedOverFrom`, `Sprint`, and `SprintEntry`; the one exception is `createTask` giving a new task its rank (`number * RANK_STEP`). A sprint goes `PLANNED → ACTIVE → COMPLETED`, one active per team (`SPRINT_ALREADY_ACTIVE`). Managers plan, start, and finish; finishing is a button, never a job, and never changes a task's `status`: done tasks are recorded, open ones carry into the next planned sprint (or a new one) with a "Carried over from Sprint N" note. Burndown and velocity are computed from `SprintEntry` rows (`burndown`, `velocity` in `team-domain/src/sprints.ts`), never stored, and only for the team, never per person. Moving a task to another team takes it out of its sprint (`leaveSprint`). The backlog is ordered with buttons (`moveInBacklog`, a midpoint rank), not dragging.
+  - **Workload and time off** (Pro feature `workload`): `planWorkload` in `team-domain/src/workload.ts` (capacity is a fifth of the weekly hours per weekday, from today, less time off; each open task's remaining estimate is split between its assignees in its due week, overdue in this week, undated sprint work over the sprint's remaining workdays), loaded by `modules/team/workload.ts`. Everyone in the workspace sees it; it shows planned hours, never performance. `TimeOff` keeps only dates (shown as "Away"), never a reason; people manage their own, managers anyone's, and removing it needs no Pro.
+  - Tests: `modules/team/team.test.ts`, `modules/team/sprints.test.ts`; e2e: `pnpm --filter @trevana/team-web e2e`.
 - **Trevana Focus (separate product, shared account):**
   - Rules live only in `packages/focus-domain` (goal shapes and validation with safety limits, progress and pace lines, streaks and freezes, plan steps, plans, templates, the daily email; pure, `now` passed in). Schemas live in `packages/focus-contracts`. Routes are under `/v1/focus` in `apps/api/src/modules/focus`, scoped to the signed-in person: someone else's goal, step, or entry is 404 (`GOAL_NOT_FOUND`, ...).
   - Focus tables (`FocusProfile`, `FocusGoal`, `FocusGoalChange`, `FocusPlanItem`, `FocusCheckIn`, `FocusEntry`) point only at `User`. Focus code never imports Family or Team modules, and they never import Focus.
@@ -112,7 +114,8 @@
 
 ```
 apps/team-web       Trevana Team's web app (team.trevana.app): app/ (auth) sign-in, sign-up; join/[token];
-                    (app) welcome, task/new, task/[id]; (tabs) Today, Board, People, Settings
+                    (app) welcome, task/new, task/[id], sprints (backlog & sprints); (tabs) Today, Board,
+                    Workload, People, Settings
 packages/ui         shared app kit: components, HTTP client, session manager (source, bundled by each app)
 packages/team-domain, packages/team-contracts   Team's rules and API schemas
 apps/focus-web      Trevana Focus's web app (focus.trevana.app): app/ (auth) sign-in, sign-up; unsubscribe;

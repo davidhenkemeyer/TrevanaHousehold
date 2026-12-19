@@ -1,6 +1,6 @@
 # Trevana Team: design
 
-Status: in progress (stages 1–3 built). Designed December 2026. Trevana Team is the second app in the suite (see [trevana-suite.md](trevana-suite.md)).
+Status: in progress (stages 1–3 built, plus the Sprints layer without the retro, and the workload view with time off). Designed December 2026. Trevana Team is the second app in the suite (see [trevana-suite.md](trevana-suite.md)).
 
 Store title: "Trevana Team: Tasks & Sprints". Tagline: "Precision Execution for Modern Teams."
 
@@ -59,7 +59,7 @@ New in Team:
 - **Workflow:** a team's columns. The default is To do → In progress → In review → Done; teams can rename them or add columns.
 - **Dependencies:** "blocked by" links between tasks.
 - **Comments and @mentions** on tasks and projects.
-- **Estimates:** effort in hours (from Family's effort minutes), with optional points when Sprints are on.
+- **Estimates:** effort in hours (from Family's effort minutes). Sprints use the same hours (decided December 2026: no points).
 
 ## The base (every team)
 
@@ -79,7 +79,7 @@ New in Team:
   - Approvals can be done in bulk.
 - **Late is a flag, not a status** (as in Family): a late task can still be finished, and the history keeps it honest.
 - **The daily digest:** one email (and optional Slack or Teams message) per person each morning: what's due, what's waiting for your review, and what's blocked. Instant alerts only for mentions and direct assignments.
-- **Workload view:** each person's planned hours against capacity for the next few weeks, with overload in coral (Family's week view, scaled up).
+- **Workload view:** each person's planned hours against capacity for the next few weeks, with overload in amber (`colors.attention`; Family's week view, scaled up).
 - **Starter templates:**
   - Ready-made routines per kind of team, such as "Agency: monthly client report" or "Clinic: daily opening checklist".
   - These come from Family's starter chore list.
@@ -89,14 +89,14 @@ New in Team:
 - **Sprints:** fixed-length cycles (1–4 weeks) with a start date, a goal, and a planned scope.
 - **The backlog:**
   - Unscheduled tasks, ranked.
-  - Sprint planning drags tasks into the sprint.
+  - Planning adds tasks to the sprint with buttons (Add to sprint, Move up, Move down, To top), so it works without dragging.
   - The capacity bar shows whether the sprint fits the team's hours, reusing the workload math.
-- **Estimates:** points or hours, whichever the team picks.
+- **Estimates:** hours, the task's own estimate (so the capacity bar and the workload view agree).
 - **Burndown and velocity,** for the **team**, never per person.
-- **Carry-over without blame:** unfinished tasks move into the next sprint automatically, with a small "carried over" note and no "failed" label. This follows the brand rule of never punishing.
+- **Carry-over without blame:** when a manager finishes a sprint (there's no automatic end; the page says when the end date has passed), unfinished tasks move into the next planned sprint, or a new one of the same length, with a small "carried over" note and no "failed" label. This follows the brand rule of never punishing.
 - **The retro:** a short board (went well, didn't, try next), with action items that become tasks.
 - **Routines and sprints coexist:** routine tasks show in the sprint but count apart from planned work, so the team sees how much of its time goes to upkeep.
-- **Turning Sprints off** hides sprints, points, and burndown. Tasks keep their history, and turning it on again restores everything.
+- **Turning Sprints off** hides sprints and burndown. Tasks keep their history, and turning it on again restores everything.
 
 ## Recognition, not surveillance
 
@@ -198,12 +198,16 @@ The state machine is Team's own: OPEN, IN_PROGRESS, IN_REVIEW, DONE, and CANCELE
    - Task detail and editing.
    - A Playwright test covers sign-up through approval and the shared sign-in.
 4. **Routines, capacity, and the digest:**
-   - Recurring routines planned by capacity, time off, and the workload view.
+   - ✅ Time off (dates only, shown as Away) and the workload view (a Workload tab; Pro).
+   - Recurring routines planned by capacity and time off.
    - The review queue with bulk approve.
    - The daily digest email and Web Push.
    - Starter routines for office operations.
 5. **Projects and dependencies** (time tracking is already in).
-6. **The Sprints layer:** backlog, sprints, estimates, burndown and velocity, retro.
+6. **The Sprints layer:**
+   - ✅ A ranked backlog, sprints (planned, active, finished; one active per team), the capacity bar, carry-over with a note, burndown, and velocity, per team and Pro (December 2026).
+   - The retro board.
+   - Routines counting apart from planned work (after routines).
 7. **Plans and billing:** Stripe per-seat Checkout and portal, seat sync, gift codes.
 8. **Launch:**
    - The Cloudflare Pages project and DNS for `team.trevana.app`.
@@ -217,12 +221,15 @@ The state machine is Team's own: OPEN, IN_PROGRESS, IN_REVIEW, DONE, and CANCELE
 3. **Time tracking:** in, with an admin switch to turn it off (entries are kept).
 4. **Guests (clients on shared projects):** later.
 5. **Pricing:** Free up to 5 people; Pro $6 yearly or $8 monthly per person (above).
+6. **Sprints:** the core first, the retro later; estimates in hours only; time off included, lowering capacity in both the workload view and sprints.
 
 ## Account emails from Team
 
 "Forgot your password?" in Team sends `app: "team"`: the reset email names Trevana Team, and its link opens `team.trevana.app/go/<token>`, which signs the person in and opens Team's Change password page. The "your password was changed" notice names the app the change was made from. The password itself is shared, so the new one works in both apps. Team's icon (the "T" as a task board, in slate, indigo, and cyan) is in `assets/brand/trevana-team`.
 
 ## To do (later)
+
+- **The sprint retro:** went well, didn't, try next; action items become tasks.
 
 - **Guests:** clients or contractors who see only the projects shared with them.
 - **Slack and Microsoft Teams:** the digest, mentions, and approve buttons in the message.

@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- Trevana Family: the product video. Open in a browser to preview; render with render.mjs. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trevana Family: product video</title>
+    <link rel="stylesheet" href="engine.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script src="engine.js"></script>
+    <script>
+      Video.build({
+        // Starlight (packages/tokens: accents.family, night)
+        theme: {
+          bg: "#121527",
+          surface: "#1C2038",
+          border: "#2C3252",
+          text: "#EEF0FA",
+          muted: "#A9AFCB",
+          primary: "#FFC53D",
+          "on-primary": "#1A1400",
+          accent: "#FFC53D",
+          "caption-accent": "#FFC53D",
+          success: "#4ADE9B",
+          shadow: "rgba(255,197,61,.22)",
+          g1: "#3B3FA8",
+          g2: "#121527",
+          "cta-bg": "#FFC53D",
+          "cta-text": "#1A1400",
+        },
+        blobs: ["#3B3FA8", "#F7A928"],
+        blobOpacity: 0.55,
+        icon: "../../assets/brand/trevana-family/icon.svg",
+        name: "Trevana Family",
+        tagline: "Building Habits, Together.",
+        titleVideo: { src: "footage/family-sweeping.mp4", from: 1 },
+        scene: {
+          video: { src: "footage/family-vacuum.mp4", from: 1 },
+          kicker: "Saturday morning at the Parkers'",
+          title: "Everyone knows their part.",
+          body: "Chores shared out by how much time each person has: parents take more, little ones less.",
+        },
+        beats: [
+          {
+            kicker: "Fair by design",
+            title: "Chores that plan themselves",
+            body: "Daily, weekly, monthly, or yearly. Trevana spreads every chore by each person's time.",
+            chips: ["Balanced by capacity", "Starter chores included"],
+            shot: "shots/family-chores.png",
+          },
+          {
+            kicker: "For kids",
+            title: "Just today's list",
+            body: "Kids see their own day. One tap marks a chore done, and every chore earns XP.",
+            shot: "shots/family-today-kid.png",
+            tap: { x: 98, y: 488, at: 2600, then: "shots/family-celebration.png" },
+          },
+          {
+            kicker: "For parents",
+            title: "Check it in seconds",
+            body: "Approve it, or ask for another go. With Pro, kids can add a photo as proof.",
+            shot: "shots/family-review.png",
+          },
+          {
+            kicker: "Motivation",
+            title: "Progress they can see",
+            body: "XP, levels, streaks, and badges, plus a family goal to work toward together. No leaderboards, and nothing earned is ever taken away.",
+            shot: "shots/family-progress-kid.png",
+          },
+        ],
+        pricing: {
+          title: "Free to start. Pro when you want more.",
+          plans: [
+            {
+              name: "Basic",
+              price: "Free",
+              alt: "for as long as you like",
+              features: [
+                "Up to 2 parents and 2 kids",
+                "Chores planned by capacity",
+                "Review and approvals",
+                "Points, XP, levels, streaks",
+                "20 starter chores",
+                "7 days of history",
+              ],
+            },
+            {
+              name: "Pro",
+              price: "$4.99",
+              per: "/ month",
+              alt: "or $34.99 a year",
+              badge: "30 DAYS FREE",
+              featured: true,
+              features: [
+                "The whole family, any size",
+                "Photo proof",
+                "Real-money allowance",
+                "Rewards catalog and job board",
+                "Badges and a family goal",
+                "Daily texts and full history",
+              ],
+            },
+          ],
+          note: "Every new family gets <strong>30 days of Pro free</strong>, no card needed. Prices in US dollars.",
+        },
+        cta: {
+          video: { src: "footage/family-vacuum.mp4", from: 12 },
+          title: "Try Pro free<br/>for 30 days.",
+          url: "trevana.app",
+          body: "Works on any phone or computer. Add it to your home screen.",
+        },
+      });
+    </script>
+  </body>
+</html>
