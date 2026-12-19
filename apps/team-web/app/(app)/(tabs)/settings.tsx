@@ -154,7 +154,11 @@ export default function Settings() {
           variant="secondary"
           onPress={() => router.push("/password")}
         />
-        <Button title="Sign out" variant="ghost" onPress={() => void signOut()} />
+        <Button
+          title="Sign out"
+          variant="ghost"
+          onPress={() => void signOut().then(() => router.replace("/sign-in"))}
+        />
       </Section>
     </Screen>
   );

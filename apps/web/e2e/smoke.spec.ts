@@ -45,9 +45,9 @@ test("parent sets up the family; kid completes a chore on the shared device", as
 
   // Sign-in screen, then sign up.
   await page.goto("/");
-  await expect(text(page, "Building Habits, Together.")).toBeVisible();
-  await shot(page, "01-sign-in");
-  await text(page, "New here? Create a family account").click();
+  await expect(text(page, "Chores that get done, without the nagging")).toBeVisible();
+  await shot(page, "01-landing");
+  await button(page, "Start free").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(email);
   await field(page, "Password (at least 8 characters)").fill(password);
@@ -171,7 +171,7 @@ test("parent creates a chore, balances time, and reviews the kid's work", async 
     body: { pin: "4321" },
   });
 
-  await page.goto("/");
+  await page.goto("/sign-in");
   await field(page, "Email").fill(email);
   await field(page, "Password").fill(password);
   await button(page, "Sign in").click();
@@ -359,7 +359,7 @@ test("photo proof: reference photo, required photo, and pins on review", async (
     body: { pin: "4321" },
   });
 
-  await page.goto("/");
+  await page.goto("/sign-in");
   await field(page, "Email").fill(email);
   await field(page, "Password").fill(password);
   await button(page, "Sign in").click();
@@ -440,7 +440,7 @@ async function familyWithBilly(label: string) {
 }
 
 async function signIn(page: Page, email: string, password: string) {
-  await page.goto("/");
+  await page.goto("/sign-in");
   await field(page, "Email").fill(email);
   await field(page, "Password").fill(password);
   await button(page, "Sign in").click();
@@ -688,7 +688,7 @@ test("notifications: the inbox and per-kind settings", async ({ page }) => {
 
 test("web sign-in keeps no tokens in page storage and survives a reload", async ({ page }) => {
   const email = `e2e-cookie-${Date.now()}@example.com`;
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Create a family account").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(email);
@@ -713,7 +713,7 @@ test("web sign-in keeps no tokens in page storage and survives a reload", async 
 
 test("quick setup: kids by age and starter chores, planned in one go", async ({ page }) => {
   const email = `e2e-setup-${Date.now()}@example.com`;
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Create a family account").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(email);
@@ -757,7 +757,7 @@ test("quick setup: kids by age and starter chores, planned in one go", async ({ 
 
 test("plans: a new family is on the Pro trial and can see what Pro adds", async ({ page }) => {
   const email = `e2e-pro-${Date.now()}@example.com`;
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Create a family account").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(email);
@@ -784,7 +784,7 @@ test("installable app: manifest, icons, service worker, and opening offline", as
   context,
 }) => {
   await page.goto("/");
-  await expect(text(page, "Building Habits, Together.")).toBeVisible();
+  await expect(text(page, "Chores that get done, without the nagging")).toBeVisible();
 
   // The manifest the browser reads to offer "Install", with icons that load.
   const href = await page.locator('link[rel="manifest"]').getAttribute("href");
@@ -810,12 +810,12 @@ test("installable app: manifest, icons, service worker, and opening offline", as
   );
   expect(script).toMatch(/\/sw\.js$/);
   await page.reload();
-  await expect(text(page, "Building Habits, Together.")).toBeVisible();
+  await expect(text(page, "Chores that get done, without the nagging")).toBeVisible();
 
   // Offline, the app still opens (from the cache) instead of a browser error.
   await context.setOffline(true);
   await page.reload();
-  await expect(text(page, "Building Habits, Together.")).toBeVisible();
+  await expect(text(page, "Chores that get done, without the nagging")).toBeVisible();
   await shot(page, "80-offline-shell");
   await context.setOffline(false);
 });
@@ -835,7 +835,7 @@ test("one-tap links: confirm the email, then sign in from an emailed link", asyn
   browser,
 }) => {
   const email = `e2e-link-${Date.now()}@example.com`;
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Create a family account").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(email);
@@ -890,7 +890,7 @@ test("email settings: confirmed parents control the daily email; bad unsubscribe
   page,
 }) => {
   const email = `e2e-mail-${Date.now()}@example.com`;
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Create a family account").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(email);
@@ -935,7 +935,7 @@ test("daily texts (Pro): add a number with consent, confirm the code, then remov
   const local = `555${2 + Math.floor(Math.random() * 8)}${String(Date.now()).slice(-6)}`;
   const e164 = `+1${local}`;
   const shown = `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}`;
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Create a family account").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(`e2e-text-${Date.now()}@example.com`);
@@ -997,7 +997,7 @@ test("family members: a kid gets their own login, becomes a parent, and a kid is
   const stamp = Date.now();
   const momEmail = `e2e-members-${stamp}@example.com`;
   const password = "correct horse battery";
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Create a family account").click();
   await field(page, "Your name").fill("Mom");
   await field(page, "Email").fill(momEmail);
@@ -1121,7 +1121,7 @@ test("forgot your password from the sign-in screen, then send feedback", async (
     body: { name: "The Resets", timeZone: "America/Chicago" },
   });
 
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "Forgot your password?", true).click();
   // Wait for the new screen, or the sign-in screen's Email field (on its way out) gets picked.
   await expect(text(page, /send you a link to choose a new one/)).toBeVisible();

@@ -14,6 +14,7 @@ export * from "./components/brand";
 export * from "./components/Celebration";
 export * from "./components/forms";
 export * from "./components/icons";
+export * from "./components/Landing";
 export * from "./components/legal";
 export * from "./components/PinPad";
 export * from "./components/Screen";

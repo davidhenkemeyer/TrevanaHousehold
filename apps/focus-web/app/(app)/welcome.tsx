@@ -66,7 +66,11 @@ export default function Welcome() {
           disabled={!adult}
         />
       </Card>
-      <Button title="Sign out" variant="ghost" onPress={() => void signOut()} />
+      <Button
+        title="Sign out"
+        variant="ghost"
+        onPress={() => void signOut().then(() => router.replace("/sign-in"))}
+      />
     </Screen>
   );
 }

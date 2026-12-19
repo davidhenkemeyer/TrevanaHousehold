@@ -24,6 +24,13 @@ export default function SignIn() {
     mutationFn: () => api.login({ email, password }),
     onSuccess: (auth) => start(auth),
   });
+  // The button always looks ready; pressed too early, it says what's missing.
+  const [missing, setMissing] = useState(false);
+  const submit = () => {
+    if (!email.trim() || !password) return setMissing(true);
+    setMissing(false);
+    signIn.mutate();
+  };
 
   return (
     <Screen header={<BrandHeader subtitle="Precision Execution for Modern Teams." />}>
@@ -31,9 +38,7 @@ export default function SignIn() {
         <AppText variant="h2" accessibilityRole="header">
           Sign in
         </AppText>
-        <AppText color={colors.textMuted}>
-          One Trevana account works for Trevana Team and Trevana Family.
-        </AppText>
+        <AppText color={colors.textMuted}>One Trevana account works in every Trevana app.</AppText>
         <TextField
           label="Email"
           value={email}
@@ -49,15 +54,12 @@ export default function SignIn() {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete="current-password"
-          onSubmitEditing={() => signIn.mutate()}
+          onSubmitEditing={submit}
         />
-        <ErrorText message={errorMessage(signIn.error)} />
-        <Button
-          title="Sign in"
-          onPress={() => signIn.mutate()}
-          loading={signIn.isPending}
-          disabled={!email || !password}
+        <ErrorText
+          message={missing ? "Enter your email and password." : errorMessage(signIn.error)}
         />
+        <Button title="Sign in" onPress={submit} loading={signIn.isPending} />
       </Card>
       <View style={{ gap: spacing.md, alignItems: "center" }}>
         <Link href="/forgot-password">

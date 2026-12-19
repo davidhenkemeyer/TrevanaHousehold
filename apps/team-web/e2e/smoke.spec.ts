@@ -55,16 +55,17 @@ test("an office manager sets up a workspace; a colleague joins and finishes revi
 
   // Sign up and create the workspace.
   await page.goto("/");
-  await expect(text(page, "Precision Execution for Modern Teams.")).toBeVisible();
-  await shot(page, "01-sign-in");
-  await text(page, "New here? Start a free workspace").click();
+  await expect(text(page, "The work your team does every week, done on time")).toBeVisible();
+  await shot(page, "01-landing");
+  await button(page, "Start free").click();
   await signUp(page, "Olivia", manager);
   await expect(text(page, "Welcome, Olivia", true)).toBeVisible();
   await field(page, "Workspace name").fill("Northwind Office");
   await shot(page, "02-welcome");
   await button(page, "Create workspace").click();
   await expect(text(page, "Hi Olivia!", true)).toBeVisible();
-  await expect(text(page, "All clear", true)).toBeVisible();
+  await expect(text(page, "Getting started", true)).toBeVisible();
+  await shot(page, "02b-getting-started");
 
   // Invite a colleague.
   await tab(page, "People").click();
@@ -146,7 +147,7 @@ test("a manager turns on Sprints, plans and starts one, and adds time off on Wor
 }) => {
   const stamp = Date.now();
   // A new workspace starts on the Pro trial, so Sprints and Workload are on offer.
-  await page.goto("/");
+  await page.goto("/sign-in");
   await text(page, "New here? Start a free workspace").click();
   await signUp(page, "Olivia", `e2e-sprint-${stamp}@example.com`);
   await field(page, "Workspace name").fill("Sprint Office");

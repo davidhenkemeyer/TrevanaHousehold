@@ -99,7 +99,10 @@ export default function Who() {
             {target.displayName} hasn't set a quick-switch PIN, so they need to sign in with their
             password.
           </AppText>
-          <Button title={`Sign in as ${target.displayName}`} onPress={() => void signOut()} />
+          <Button
+            title={`Sign in as ${target.displayName}`}
+            onPress={() => void signOut().then(() => router.replace("/sign-in"))}
+          />
         </Card>
       )}
       <ErrorText message={showPin ? null : errorMessage(switchTo.error)} />

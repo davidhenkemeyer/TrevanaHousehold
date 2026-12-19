@@ -30,9 +30,9 @@ test("someone starts a workout goal and does today's workout", async ({ page }) 
 
   // Sign up.
   await page.goto("/");
-  await expect(text(page, "Uninterrupted Flow, Continuous Growth.")).toBeVisible();
-  await shot(page, "01-sign-in");
-  await text(page, /New here\?/).click();
+  await expect(text(page, "Goals with a plan that fits your week")).toBeVisible();
+  await shot(page, "01-landing");
+  await button(page, "Start free").click();
   await field(page, "Your name").fill("Jordan");
   await field(page, "Email").fill(email);
   await field(page, "Password (at least 8 characters)").fill("correct horse battery");

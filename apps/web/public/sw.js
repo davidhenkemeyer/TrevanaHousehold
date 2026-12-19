@@ -9,6 +9,9 @@
  *   - Hashed bundles (/_expo/static/), icons, and assets: cache first. Their
  *     names change when their content does, so a cached copy is never stale.
  *     The cache is trimmed to the newest MAX_ASSETS entries.
+ *   - /landing/ (the landing page's video and screenshots) is left to the
+ *     browser: the names stay the same when they're re-published, and a 6 MB
+ *     video has no place in the cache.
  *
  * A new version is picked up when this file changes: it installs, takes over
  * at once, and drops older caches. Bump VERSION when the precache list or the

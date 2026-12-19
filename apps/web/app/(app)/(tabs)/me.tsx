@@ -134,7 +134,7 @@ export default function Me() {
           // Stop pushes to this phone first, while still signed in.
           void unregisterPush(api)
             .catch(() => undefined)
-            .finally(() => void signOut())
+            .finally(() => void signOut().then(() => router.replace("/sign-in")))
         }
       />
 

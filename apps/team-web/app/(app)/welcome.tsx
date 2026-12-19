@@ -86,7 +86,11 @@ export default function Welcome() {
           <AppText color={colors.textMuted}>
             Open the invitation link from your email. It brings you straight in.
           </AppText>
-          <Button title="Sign out" variant="ghost" onPress={() => void signOut()} />
+          <Button
+            title="Sign out"
+            variant="ghost"
+            onPress={() => void signOut().then(() => router.replace("/sign-in"))}
+          />
         </Card>
       )}
     </Screen>

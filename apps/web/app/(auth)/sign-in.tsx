@@ -26,6 +26,13 @@ export default function SignIn() {
     mutationFn: () => api.login({ email, password }),
     onSuccess: (auth) => start(auth),
   });
+  // The button always looks ready; pressed too early, it says what's missing.
+  const [missing, setMissing] = useState(false);
+  const submit = () => {
+    if (!email.trim() || !password) return setMissing(true);
+    setMissing(false);
+    signIn.mutate();
+  };
   // The public demo family (read-only), for a look around without signing up.
   const demo = useMutation({
     mutationFn: () => api.demoSession(),
@@ -51,15 +58,12 @@ export default function SignIn() {
           onChangeText={setPassword}
           secureTextEntry
           autoComplete="current-password"
-          onSubmitEditing={() => signIn.mutate()}
+          onSubmitEditing={submit}
         />
-        <ErrorText message={errorMessage(signIn.error)} />
-        <Button
-          title="Sign in"
-          onPress={() => signIn.mutate()}
-          loading={signIn.isPending}
-          disabled={!email || !password}
+        <ErrorText
+          message={missing ? "Enter your email and password." : errorMessage(signIn.error)}
         />
+        <Button title="Sign in" onPress={submit} loading={signIn.isPending} />
       </Card>
       <Card style={{ gap: spacing.sm }}>
         <AppText variant="h2">Just looking?</AppText>
@@ -75,6 +79,11 @@ export default function SignIn() {
         />
       </Card>
       <View style={{ gap: spacing.md, alignItems: "center" }}>
+        <Link href="/sign-up" style={{ color: colors.primary }}>
+          <AppText variant="bodyStrong" color={colors.primary}>
+            New here? Create a family account
+          </AppText>
+        </Link>
         {features.email && (
           <>
             <Link href="/forgot-password">
@@ -89,11 +98,12 @@ export default function SignIn() {
             </Link>
           </>
         )}
-        <Link href="/sign-up" style={{ color: colors.primary }}>
-          <AppText variant="bodyStrong" color={colors.primary}>
-            New here? Create a family account
-          </AppText>
-        </Link>
+      </View>
+      {/* Kids with a code from a parent: their own account, or a phone set up for them. */}
+      <View style={{ gap: spacing.sm, alignItems: "center" }}>
+        <AppText variant="caption" color={colors.textMuted}>
+          For kids
+        </AppText>
         <Link href="/claim">
           <AppText variant="bodyStrong" color={colors.info}>
             Got a login code from a parent?

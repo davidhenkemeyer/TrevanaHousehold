@@ -1,5 +1,6 @@
 /**
- * Signed-in area. Sends signed-out users to sign-in and family-less users to
+ * Signed-in area. Signed-out visitors to the front page ("/") get the landing
+ * page; any other signed-out path goes to sign-in. Family-less users go to
  * onboarding. On a shared device (a parent's phone, a family iPad), it opens
  * on "Who's using this?" and returns there after a couple of idle minutes,
  * so the next person doesn't act as the last one.
@@ -9,6 +10,7 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, AppState, View } from "react-native";
 import { SHARED_DEVICE_IDLE_MS } from "../../src/config";
 import { DemoBanner } from "../../src/features/demo/DemoBanner";
+import { FamilyLanding } from "../../src/features/landing/FamilyLanding";
 import { usePushRegistration } from "../../src/features/notifications/usePush";
 import { useDeviceMode, useMe, useSession } from "../../src/state/AppProvider";
 import { colors } from "../../src/theme";
@@ -41,8 +43,17 @@ export default function AppLayout() {
     };
   }, [deviceMode, session, pathname, router]);
 
+  // A tab whose session ends (signed out, or expired) goes to sign-in, not the landing page.
+  const hadSession = useRef(false);
+  if (session) hadSession.current = true;
+
   if (!loaded) return null;
-  if (!session) return <Redirect href="/sign-in" />;
+  if (!session)
+    return pathname === "/" && !hadSession.current ? (
+      <FamilyLanding />
+    ) : (
+      <Redirect href="/sign-in" />
+    );
   if (me.isPending) {
     return (
       <View
