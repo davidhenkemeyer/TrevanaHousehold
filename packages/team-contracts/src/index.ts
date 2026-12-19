@@ -8,10 +8,16 @@ import {
   MAX_COMMENT_LENGTH,
   MAX_DESCRIPTION_LENGTH,
   MAX_ESTIMATE_MINUTES,
+  MAX_SPRINT_GOAL_LENGTH,
+  MAX_SPRINT_TASKS,
+  MAX_SPRINT_WEEKS,
+  MAX_WORKLOAD_WEEKS,
+  MIN_SPRINT_WEEKS,
   MAX_TIME_ENTRY_MINUTES,
   MAX_TITLE_LENGTH,
   MAX_WEEKLY_CAPACITY_MINUTES,
   TASK_ACTIONS,
+  SPRINT_STATUSES,
   TASK_STATUSES,
   TEAM_PLAN_TIERS,
   TEAM_PRO_FEATURES,
@@ -121,7 +127,12 @@ export const createTeamBodySchema = z.strictObject({
 export type CreateTeamBody = z.infer<typeof createTeamBodySchema>;
 
 export const updateTeamBodySchema = z
-  .strictObject({ name: nameSchema, memberIds: z.array(idSchema).max(500) })
+  .strictObject({
+    name: nameSchema,
+    memberIds: z.array(idSchema).max(500),
+    /** Turning Sprints on needs Pro; turning them off is always allowed (nothing is lost). */
+    sprintsEnabled: z.boolean(),
+  })
   .partial();
 export type UpdateTeamBody = z.infer<typeof updateTeamBodySchema>;
 
@@ -189,6 +200,10 @@ export const taskSchema = z.object({
   reviewerId: idSchema.nullable(),
   createdById: idSchema,
   estimateMinutes: z.int().nullable(),
+  /** The sprint it's in (when the team uses Sprints). */
+  sprintId: idSchema.nullable(),
+  /** The number of the sprint it was carried over from, for the "carried over" note. */
+  carriedOverFrom: z.int().nullable(),
   /** Total time logged, or null when the workspace has time tracking off. */
   loggedMinutes: z.int().nullable(),
   checklist: z.array(checklistItemSchema),
@@ -312,3 +327,149 @@ export const todaySchema = z.object({
   upForGrabs: z.array(taskSchema),
 });
 export type Today = z.infer<typeof todaySchema>;
+
+// Sprints (a team's Sprints layer, Pro)
+
+export const sprintStatusSchema = z.enum(SPRINT_STATUSES);
+export const sprintParamsSchema = teamParamsSchema.extend({ sprintId: idSchema });
+
+export const sprintSchema = z.object({
+  id: idSchema,
+  teamId: idSchema,
+  /** "Sprint 4": numbered per team. */
+  number: z.int(),
+  goal: z.string(),
+  status: sprintStatusSchema,
+  startDate: dateSchema,
+  endDate: dateSchema,
+  weeks: z.int(),
+  /** The last day has passed and it's waiting to be finished. */
+  ended: z.boolean(),
+  /** The team's hours over the sprint's days, less time off. */
+  capacityMinutes: z.int(),
+  /** The estimates of the tasks in it now. */
+  plannedMinutes: z.int(),
+  /** Tasks in it with no estimate. */
+  unestimatedCount: z.int(),
+  taskCount: z.int(),
+  fit: z.enum(["FITS", "TIGHT", "OVER"]),
+  /** For a finished sprint: the estimated hours finished in it. */
+  completedMinutes: z.int().nullable(),
+  startedAt: isoDateTimeSchema.nullable(),
+  completedAt: isoDateTimeSchema.nullable(),
+});
+export type Sprint = z.infer<typeof sprintSchema>;
+
+export const burndownPointSchema = z.object({
+  date: dateSchema,
+  remainingMinutes: z.int().nullable(),
+  scopeMinutes: z.int().nullable(),
+  idealMinutes: z.int(),
+});
+export type BurndownPoint = z.infer<typeof burndownPointSchema>;
+
+export const sprintDetailSchema = z.object({
+  sprint: sprintSchema,
+  tasks: z.array(taskSchema),
+  /** Day by day, for the team (never per person). */
+  burndown: z.array(burndownPointSchema),
+});
+export type SprintDetail = z.infer<typeof sprintDetailSchema>;
+
+export const sprintListSchema = z.object({
+  sprints: z.array(sprintSchema),
+  /** Hours finished per finished sprint, and the average of the last three. */
+  velocity: z.object({
+    sprints: z.array(z.object({ number: z.int(), completedMinutes: z.int() })),
+    averageMinutes: z.int().nullable(),
+  }),
+});
+export type SprintList = z.infer<typeof sprintListSchema>;
+
+const sprintWeeksSchema = z.int().min(MIN_SPRINT_WEEKS).max(MAX_SPRINT_WEEKS);
+
+export const createSprintBodySchema = z.strictObject({
+  goal: z.string().trim().max(MAX_SPRINT_GOAL_LENGTH).optional(),
+  weeks: sprintWeeksSchema,
+  /** Defaults to the day after the team's latest sprint ends, or today. */
+  startDate: dateSchema.optional(),
+});
+export type CreateSprintBody = z.infer<typeof createSprintBodySchema>;
+
+export const updateSprintBodySchema = z
+  .strictObject({
+    goal: z.string().trim().max(MAX_SPRINT_GOAL_LENGTH),
+    weeks: sprintWeeksSchema,
+    startDate: dateSchema,
+  })
+  .partial();
+export type UpdateSprintBody = z.infer<typeof updateSprintBodySchema>;
+
+export const sprintTasksBodySchema = z.strictObject({
+  add: z.array(idSchema).max(MAX_SPRINT_TASKS).optional(),
+  remove: z.array(idSchema).max(MAX_SPRINT_TASKS).optional(),
+});
+export type SprintTasksBody = z.infer<typeof sprintTasksBodySchema>;
+
+/** The team's open tasks in no sprint, top first. */
+export const backlogSchema = z.object({ tasks: z.array(taskSchema) });
+export type Backlog = z.infer<typeof backlogSchema>;
+
+export const moveInBacklogBodySchema = z.strictObject({
+  taskId: idSchema,
+  /** Put it just above this task; leave out to put it at the bottom. */
+  beforeTaskId: idSchema.optional(),
+});
+export type MoveInBacklogBody = z.infer<typeof moveInBacklogBodySchema>;
+
+// Workload and time off (Pro)
+
+export const timeOffParamsSchema = workspaceParamsSchema.extend({ timeOffId: idSchema });
+
+/** Days someone is away. No reason is kept: it shows as "Away". */
+export const timeOffSchema = z.object({
+  id: idSchema,
+  memberId: idSchema,
+  startDate: dateSchema,
+  endDate: dateSchema,
+  createdAt: isoDateTimeSchema,
+});
+export type TimeOff = z.infer<typeof timeOffSchema>;
+
+export const timeOffListSchema = z.object({ timeOff: z.array(timeOffSchema) });
+export type TimeOffList = z.infer<typeof timeOffListSchema>;
+
+export const createTimeOffBodySchema = z.strictObject({
+  /** Yourself, or anyone if you're a manager. */
+  memberId: idSchema,
+  startDate: dateSchema,
+  endDate: dateSchema,
+});
+export type CreateTimeOffBody = z.infer<typeof createTimeOffBodySchema>;
+
+export const workloadQuerySchema = z.object({
+  teamId: idSchema.optional(),
+  weeks: z.coerce.number().int().min(1).max(MAX_WORKLOAD_WEEKS).optional(),
+});
+export type WorkloadQuery = z.input<typeof workloadQuerySchema>;
+
+export const workloadSchema = z.object({
+  weeks: z.array(z.object({ start: dateSchema, end: dateSchema })),
+  people: z.array(
+    z.object({
+      memberId: idSchema,
+      weeks: z.array(
+        z.object({
+          plannedMinutes: z.int(),
+          capacityMinutes: z.int(),
+          awayDays: z.int(),
+          overloaded: z.boolean(),
+        }),
+      ),
+      unscheduledMinutes: z.int(),
+    }),
+  ),
+  /** Time off overlapping the weeks shown. */
+  timeOff: z.array(timeOffSchema),
+});
+export type Workload = z.infer<typeof workloadSchema>;
