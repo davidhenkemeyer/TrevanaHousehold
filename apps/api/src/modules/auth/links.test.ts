@@ -2,7 +2,7 @@ import type { RedeemLinkResponse } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
 import type { AppConfig } from "../../config.js";
 import { type Session, T0, days, minutes, useTestApp } from "../../test/harness.js";
-import { createLink, deleteExpiredLinks } from "./links.js";
+import { appUrlFor, createLink, deleteExpiredLinks } from "./links.js";
 
 describe("one-tap links", () => {
   const t = useTestApp();
@@ -16,7 +16,7 @@ describe("one-tap links", () => {
     expect(t.email.messages).toHaveLength(1);
     expect(t.email.messages[0]).toMatchObject({
       to: "mom@example.com",
-      subject: "Confirm your email for Trevana",
+      subject: "Confirm your email for Trevana Family",
     });
     expect(t.email.messages[0]?.text).toContain("Hi Dana,");
 
@@ -30,6 +30,24 @@ describe("one-tap links", () => {
 
     const me = await t.request("GET", "/v1/me", { session: mom });
     expect(me.json<{ user: { emailVerified: boolean } }>().user.emailVerified).toBe(true);
+  });
+
+  it("a sign-up from Team or Focus gets a welcome that names that app and links to it", async () => {
+    for (const [app, name, host] of [
+      ["team", "Trevana Team", new URL(appUrlFor(t.deps().config, "team")).host],
+      ["focus", "Trevana Focus", new URL(appUrlFor(t.deps().config, "focus")).host],
+    ] as const) {
+      const email = `${app}@example.com`;
+      const res = await t.request("POST", "/v1/auth/signup", {
+        body: { email, password: "correct horse battery", displayName: "Pat Lee", app },
+      });
+      expect(res.statusCode).toBe(201);
+      const message = t.email.messages.findLast((m) => m.to === email);
+      expect(message?.subject).toBe(`Confirm your email for ${name}`);
+      expect(message?.text).toContain(`welcome to ${name}!`);
+      expect(message?.text).not.toContain("Family");
+      expect(message?.text).toContain(`//${host}/go/`);
+    }
   });
 
   it("works once; the same person signed in can open it again, nobody else can", async () => {
@@ -189,7 +207,7 @@ describe("one-tap links", () => {
     const res = await t.request("GET", "/v1/dev/outbox?to=MOM@example.com");
     expect(res.statusCode).toBe(200);
     const [message] = res.json<{ messages: { subject: string; link: string | null }[] }>().messages;
-    expect(message?.subject).toBe("Confirm your email for Trevana");
+    expect(message?.subject).toBe("Confirm your email for Trevana Family");
     expect(message?.link).toMatch(/\/go\//);
   });
 });

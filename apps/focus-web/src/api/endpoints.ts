@@ -46,7 +46,13 @@ export function createApi(http: HttpClient) {
   return {
     // The account (shared with Trevana Family)
     signup: (body: SignupBody) =>
-      http.request<AuthResponse>("POST", "/v1/auth/signup", body, { auth: false }),
+      // The welcome email names Focus and links back here.
+      http.request<AuthResponse>(
+        "POST",
+        "/v1/auth/signup",
+        { ...body, app: "focus" },
+        { auth: false },
+      ),
     login: (body: LoginBody) =>
       http.request<AuthResponse>("POST", "/v1/auth/login", body, { auth: false }),
     // The web app has no refresh token of its own: the browser sends the

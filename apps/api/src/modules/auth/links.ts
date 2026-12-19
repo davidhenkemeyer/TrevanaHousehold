@@ -226,7 +226,7 @@ export type VerificationOutcome = "sent" | "already-verified" | "send-failed";
 export async function sendVerification(
   deps: Deps,
   userId: string,
-  options: { limit: boolean },
+  options: { limit: boolean; app?: AppName | undefined },
 ): Promise<VerificationOutcome> {
   const now = deps.now();
   const user = await deps.db.user.findUnique({ where: { id: userId } });
@@ -245,10 +245,10 @@ export async function sendVerification(
   const url = await createLink(
     deps,
     deps.db,
-    { userId: user.id, purpose: "VERIFY_EMAIL", path: "/" },
+    { userId: user.id, purpose: "VERIFY_EMAIL", path: "/", app: options.app },
     now,
   );
-  const content = verifyEmailEmail({ name: user.displayName, url });
+  const content = verifyEmailEmail({ name: user.displayName, url, app: options.app });
   return (await trySend(deps, user.email, content)) ? "sent" : "send-failed";
 }
 

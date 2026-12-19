@@ -10,10 +10,16 @@ import {
   roleSchema,
 } from "./common.js";
 
+/** Which Trevana web app a request comes from, so emails name it and links open it. */
+export const appSchema = z.enum(["family", "team", "focus"]);
+export type AppName = z.infer<typeof appSchema>;
+
 export const signupBodySchema = z.strictObject({
   email: emailSchema,
   password: passwordSchema,
   displayName: displayNameSchema,
+  /** The app signed up from: the welcome email names it and links to it (Family by default). */
+  app: appSchema.optional(),
 });
 export type SignupBody = z.infer<typeof signupBodySchema>;
 
@@ -87,10 +93,6 @@ export type RedeemLinkResponse = z.infer<typeof redeemLinkResponseSchema>;
 /** "Email me a sign-in link". Always answered 202, whether or not the email has an account. */
 export const emailLinkBodySchema = z.strictObject({ email: emailSchema });
 export type EmailLinkBody = z.infer<typeof emailLinkBodySchema>;
-
-/** Which Trevana web app a request comes from, so emails name it and links open it. */
-export const appSchema = z.enum(["family", "team", "focus"]);
-export type AppName = z.infer<typeof appSchema>;
 
 /** "Forgot your password?". Always answered 202; `app` defaults to Family. */
 export const passwordResetBodySchema = z.strictObject({

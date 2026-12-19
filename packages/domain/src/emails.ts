@@ -179,17 +179,32 @@ export function signInLinkEmail(input: {
   };
 }
 
-/** After sign-up: confirm the address, so daily summaries can go to it. */
-export function verifyEmailEmail(input: { name: string; url: string }): EmailContent {
+/** What each app's daily email brings, for the welcome email. */
+const DAILY_EMAIL: Record<EmailApp, string> = {
+  family: "a short daily summary of your family's chores",
+  team: "a short daily summary of your team's work",
+  focus: "your plan for the day",
+};
+
+/**
+ * After sign-up: confirm the address, so daily emails can go to it. It names
+ * the app the person signed up in, and its link opens that app.
+ */
+export function verifyEmailEmail(input: {
+  name: string;
+  url: string;
+  app?: EmailApp | undefined;
+}): EmailContent {
+  const app = input.app ?? "family";
   const lines = [
-    `Hi ${firstName(input.name)}, welcome to Trevana Family!`,
-    "Please confirm your email address. Once it's confirmed, Trevana can send you a short daily summary of your family's chores, with a link straight into the app.",
+    `Hi ${firstName(input.name)}, welcome to ${APP_NAMES[app]}!`,
+    `Please confirm your email address. Once it's confirmed, Trevana can send you ${DAILY_EMAIL[app]}, with a link straight into the app.`,
   ];
   const footer = "Didn't sign up for Trevana? You can ignore this email.";
   return {
-    subject: "Confirm your email for Trevana",
+    subject: `Confirm your email for ${APP_NAMES[app]}`,
     text: `${lines.join("\n\n")}\n\nConfirm: ${input.url}\n\n${footer}\n`,
-    html: layout(lines, { label: "Confirm my email", url: input.url }, footer),
+    html: layout(lines, { label: "Confirm my email", url: input.url }, footer, { app }),
   };
 }
 

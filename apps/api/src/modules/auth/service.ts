@@ -32,7 +32,7 @@ export async function signup(deps: Deps, body: SignupBody): Promise<IssuedAuth> 
     });
     // "Confirm your email". If the provider is down, sign-up still works and
     // the app offers to send it again.
-    await sendVerification(deps, user.id, { limit: false });
+    await sendVerification(deps, user.id, { limit: false, app: body.app });
     return { user: toUserDto(user), tokens: await issueSession(deps, user.id) };
   } catch (error) {
     if (isUniqueViolation(error)) {
