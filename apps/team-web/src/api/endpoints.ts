@@ -15,6 +15,19 @@ import type {
 } from "@trevana/contracts";
 import type {
   AcceptWorkspaceInviteResponse,
+  Backlog,
+  CreateSprintBody,
+  CreateTimeOffBody,
+  MoveInBacklogBody,
+  Sprint,
+  SprintDetail,
+  SprintList,
+  SprintTasksBody,
+  TimeOff,
+  TimeOffList,
+  UpdateSprintBody,
+  Workload,
+  WorkloadQuery,
   CreateCommentBody,
   CreateTaskBody,
   CreateTeamBody,
@@ -127,6 +140,45 @@ export function createApi(http: HttpClient) {
       http.request<TimeEntry>("POST", ws(id, `/tasks/${taskId}/time`), body),
     deleteTime: (id: string, taskId: string, entryId: string) =>
       http.request<void>("DELETE", ws(id, `/tasks/${taskId}/time/${entryId}`)),
+
+    // Sprints (a team's Sprints layer)
+    sprints: (id: string, teamId: string) =>
+      http.request<SprintList>("GET", ws(id, `/teams/${teamId}/sprints`)),
+    createSprint: (id: string, teamId: string, body: CreateSprintBody) =>
+      http.request<Sprint>("POST", ws(id, `/teams/${teamId}/sprints`), body),
+    updateSprint: (id: string, teamId: string, sprintId: string, body: UpdateSprintBody) =>
+      http.request<Sprint>("PATCH", ws(id, `/teams/${teamId}/sprints/${sprintId}`), body),
+    sprint: (id: string, teamId: string, sprintId: string) =>
+      http.request<SprintDetail>("GET", ws(id, `/teams/${teamId}/sprints/${sprintId}`)),
+    sprintTasks: (id: string, teamId: string, sprintId: string, body: SprintTasksBody) =>
+      http.request<SprintDetail>(
+        "POST",
+        ws(id, `/teams/${teamId}/sprints/${sprintId}/tasks`),
+        body,
+      ),
+    startSprint: (id: string, teamId: string, sprintId: string) =>
+      http.request<SprintDetail>("POST", ws(id, `/teams/${teamId}/sprints/${sprintId}/start`)),
+    finishSprint: (id: string, teamId: string, sprintId: string) =>
+      http.request<SprintDetail>("POST", ws(id, `/teams/${teamId}/sprints/${sprintId}/finish`)),
+    backlog: (id: string, teamId: string) =>
+      http.request<Backlog>("GET", ws(id, `/teams/${teamId}/backlog`)),
+    moveInBacklog: (id: string, teamId: string, body: MoveInBacklogBody) =>
+      http.request<Backlog>("POST", ws(id, `/teams/${teamId}/backlog/move`), body),
+
+    // Workload and time off
+    workload: (id: string, q: WorkloadQuery = {}) =>
+      http.request<Workload>(
+        "GET",
+        ws(
+          id,
+          `/workload${query({ teamId: q.teamId, weeks: q.weeks === undefined ? undefined : String(q.weeks) })}`,
+        ),
+      ),
+    timeOff: (id: string) => http.request<TimeOffList>("GET", ws(id, "/time-off")),
+    addTimeOff: (id: string, body: CreateTimeOffBody) =>
+      http.request<TimeOff>("POST", ws(id, "/time-off"), body),
+    removeTimeOff: (id: string, timeOffId: string) =>
+      http.request<void>("DELETE", ws(id, `/time-off/${timeOffId}`)),
   };
 }
 

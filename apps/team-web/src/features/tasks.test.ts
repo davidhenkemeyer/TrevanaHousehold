@@ -30,6 +30,8 @@ const task = (extra: Partial<Task>): Task => ({
   availableActions: [],
   createdAt: "2026-12-01T12:00:00.000Z",
   completedAt: null,
+  sprintId: null,
+  carriedOverFrom: null,
   ...extra,
 });
 

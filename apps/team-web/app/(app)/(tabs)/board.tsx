@@ -5,6 +5,9 @@
  * (boardColumnsPerRow). Moving a task between columns
  * happens through its actions (Start, Mark done, Approve), so the API's rules
  * (and the review step) always apply.
+ *
+ * When the team uses Sprints (Pro), a button opens the backlog and sprints,
+ * and the board can show just the running sprint's tasks.
  */
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -14,6 +17,7 @@ import {
   ErrorText,
   GradientHeader,
   Screen,
+  Segmented,
   errorMessage,
 } from "@trevana/ui";
 import { useRouter } from "expo-router";
@@ -47,7 +51,23 @@ export default function Board() {
     queryFn: () => api.tasks(workspaceId!, { teamId: teamId!, includeClosed: "true" }),
     enabled: workspaceId !== undefined && teamId !== undefined,
   });
-  const columns = byColumn(tasks.data?.tasks ?? []);
+  const team = teams.find((t) => t.id === teamId);
+  const sprintsOn =
+    detail.data?.workspace.plan.features.sprints === true && team?.sprintsEnabled === true;
+  const sprints = useQuery({
+    queryKey: ["sprints", workspaceId, teamId],
+    queryFn: () => api.sprints(workspaceId!, teamId!),
+    enabled: workspaceId !== undefined && teamId !== undefined && sprintsOn,
+  });
+  const activeSprint = sprintsOn
+    ? (sprints.data?.sprints.find((s) => s.status === "ACTIVE") ?? null)
+    : null;
+  const [scope, setScope] = useState<"sprint" | "all">("sprint");
+  const shown =
+    activeSprint && scope === "sprint"
+      ? (tasks.data?.tasks ?? []).filter((t) => t.sprintId === activeSprint.id)
+      : (tasks.data?.tasks ?? []);
+  const columns = byColumn(shown);
 
   return (
     <Screen
@@ -73,8 +93,39 @@ export default function Board() {
           onChange={setPicked}
         />
       )}
-      <View style={perRow > 1 ? { alignSelf: "flex-start", minWidth: 220 } : undefined}>
-        <Button title="New task" onPress={() => router.push(`/task/new?teamId=${teamId ?? ""}`)} />
+      <View
+        style={{
+          flexDirection: perRow > 1 ? "row" : "column",
+          flexWrap: "wrap",
+          gap: spacing.sm,
+          alignItems: perRow > 1 ? "center" : "stretch",
+        }}
+      >
+        <View style={perRow > 1 ? { minWidth: 220 } : undefined}>
+          <Button
+            title="New task"
+            onPress={() => router.push(`/task/new?teamId=${teamId ?? ""}`)}
+          />
+        </View>
+        {sprintsOn && (
+          <View style={perRow > 1 ? { minWidth: 220 } : undefined}>
+            <Button
+              title="Backlog & sprints"
+              variant="secondary"
+              onPress={() => router.push(`/sprints?teamId=${teamId ?? ""}`)}
+            />
+          </View>
+        )}
+        {activeSprint && (
+          <Segmented
+            options={[
+              { value: "sprint", label: `Sprint ${activeSprint.number}` },
+              { value: "all", label: "All" },
+            ]}
+            value={scope}
+            onChange={setScope}
+          />
+        )}
       </View>
       <ErrorText message={errorMessage(tasks.error)} />
       <View

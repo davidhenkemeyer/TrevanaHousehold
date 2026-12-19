@@ -1,6 +1,6 @@
-/** Tabs: Today (my work), Board (a team's tasks), People, and Settings. */
+/** Tabs: Today (my work), Board (a team's tasks), Workload, People, and Settings. */
 import { useQuery } from "@tanstack/react-query";
-import { ChoresIcon, FamilyIcon, MeIcon, TodayIcon } from "@trevana/ui";
+import { ChoresIcon, FamilyIcon, MeIcon, TodayIcon, WorkloadIcon } from "@trevana/ui";
 import { Tabs } from "expo-router";
 import { useApi, useWorkspace } from "../../../src/state/AppProvider";
 import { colors, typography } from "../../../src/theme";
@@ -50,6 +50,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="board"
         options={{ title: "Board", tabBarIcon: ({ color }) => <ChoresIcon color={color} /> }}
+      />
+      <Tabs.Screen
+        name="workload"
+        options={{ title: "Workload", tabBarIcon: ({ color }) => <WorkloadIcon color={color} /> }}
       />
       <Tabs.Screen
         name="people"

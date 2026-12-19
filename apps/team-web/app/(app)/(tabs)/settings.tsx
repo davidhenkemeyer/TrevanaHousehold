@@ -1,11 +1,11 @@
 /**
- * Settings: the workspace (name, time tracking, plan), switching between
- * workspaces, and the account. Admins change workspace settings; the API
- * enforces that.
+ * Settings: the workspace (name, time tracking, plan), each team's Sprints
+ * switch, switching between workspaces, and the account. Admins change
+ * workspace settings and managers a team's; the API enforces that.
  */
 import { useMutation } from "@tanstack/react-query";
 import type { TeamPlanDto } from "@trevana/team-contracts";
-import { canAdminister } from "@trevana/team-domain";
+import { canAdminister, canManage } from "@trevana/team-domain";
 import {
   AppText,
   Button,
@@ -53,6 +53,14 @@ export default function Settings() {
       api.updateWorkspace(workspaceId!, body),
     onSuccess: () => void refresh(),
   });
+  const teamUpdate = useMutation({
+    mutationFn: (v: { teamId: string; sprintsEnabled: boolean }) =>
+      api.updateTeam(workspaceId!, v.teamId, { sprintsEnabled: v.sprintsEnabled }),
+    onSuccess: () => void refresh(),
+  });
+  const isManager = role !== undefined && canManage(role);
+  const sprintsPro = workspace?.plan.features.sprints === true;
+  const teams = detail.data?.teams ?? [];
   const list = workspaces.data?.workspaces ?? [];
 
   return (
@@ -96,6 +104,29 @@ export default function Settings() {
               {`Time zone: ${workspace.timeZone}`}
             </AppText>
           </Card>
+        </Section>
+      )}
+
+      {workspace && teams.length > 0 && (
+        <Section
+          title="Teams"
+          hint={
+            sprintsPro
+              ? "Sprints add a ranked backlog, time-boxed sprints, a burndown, and velocity. Turning them off hides them and keeps everything."
+              : "Sprints are part of Pro. Turning them off is always allowed, and keeps everything."
+          }
+        >
+          {teams.map((team) => (
+            <ToggleRow
+              key={team.id}
+              label={`${team.name}: Sprints`}
+              value={team.sprintsEnabled}
+              onChange={(sprintsEnabled) => teamUpdate.mutate({ teamId: team.id, sprintsEnabled })}
+              // Off is always allowed; on needs Pro.
+              disabled={!isManager || (!sprintsPro && !team.sprintsEnabled)}
+            />
+          ))}
+          <ErrorText message={errorMessage(teamUpdate.error)} />
         </Section>
       )}
 

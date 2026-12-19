@@ -125,6 +125,16 @@ export default function TaskScreen() {
   const due = t ? dueLabel(t, new Date()) : null;
   const logged = t ? timeLabel(t) : null;
   const tracking = ws?.workspace.timeTracking ?? false;
+  // "Sprint 4" when the task is in a sprint of a team that still uses Sprints (Pro).
+  const sprintsOn =
+    ws?.workspace.plan.features.sprints === true &&
+    ws.teams.find((team) => team.id === t?.teamId)?.sprintsEnabled === true;
+  const sprints = useQuery({
+    queryKey: ["sprints", workspaceId, t?.teamId],
+    queryFn: () => api.sprints(workspaceId!, t!.teamId),
+    enabled: workspaceId !== undefined && t?.sprintId != null && sprintsOn,
+  });
+  const sprint = sprints.data?.sprints.find((s) => s.id === t?.sprintId);
 
   return (
     <Screen
@@ -145,7 +155,13 @@ export default function TaskScreen() {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
               <Chip label={TASK_STATUS_LABELS[t.status].toUpperCase()} />
               {t.overdue && <Chip label="OVERDUE" color={colors.danger} />}
+              {sprint && <Chip label={`SPRINT ${sprint.number}`} color={colors.info} />}
             </View>
+            {t.carriedOverFrom !== null && sprintsOn && (
+              <AppText
+                color={colors.textMuted}
+              >{`Carried over from Sprint ${t.carriedOverFrom}`}</AppText>
+            )}
             <AppText>
               {t.assigneeIds.length === 0
                 ? "Up for grabs: start it and it's yours."

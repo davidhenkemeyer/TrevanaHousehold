@@ -59,3 +59,13 @@ export function MeIcon({ color, size = 24 }: IconProps) {
     </Svg>
   );
 }
+
+/** Bars of different heights: workload against capacity. */
+export function WorkloadIcon({ color, size = 24 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2}>
+      <Path d="M4 20h16" strokeLinecap="round" />
+      <Path d="M6.5 17V11M12 17V6M17.5 17v-4" strokeLinecap="round" />
+    </Svg>
+  );
+}

@@ -141,6 +141,60 @@ test("an office manager sets up a workspace; a colleague joins and finishes revi
   await other.close();
 });
 
+test("a manager turns on Sprints, plans and starts one, and adds time off on Workload", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  // A new workspace starts on the Pro trial, so Sprints and Workload are on offer.
+  await page.goto("/");
+  await text(page, "New here? Start a free workspace").click();
+  await signUp(page, "Olivia", `e2e-sprint-${stamp}@example.com`);
+  await field(page, "Workspace name").fill("Sprint Office");
+  await button(page, "Create workspace").click();
+  await expect(text(page, "Hi Olivia!", true)).toBeVisible();
+
+  // Settings: turn on Sprints for the first team.
+  await tab(page, "Settings").click();
+  const sprints = visible(page.getByRole("switch", { name: "General: Sprints" }));
+  await sprints.click();
+  await expect(sprints).toBeChecked();
+
+  // An estimated task, then plan a sprint from the backlog and start it.
+  await tab(page, "Board").click();
+  await button(page, "New task").click();
+  await field(page, "Title").fill("Draft the quarterly report");
+  await button(page, "Olivia").click();
+  await field(page, "Estimate (like 2h or 90m)").fill("6h");
+  await button(page, "Create task").click();
+  await expect(text(page, "On it: Olivia", true)).toBeVisible();
+  await page.goto("/board");
+  await button(page, "Backlog & sprints").click();
+  await expect(text(page, /^Backlog · 1/)).toBeVisible();
+  await button(page, "Plan the sprint").click();
+  await button(page, /^Add to Sprint 1/).click();
+  await expect(text(page, /^Backlog · 0/)).toBeVisible();
+  await button(page, "Start sprint").click();
+  await expect(text(page, "This sprint", true)).toBeVisible();
+  await expect(text(page, /^6h planned/)).toBeVisible();
+  await shot(page, "09-sprint");
+
+  // The board can show just the sprint.
+  await page.goto("/board");
+  await expect(tab(page, "Sprint 1")).toBeVisible();
+
+  // Workload: this week's hours, then a day off.
+  await tab(page, "Workload").click();
+  await expect(text(page, "This week", true)).toBeVisible();
+  await button(page, "Add time off").click();
+  await page
+    .getByRole("button", { name: "Add time off", exact: true })
+    .filter({ visible: true })
+    .last()
+    .click();
+  await expect(button(page, /^Remove time off for Olivia/)).toBeVisible();
+  await shot(page, "10-workload");
+});
+
 async function resetLink(to: string): Promise<string> {
   const res = await fetch(`${API}/v1/dev/outbox?to=${encodeURIComponent(to)}`);
   const { messages } = (await res.json()) as { messages: { subject: string; text: string }[] };
