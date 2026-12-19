@@ -826,6 +826,19 @@ enum TaskStatus {
   CANCELED
 }
 
+enum SprintStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+}
+
+/// How a task left a sprint. Never "failed": unfinished work is carried over.
+enum SprintOutcome {
+  DONE
+  CARRIED
+  REMOVED
+}
+
 /// A company or office using Trevana Team.
 model Workspace {
   id                String    @id @default(uuid(7)) @db.Uuid
@@ -847,6 +860,8 @@ model Workspace {
   teams   Team[]
   invites WorkspaceInvite[]
   tasks   Task[]
+  sprints Sprint[]
+  timeOff TimeOff[]
 }
 
 model WorkspaceMember {
@@ -870,6 +885,8 @@ model WorkspaceMember {
   events         TaskEvent[]
   timeEntries    TimeEntry[]
   invitesSent    WorkspaceInvite[]
+  timeOff        TimeOff[]         @relation("TimeOffMember")
+  timeOffAdded   TimeOff[]         @relation("TimeOffCreator")
 
   @@unique([workspaceId, userId])
   @@index([userId])
@@ -884,9 +901,12 @@ model Team {
   archivedAt     DateTime?
   createdAt      DateTime  @default(now())
 
-  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  members   TeamMember[]
-  tasks     Task[]
+  workspace        Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members          TeamMember[]
+  tasks            Task[]
+  sprints          Sprint[]
+  /// The next sprint number ("Sprint 4"), claimed with an atomic increment.
+  nextSprintNumber Int          @default(1)
 
   @@index([workspaceId])
 }
@@ -933,6 +953,12 @@ model Task {
   reviewerId      String?    @db.Uuid
   createdById     String     @db.Uuid
   estimateMinutes Int?
+  /// The sprint it's in now (Sprints layer). Changed only by modules/team/sprints.ts.
+  sprintId        String?    @db.Uuid
+  /// Backlog order: lower is nearer the top. New tasks go to the bottom (number × 1024).
+  backlogRank     Float      @default(0)
+  /// The number of the sprint it was last carried over from, for the "carried over" note.
+  carriedOverFrom Int?
   /// [{ text, done }]
   checklist       Json       @default("[]")
   /// Bumped on every change; actions send the version they saw (stale ones get 409).
@@ -941,16 +967,19 @@ model Task {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 
-  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  reviewer    WorkspaceMember? @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
-  createdBy   WorkspaceMember  @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
-  assignees   TaskAssignee[]
-  comments    TaskComment[]
-  events      TaskEvent[]
-  timeEntries TimeEntry[]
+  workspace     Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team          Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  reviewer      WorkspaceMember? @relation("TaskReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  createdBy     WorkspaceMember  @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  assignees     TaskAssignee[]
+  comments      TaskComment[]
+  events        TaskEvent[]
+  timeEntries   TimeEntry[]
+  sprint        Sprint?          @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  sprintEntries SprintEntry[]
 
   @@unique([workspaceId, number])
+  @@index([sprintId])
   @@index([workspaceId, status])
   @@index([teamId])
 }
@@ -1299,4 +1328,64 @@ model FocusGiftRedemption {
 
   @@unique([codeId, userId])
   @@index([userId])
+}
+
+/// A team's sprint (the Sprints layer). Burndown and velocity are computed from its entries.
+model Sprint {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  workspaceId String       @db.Uuid
+  teamId      String       @db.Uuid
+  number      Int
+  goal        String       @default("")
+  status      SprintStatus @default(PLANNED)
+  startDate   DateTime     @db.Date
+  endDate     DateTime     @db.Date
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime     @default(now())
+
+  workspace Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  team      Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+  entries   SprintEntry[]
+
+  @@unique([teamId, number])
+  @@index([teamId, status])
+}
+
+/// Every task that was ever in a sprint, so burndown and velocity survive carry-over.
+model SprintEntry {
+  id              String         @id @default(uuid(7)) @db.Uuid
+  sprintId        String         @db.Uuid
+  taskId          String         @db.Uuid
+  addedAt         DateTime
+  removedAt       DateTime?
+  /// Set when it leaves the sprint or the sprint is finished.
+  outcome         SprintOutcome?
+  /// The estimate when the sprint was finished (for velocity).
+  estimateMinutes Int?
+
+  sprint Sprint @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([sprintId])
+  @@index([taskId])
+}
+
+/// Days someone is away (workload). No reason is kept: it shows as "Away".
+model TimeOff {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  workspaceId String   @db.Uuid
+  memberId    String   @db.Uuid
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  workspace Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  member    WorkspaceMember @relation("TimeOffMember", fields: [memberId], references: [id], onDelete: Cascade)
+  createdBy WorkspaceMember @relation("TimeOffCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, endDate])
+  @@index([memberId])
 }

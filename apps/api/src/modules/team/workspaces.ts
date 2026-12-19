@@ -28,7 +28,7 @@ import {
   requireWorkspaceManager,
   requireWorkspaceMember,
 } from "./access.js";
-import { requireRoomForTeam } from "./plans.js";
+import { requireRoomForTeam, requireTeamPro } from "./plans.js";
 import { toMemberDto, toTeamDto, toWorkspaceDto } from "./views.js";
 
 /** The first team in a new workspace. */
@@ -249,6 +249,10 @@ export async function updateTeam(
   if (!team) throw notFound("TEAM_NOT_FOUND", "Team not found.");
   const memberIds = body.memberIds ? [...new Set(body.memberIds)] : undefined;
   if (memberIds) await requireActiveMembers(deps.db, workspaceId, memberIds);
+  // Turning Sprints on needs Pro; turning them off is always allowed, and keeps everything.
+  if (body.sprintsEnabled === true && !team.sprintsEnabled) {
+    await requireTeamPro(deps.db, workspaceId, deps.now(), "sprints");
+  }
   const updated = await deps.db.$transaction(async (tx) => {
     if (memberIds) {
       await tx.teamMember.deleteMany({ where: { teamId } });
@@ -256,7 +260,10 @@ export async function updateTeam(
     }
     return tx.team.update({
       where: { id: teamId },
-      data: { ...(body.name !== undefined && { name: body.name }) },
+      data: {
+        ...(body.name !== undefined && { name: body.name }),
+        ...(body.sprintsEnabled !== undefined && { sprintsEnabled: body.sprintsEnabled }),
+      },
       include: { members: { select: { memberId: true } } },
     });
   });

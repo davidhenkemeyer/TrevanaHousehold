@@ -22,12 +22,13 @@ import type {
   Today,
   UpdateTaskBody,
 } from "@trevana/team-contracts";
-import { type WorkspaceRole, canManage, teamHistoryStart } from "@trevana/team-domain";
+import { RANK_STEP, type WorkspaceRole, canManage, teamHistoryStart } from "@trevana/team-domain";
 import type { Deps } from "../../deps.js";
 import { AppError, forbidden, notFound } from "../../errors.js";
 import type { Prisma, WorkspaceMember } from "../../generated/prisma/client.js";
 import { type DbOrTx, requireActiveMembers, requireWorkspaceMember } from "./access.js";
 import { planOfWorkspace } from "./plans.js";
+import { leaveSprint } from "./sprints.js";
 import { transitionTask } from "./transitions.js";
 import {
   type TaskRow,
@@ -65,7 +66,8 @@ async function viewerFor(
   };
 }
 
-async function toDtos(
+/** Task rows → responses, for this viewer (shared with sprints.ts). */
+export async function taskDtos(
   db: DbOrTx,
   workspaceId: string,
   member: WorkspaceMember,
@@ -122,7 +124,7 @@ export async function listTasks(
     orderBy: taskOrder,
     take: 500,
   });
-  return { tasks: await toDtos(deps.db, workspaceId, me, now, tasks) };
+  return { tasks: await taskDtos(deps.db, workspaceId, me, now, tasks) };
 }
 
 export async function createTask(
@@ -151,6 +153,8 @@ export async function createTask(
         workspaceId,
         teamId: body.teamId,
         number: nextTaskNumber - 1,
+        // New tasks go to the bottom of the backlog.
+        backlogRank: (nextTaskNumber - 1) * RANK_STEP,
         title: body.title,
         description: body.description ?? "",
         dueAt: body.dueAt ? new Date(body.dueAt) : null,
@@ -173,7 +177,7 @@ export async function createTask(
     });
     return tx.task.findUniqueOrThrow({ where: { id: created.id }, include: taskInclude });
   });
-  const [dto] = await toDtos(deps.db, workspaceId, me, now, [task]);
+  const [dto] = await taskDtos(deps.db, workspaceId, me, now, [task]);
   return dto!;
 }
 
@@ -244,6 +248,10 @@ export async function updateTask(
   ]);
   const now = deps.now();
   await deps.db.$transaction(async (tx) => {
+    // A task that moves to another team leaves its sprint (sprints are per team).
+    if (body.teamId !== undefined && body.teamId !== task.teamId && task.sprintId) {
+      await leaveSprint(tx, task.id, me.id, now);
+    }
     if (assigneeIds) {
       await tx.taskAssignee.deleteMany({ where: { taskId } });
       await tx.taskAssignee.createMany({
@@ -395,7 +403,7 @@ export async function today(deps: Deps, userId: string, workspaceId: string): Pr
     take: 50,
   });
 
-  const all = await toDtos(deps.db, workspaceId, me, now, [...mine, ...toReview, ...upForGrabs]);
+  const all = await taskDtos(deps.db, workspaceId, me, now, [...mine, ...toReview, ...upForGrabs]);
   const byId = new Map(all.map((t) => [t.id, t]));
   const pick = (rows: TaskRow[]) => rows.map((r) => byId.get(r.id)!);
   const due = (t: TaskRow) => t.dueAt?.getTime() ?? Number.POSITIVE_INFINITY;

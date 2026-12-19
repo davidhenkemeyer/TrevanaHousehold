@@ -6,6 +6,21 @@
 import { errorResponseSchema } from "@trevana/contracts";
 import {
   acceptInviteResponseSchema,
+  backlogSchema,
+  createSprintBodySchema,
+  createTimeOffBodySchema,
+  moveInBacklogBodySchema,
+  sprintDetailSchema,
+  sprintListSchema,
+  sprintParamsSchema,
+  sprintSchema,
+  sprintTasksBodySchema,
+  timeOffListSchema,
+  timeOffParamsSchema,
+  timeOffSchema,
+  updateSprintBodySchema,
+  workloadQuerySchema,
+  workloadSchema,
   createCommentBodySchema,
   createTaskBodySchema,
   createTeamBodySchema,
@@ -43,7 +58,9 @@ import { z } from "zod";
 import type { Deps } from "../../deps.js";
 import { createAuthenticateHook } from "../../plugins/authenticate.js";
 import * as invites from "./invites.js";
+import * as sprints from "./sprints.js";
 import * as tasks from "./tasks.js";
+import * as workload from "./workload.js";
 import * as workspaces from "./workspaces.js";
 
 const ws = "/workspaces/:workspaceId";
@@ -160,6 +177,203 @@ export const teamRoutes: FastifyPluginAsyncZod<{ deps: Deps }> = async (app, { d
         request.params.teamId,
         request.body,
       ),
+  );
+
+  // Sprints (a team's Sprints layer, Pro)
+
+  const team = `${ws}/teams/:teamId`;
+  const sprint = `${team}/sprints/:sprintId`;
+  const conflictOrPro = { 403: errorResponseSchema, 409: errorResponseSchema };
+
+  app.get(
+    `${team}/sprints`,
+    { schema: { params: teamParamsSchema, response: { 200: sprintListSchema, ...conflictOrPro } } },
+    async (request) =>
+      sprints.listSprints(deps, request.userId, request.params.workspaceId, request.params.teamId),
+  );
+
+  app.post(
+    `${team}/sprints`,
+    {
+      schema: {
+        params: teamParamsSchema,
+        body: createSprintBodySchema,
+        response: { 201: sprintSchema, ...conflictOrPro },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(
+          await sprints.createSprint(
+            deps,
+            request.userId,
+            request.params.workspaceId,
+            request.params.teamId,
+            request.body,
+          ),
+        ),
+  );
+
+  app.get(
+    sprint,
+    {
+      schema: {
+        params: sprintParamsSchema,
+        response: { 200: sprintDetailSchema, ...conflictOrPro },
+      },
+    },
+    async (request) =>
+      sprints.getSprint(
+        deps,
+        request.userId,
+        request.params.workspaceId,
+        request.params.teamId,
+        request.params.sprintId,
+      ),
+  );
+
+  app.patch(
+    sprint,
+    {
+      schema: {
+        params: sprintParamsSchema,
+        body: updateSprintBodySchema,
+        response: { 200: sprintSchema, ...conflictOrPro },
+      },
+    },
+    async (request) =>
+      sprints.updateSprint(
+        deps,
+        request.userId,
+        request.params.workspaceId,
+        request.params.teamId,
+        request.params.sprintId,
+        request.body,
+      ),
+  );
+
+  app.post(
+    `${sprint}/tasks`,
+    {
+      schema: {
+        params: sprintParamsSchema,
+        body: sprintTasksBodySchema,
+        response: { 200: sprintDetailSchema, ...conflictOrPro },
+      },
+    },
+    async (request) =>
+      sprints.setSprintTasks(
+        deps,
+        request.userId,
+        request.params.workspaceId,
+        request.params.teamId,
+        request.params.sprintId,
+        request.body,
+      ),
+  );
+
+  for (const step of ["start", "finish"] as const) {
+    app.post(
+      `${sprint}/${step}`,
+      {
+        schema: {
+          params: sprintParamsSchema,
+          response: { 200: sprintDetailSchema, ...conflictOrPro },
+        },
+      },
+      async (request) =>
+        (step === "start" ? sprints.startSprint : sprints.finishSprint)(
+          deps,
+          request.userId,
+          request.params.workspaceId,
+          request.params.teamId,
+          request.params.sprintId,
+        ),
+    );
+  }
+
+  app.get(
+    `${team}/backlog`,
+    { schema: { params: teamParamsSchema, response: { 200: backlogSchema, ...conflictOrPro } } },
+    async (request) =>
+      sprints.backlog(deps, request.userId, request.params.workspaceId, request.params.teamId),
+  );
+
+  app.post(
+    `${team}/backlog/move`,
+    {
+      schema: {
+        params: teamParamsSchema,
+        body: moveInBacklogBodySchema,
+        response: { 200: backlogSchema, ...conflictOrPro },
+      },
+    },
+    async (request) =>
+      sprints.moveInBacklog(
+        deps,
+        request.userId,
+        request.params.workspaceId,
+        request.params.teamId,
+        request.body,
+      ),
+  );
+
+  // Workload and time off (Pro)
+
+  app.get(
+    `${ws}/workload`,
+    {
+      schema: {
+        params: workspaceParamsSchema,
+        querystring: workloadQuerySchema,
+        response: { 200: workloadSchema, 403: errorResponseSchema },
+      },
+    },
+    async (request) =>
+      workload.workload(deps, request.userId, request.params.workspaceId, request.query),
+  );
+
+  app.get(
+    `${ws}/time-off`,
+    {
+      schema: {
+        params: workspaceParamsSchema,
+        response: { 200: timeOffListSchema, 403: errorResponseSchema },
+      },
+    },
+    async (request) => workload.listTimeOff(deps, request.userId, request.params.workspaceId),
+  );
+
+  app.post(
+    `${ws}/time-off`,
+    {
+      schema: {
+        params: workspaceParamsSchema,
+        body: createTimeOffBodySchema,
+        response: { 201: timeOffSchema, 403: errorResponseSchema },
+      },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send(
+          await workload.addTimeOff(deps, request.userId, request.params.workspaceId, request.body),
+        ),
+  );
+
+  app.delete(
+    `${ws}/time-off/:timeOffId`,
+    { schema: { params: timeOffParamsSchema, response: { 204: z.null() } } },
+    async (request, reply) => {
+      await workload.removeTimeOff(
+        deps,
+        request.userId,
+        request.params.workspaceId,
+        request.params.timeOffId,
+      );
+      return reply.status(204).send(null);
+    },
   );
 
   // Invites

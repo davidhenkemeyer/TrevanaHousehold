@@ -10,6 +10,7 @@ import type {
   TaskComment as TaskCommentDto,
   TaskEvent as TaskEventDto,
   TimeEntry as TimeEntryDto,
+  TimeOff as TimeOffDto,
   Workspace as WorkspaceDto,
   WorkspaceInvite as WorkspaceInviteDto,
   WorkspaceMember as WorkspaceMemberDto,
@@ -26,6 +27,7 @@ import type {
   TaskEvent,
   Team,
   TimeEntry,
+  TimeOff,
   User,
   Workspace,
   WorkspaceInvite,
@@ -136,6 +138,8 @@ export function toTaskDto(task: TaskRow, viewer: TaskViewer): TaskDto {
     reviewerId: task.reviewerId,
     createdById: task.createdById,
     estimateMinutes: task.estimateMinutes,
+    sprintId: task.sprintId,
+    carriedOverFrom: task.carriedOverFrom,
     loggedMinutes: viewer.timeTracking ? (viewer.logged.get(task.id) ?? 0) : null,
     checklist: checklistOf(task.checklist),
     commentCount: task._count.comments,
@@ -182,6 +186,21 @@ export function toTimeEntryDto(entry: TimeEntry): TimeEntryDto {
     minutes: entry.minutes,
     note: entry.note,
     loggedOn: entry.loggedOn.toISOString().slice(0, 10),
+    createdAt: entry.createdAt.toISOString(),
+  };
+}
+
+/** A @db.Date column as "YYYY-MM-DD". */
+export function dateOnly(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+export function toTimeOffDto(entry: TimeOff): TimeOffDto {
+  return {
+    id: entry.id,
+    memberId: entry.memberId,
+    startDate: dateOnly(entry.startDate),
+    endDate: dateOnly(entry.endDate),
     createdAt: entry.createdAt.toISOString(),
   };
 }
