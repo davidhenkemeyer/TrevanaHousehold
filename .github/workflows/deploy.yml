@@ -103,6 +103,8 @@ jobs:
         if: steps.ready.outputs.go == 'true'
         run: |
           pnpm install --frozen-lockfile
+          # The shared packages the app imports are bundled from their dist/.
+          pnpm turbo run build --filter="@trevana/${{ matrix.app }}^..."
           pnpm --filter @trevana/${{ matrix.app }} export:web
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://api.trevana.app' }}
