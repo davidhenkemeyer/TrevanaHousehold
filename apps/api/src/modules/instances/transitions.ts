@@ -14,7 +14,8 @@
  * assignee is and the instance's `board` state, guarded the same way, so
  * when two people claim at once exactly one wins (the other gets 409
  * ALREADY_CLAIMED). Unclaimed jobs past their deadline are expired by
- * `expireOpenInstance` (called from the background job).
+ * `expireOpenInstance`, and unfinished occurrences replaced by the chore's
+ * next one by `expireSupersededInstance` (both called from the background job).
  *
  * Callers pass a transaction so their own writes (a Submission, a Review)
  * commit or roll back together with the status change.
@@ -26,6 +27,7 @@ import {
   type TransitionResult,
   applyAction,
   shouldExpireOpen,
+  shouldExpireSuperseded,
   xpFor,
   photoRequired,
 } from "@trevana/domain";
@@ -206,6 +208,51 @@ export async function expireOpenInstance(tx: Tx, instanceId: string, now: Date):
       action: "expire",
       fromStatus: "NEW",
       toStatus: "CANCELED",
+      createdAt: now,
+    },
+  });
+  return true;
+}
+
+/**
+ * Marks an unfinished occurrence missed (EXPIRED) once the chore's next
+ * occurrence has come due, so Today shows one card per chore instead of a
+ * pile. The only writer of EXPIRED. Nobody is notified and nothing earned
+ * changes (nothing was earned yet). Guarded on the status it was read with,
+ * so someone starting or finishing it at the same moment wins. Returns
+ * whether it expired.
+ */
+export async function expireSupersededInstance(
+  tx: Tx,
+  instanceId: string,
+  now: Date,
+): Promise<boolean> {
+  const instance = await tx.choreInstance.findUnique({
+    where: { id: instanceId },
+    select: { id: true, choreId: true, status: true, board: true, occurrenceDate: true },
+  });
+  if (!instance) return false;
+  const newer = await tx.choreInstance.findFirst({
+    where: {
+      choreId: instance.choreId,
+      occurrenceDate: { gt: instance.occurrenceDate },
+      availableAt: { lte: now },
+    },
+    select: { occurrenceDate: true, availableAt: true },
+  });
+  if (!newer || !shouldExpireSuperseded(instance, newer, now)) return false;
+  const updated = await tx.choreInstance.updateMany({
+    where: { id: instance.id, status: instance.status, board: instance.board },
+    data: { status: "EXPIRED" },
+  });
+  if (updated.count === 0) return false;
+  await tx.instanceEvent.create({
+    data: {
+      instanceId: instance.id,
+      actorMembershipId: null,
+      action: "miss",
+      fromStatus: instance.status,
+      toStatus: "EXPIRED",
       createdAt: now,
     },
   });

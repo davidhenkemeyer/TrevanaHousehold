@@ -16,7 +16,7 @@ import {
 import { createS3Storage } from "../lib/storage/s3.js";
 import { sendFocusDigests } from "./focusDigest.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
-import { expireOpenJobs, markLateInstances } from "./lateness.js";
+import { expireOpenJobs, expireSupersededInstances, markLateInstances } from "./lateness.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
 import { planAllFamilies } from "./planning.js";
 import { sendSignupAlerts, sendUsageReport } from "./usage.js";
@@ -65,6 +65,7 @@ try {
     console.log(await planAllFamilies(deps, log));
   } else if (job === "mark-late") {
     console.log({
+      missed: await expireSupersededInstances(deps, log),
       marked: await markLateInstances(deps, log),
       expiredJobs: await expireOpenJobs(deps, log),
     });

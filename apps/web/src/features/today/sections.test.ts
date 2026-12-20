@@ -45,6 +45,7 @@ describe("sectionOf", () => {
     [{ status: "APPROVED" }, "done"],
     [{ status: "REJECTED" }, null],
     [{ status: "CANCELED" }, null],
+    [{ status: "EXPIRED" }, null],
   ])("%o → %s", (overrides, expected) => {
     expect(sectionOf(item(overrides))).toBe(expected);
   });

@@ -136,7 +136,7 @@ Notification  id, userId, type, payload Json, sentAt?, readAt?
 
 ### Chore instance state machine (in `packages/domain`)
 
-Statuses: `NEW, IN_PROGRESS, DEFERRED, PENDING_REVIEW, APPROVED, NEEDS_REWORK, REJECTED, CANCELED`. Final statuses: APPROVED, REJECTED, CANCELED.
+Statuses: `NEW, IN_PROGRESS, DEFERRED, PENDING_REVIEW, APPROVED, NEEDS_REWORK, REJECTED, CANCELED, EXPIRED`. Final statuses: APPROVED, REJECTED, CANCELED, EXPIRED.
 
 "Late" is a **flag** (`isLate`) plus a forced HIGH priority, not separate statuses. The old doc's `Late-Not Started` and `Late-WIP` are the same as `NEW+late` and `IN_PROGRESS+late`.
 
@@ -159,6 +159,7 @@ Statuses: `NEW, IN_PROGRESS, DEFERRED, PENDING_REVIEW, APPROVED, NEEDS_REWORK, R
 - Children can only act on chores assigned to them; parents can act on any chore.
 - Reaching APPROVED releases rewards (see [Rewards & gamification](#rewards--gamification)).
 - Only outstanding chores (NEW, IN_PROGRESS, DEFERRED, NEEDS_REWORK) can become late. A chore awaiting review is never marked late.
+- **Missed chores expire** (December 2026): an outstanding occurrence becomes EXPIRED ("Missed") once the chore's next occurrence is on Today, so a twice-weekly chore left for two weeks shows once, late if it's overdue, instead of four times. Work waiting for review never expires, one-off chores never do (there's no next one), and job-board jobs keep their own rule. It isn't an action anyone takes: the 5-minute late job does it (before marking late), with a `miss` event. Nothing earned is taken away, and a missed day breaks a streak exactly as before.
 
 Implemented in `packages/domain/src/stateMachine.ts` and `lateness.ts`.
 

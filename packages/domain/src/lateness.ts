@@ -44,6 +44,27 @@ export function shouldExpireOpen(
 }
 
 /**
+ * True if an older occurrence should expire because a newer occurrence of the
+ * same chore has come due (is on Today): a twice-weekly chore left for two
+ * weeks shows once, not four times. Only outstanding work expires; something
+ * waiting for review never does. Job-board jobs keep their own rule
+ * (shouldExpireOpen). One-off chores have no newer occurrence, so they never
+ * expire.
+ */
+export function shouldExpireSuperseded(
+  older: { status: ChoreStatus; board: BoardState; occurrenceDate: Date },
+  newer: { occurrenceDate: Date; availableAt: Date },
+  now: Date,
+): boolean {
+  return (
+    older.board !== "OPEN" &&
+    LATE_ELIGIBLE_STATUSES.has(older.status) &&
+    newer.occurrenceDate.getTime() > older.occurrenceDate.getTime() &&
+    newer.availableAt.getTime() <= now.getTime()
+  );
+}
+
+/**
  * The priority to show and sort by. Late chores and chores sent back for
  * rework are always HIGH, whatever their stored priority, per the design doc.
  */

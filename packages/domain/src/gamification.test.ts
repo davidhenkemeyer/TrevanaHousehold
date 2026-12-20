@@ -57,6 +57,10 @@ describe("streaks", () => {
     expect(dayOutcome([inst({ status: "CANCELED", firstSubmittedAt: null })], after)).toBe("NONE");
   });
 
+  it("counts a chore that expired unfinished as missed", () => {
+    expect(dayOutcome([inst({ status: "EXPIRED", firstSubmittedAt: null })], after)).toBe("MISSED");
+  });
+
   it("waits while something can still be handed in", () => {
     expect(dayOutcome([inst({}), inst({ status: "NEW", firstSubmittedAt: null })], before)).toBe(
       "PENDING",

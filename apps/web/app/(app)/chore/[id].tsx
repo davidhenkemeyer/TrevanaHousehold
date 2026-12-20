@@ -40,6 +40,7 @@ const STATUS_LABEL: Record<string, string> = {
   NEEDS_REWORK: "Try again",
   REJECTED: "Not accepted",
   CANCELED: "Canceled",
+  EXPIRED: "Missed",
 };
 
 const ACTION_LABEL: Record<string, string> = {
@@ -52,6 +53,9 @@ const ACTION_LABEL: Record<string, string> = {
   reject: "didn't accept it",
   cancel: "canceled it",
   markLate: "It became late",
+  // System events (no person did them).
+  expire: "Nobody took it from the job board in time",
+  miss: "Missed: the next one came due",
 };
 
 const when = (iso: string) =>

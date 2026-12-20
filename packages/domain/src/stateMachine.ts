@@ -29,6 +29,10 @@
  * Photo proof: when the chore requires a photo, a CHILD can only complete
  * after attaching one, even under AUTO_APPROVE. A parent is trusted without proof.
  *
+ * EXPIRED is not an action: the expiry job sets it (shouldExpireSuperseded in
+ * lateness.ts) when an unfinished occurrence is replaced by the chore's next
+ * one. Like the other final statuses, it allows no actions.
+ *
  * REJECTED vs CANCELED: both are final, but they mean different things.
  * Cancel withdraws the chore itself ("we're not doing this one"). Reject
  * declines submitted work (e.g. a fake photo) and forfeits the reward; it

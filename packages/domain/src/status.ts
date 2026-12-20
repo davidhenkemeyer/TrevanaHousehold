@@ -10,6 +10,11 @@
  *   APPROVED       — accepted; rewards released (final)
  *   NEEDS_REWORK   — sent back with feedback; the kid tries again
  *   REJECTED       — declined; reward forfeited (final)
+ *
+ * EXPIRED (final): missed. It was still undone when the chore's next
+ * occurrence came due, so it left Today for the newer one (see
+ * shouldExpireSuperseded). Set only by the expiry job, never by a person;
+ * nothing earned is ever taken away for it.
  */
 export const CHORE_STATUSES = [
   "NEW",
@@ -20,6 +25,7 @@ export const CHORE_STATUSES = [
   "NEEDS_REWORK",
   "REJECTED",
   "CANCELED",
+  "EXPIRED",
 ] as const;
 export type ChoreStatus = (typeof CHORE_STATUSES)[number];
 
@@ -28,6 +34,7 @@ export const TERMINAL_STATUSES: ReadonlySet<ChoreStatus> = new Set([
   "APPROVED",
   "REJECTED",
   "CANCELED",
+  "EXPIRED",
 ]);
 
 export function isTerminalStatus(status: ChoreStatus): boolean {
@@ -37,6 +44,7 @@ export function isTerminalStatus(status: ChoreStatus): boolean {
 /**
  * Statuses that can become late: the work is still outstanding. PENDING_REVIEW
  * is excluded because the kid finished on time and is waiting on a parent.
+ * The same statuses expire when the next occurrence comes due.
  */
 export const LATE_ELIGIBLE_STATUSES: ReadonlySet<ChoreStatus> = new Set([
   "NEW",

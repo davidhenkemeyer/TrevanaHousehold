@@ -5,11 +5,15 @@
  * instance keeps its status and simply gains `isLate`; its effective priority
  * becomes HIGH. Each instance is flagged once, records a system event in its
  * history, and triggers the "chore is late" notification hook.
+ *
+ * Expiry runs first: an unfinished occurrence whose chore has a newer one on
+ * Today becomes EXPIRED (missed), so a twice-weekly chore left for two weeks
+ * shows once, and the replaced ones aren't flagged late on the way out.
  */
 import { LATE_ELIGIBLE_STATUSES, shouldMarkLate } from "@trevana/domain";
 import type { FastifyBaseLogger } from "fastify";
 import type { Deps } from "../deps.js";
-import { expireOpenInstance } from "../modules/instances/transitions.js";
+import { expireOpenInstance, expireSupersededInstance } from "../modules/instances/transitions.js";
 import { onMarkedLate } from "../modules/notifications/hooks.js";
 
 /** Instances handled per query, so a backlog never becomes one huge transaction. */
@@ -109,5 +113,55 @@ export async function expireOpenJobs(
     if (batch.length < BATCH_SIZE) break;
   }
   if (expired > 0) log.info({ expired }, "Expired unclaimed jobs");
+  return expired;
+}
+
+/**
+ * Missed chores: every unfinished occurrence (NEW, IN_PROGRESS, DEFERRED,
+ * NEEDS_REWORK; never PENDING_REVIEW) whose chore has a newer occurrence
+ * that has come due becomes EXPIRED. Runs before late marking.
+ */
+export async function expireSupersededInstances(
+  deps: Pick<Deps, "db" | "now">,
+  log: Pick<FastifyBaseLogger, "info">,
+): Promise<number> {
+  const now = deps.now();
+  let expired = 0;
+  let after: string | undefined;
+  for (;;) {
+    const batch = await deps.db.choreInstance.findMany({
+      where: {
+        status: { in: [...LATE_ELIGIBLE_STATUSES] },
+        board: { not: "OPEN" },
+        availableAt: { lte: now },
+        ...(after ? { id: { gt: after } } : {}),
+      },
+      orderBy: { id: "asc" },
+      take: BATCH_SIZE,
+      select: { id: true, choreId: true, occurrenceDate: true },
+    });
+    if (batch.length === 0) break;
+    after = batch[batch.length - 1]?.id;
+    // The newest occurrence of each of these chores that is on Today by now.
+    const newest = new Map(
+      (
+        await deps.db.choreInstance.groupBy({
+          by: ["choreId"],
+          where: {
+            choreId: { in: [...new Set(batch.map((i) => i.choreId))] },
+            availableAt: { lte: now },
+          },
+          _max: { occurrenceDate: true },
+        })
+      ).map((g) => [g.choreId, g._max.occurrenceDate]),
+    );
+    for (const i of batch) {
+      const latest = newest.get(i.choreId);
+      if (!latest || latest.getTime() <= i.occurrenceDate.getTime()) continue;
+      if (await deps.db.$transaction((tx) => expireSupersededInstance(tx, i.id, now))) expired++;
+    }
+    if (batch.length < BATCH_SIZE) break;
+  }
+  if (expired > 0) log.info({ expired }, "Expired missed chores");
   return expired;
 }

@@ -304,6 +304,8 @@ enum ChoreStatus {
   NEEDS_REWORK
   REJECTED
   CANCELED
+  /// Missed: still undone when the chore's next occurrence came due (set only by the expiry job).
+  EXPIRED
 }
 
 /// Kids' age groups (see packages/domain/src/starterChores.ts).

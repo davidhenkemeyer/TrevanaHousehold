@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type Session, minutes, useTestApp } from "../test/harness.js";
 import { testDatabaseUrl } from "../test/testDatabase.js";
 import { JOBS, startJobs } from "./index.js";
-import { markLateInstances } from "./lateness.js";
+import { expireSupersededInstances, markLateInstances } from "./lateness.js";
 import { planAllFamilies } from "./planning.js";
 
 const quiet = { info() {}, warn() {}, error() {} };
@@ -84,6 +84,113 @@ describe("background jobs", () => {
         { session: kid, body: {} },
       );
       expect(res.statusCode).toBe(201);
+    });
+  });
+
+  describe("missed chores expire", () => {
+    const list = async (session: Session, familyId: string) =>
+      (
+        await t.request("GET", `/v1/families/${familyId}/instances?from=2026-11-01&to=2026-12-31`, {
+          session,
+        })
+      ).json<InstanceList>().items;
+
+    it("shows a twice-weekly chore left for two weeks once, not five times", async () => {
+      const { mom, familyId, billy } = await setup();
+      await t.createChore(mom, familyId, {
+        name: "Empty the dishwasher",
+        assignMode: "FIXED",
+        eligibleMembershipIds: [billy.id],
+        recurrence: { freq: "WEEKLY", byWeekday: [2, 5], startDate: "2026-11-10" },
+      });
+      // Planning runs every hour, so each week's occurrences exist when they come due.
+      advance(minutes(7 * 24 * 60));
+      await planAllFamilies(deps(), quiet);
+      advance(minutes(7 * 24 * 60)); // Tuesday two weeks later, 12:00 UTC
+      await planAllFamilies(deps(), quiet);
+      expect(await expireSupersededInstances(deps(), quiet)).toBeGreaterThanOrEqual(4);
+      expect(await expireSupersededInstances(deps(), quiet)).toBe(0); // never twice
+
+      const session = await t.refresh(mom);
+      const agenda = (await t.agenda(session, familyId)).items;
+      const dishwasher = agenda.filter((i) => i.choreName === "Empty the dishwasher");
+      expect(dishwasher).toHaveLength(1);
+      expect(dishwasher[0]).toMatchObject({ occurrenceDate: "2026-11-24", status: "NEW" });
+
+      const missed = (await list(session, familyId)).filter(
+        (i) => i.choreName === "Empty the dishwasher" && i.status === "EXPIRED",
+      );
+      expect(missed.map((i) => i.occurrenceDate)).toEqual([
+        "2026-11-10",
+        "2026-11-13",
+        "2026-11-17",
+        "2026-11-20",
+      ]);
+      const detail = (
+        await t.request("GET", `/v1/families/${familyId}/instances/${missed[0]?.id}`, { session })
+      ).json<InstanceDetail>();
+      expect(detail.availableActions).toEqual([]);
+      expect(detail.events.at(-1)).toMatchObject({
+        action: "miss",
+        fromStatus: "NEW",
+        toStatus: "EXPIRED",
+        actor: null,
+      });
+    });
+
+    it("waits until the next occurrence is on Today", async () => {
+      const { mom, familyId } = await setup(); // daily; tomorrow's opens at 06:00 UTC
+      advance(minutes(17 * 60)); // 05:00 UTC tomorrow
+      expect(await expireSupersededInstances(deps(), quiet)).toBe(0);
+      advance(minutes(60));
+      expect(await expireSupersededInstances(deps(), quiet)).toBe(1);
+      const session = await t.refresh(mom);
+      expect((await t.agenda(session, familyId)).items).toHaveLength(1);
+    });
+
+    it("never expires work waiting for review, or a one-off chore", async () => {
+      const { mom, familyId, billy, billySession } = await setup();
+      await t.createChore(mom, familyId, {
+        name: "Clean out the garage",
+        assignMode: "FIXED",
+        eligibleMembershipIds: [billy.id],
+        recurrence: { freq: "ONCE", startDate: "2026-11-10" },
+      });
+      const daily = (await t.agenda(mom, familyId)).items.find(
+        (i) => i.choreName !== "Clean out the garage",
+      ) as Instance;
+      await t.request("POST", `/v1/families/${familyId}/instances/${daily.id}/submissions`, {
+        session: billySession,
+        body: {},
+      });
+      advance(minutes(3 * 24 * 60));
+      await planAllFamilies(deps(), quiet);
+      await expireSupersededInstances(deps(), quiet);
+
+      const session = await t.refresh(mom);
+      const items = await list(session, familyId);
+      expect(items.find((i) => i.id === daily.id)?.status).toBe("PENDING_REVIEW");
+      expect(items.find((i) => i.choreName === "Clean out the garage")?.status).toBe("NEW");
+    });
+
+    it("expires a chore that was started or sent back, and doesn't flag it late on the way out", async () => {
+      const { familyId, billySession } = await setup();
+      const chore = await today(billySession, familyId);
+      await t.request("POST", `/v1/families/${familyId}/instances/${chore.id}/actions`, {
+        session: billySession,
+        body: { action: "start" },
+      });
+      advance(minutes(24 * 60));
+      await planAllFamilies(deps(), quiet);
+      expect(await expireSupersededInstances(deps(), quiet)).toBe(1);
+      expect(await markLateInstances(deps(), quiet)).toBe(0); // today's isn't due yet
+      const kid = await t.refresh(billySession);
+      const res = await t.request(
+        "POST",
+        `/v1/families/${familyId}/instances/${chore.id}/submissions`,
+        { session: kid, body: {} },
+      );
+      expect(res.statusCode).toBe(409); // final: the newer one is the one to do
     });
   });
 

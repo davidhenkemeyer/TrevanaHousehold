@@ -15,7 +15,7 @@ import type { AppConfig } from "../config.js";
 import type { Deps } from "../deps.js";
 import { reportError } from "../lib/errorTracking.js";
 import { deleteExpiredLinks } from "../modules/auth/links.js";
-import { expireOpenJobs, markLateInstances } from "./lateness.js";
+import { expireOpenJobs, expireSupersededInstances, markLateInstances } from "./lateness.js";
 import { sendFocusDigests } from "./focusDigest.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
 import { cleanUpPhotos } from "./photoCleanup.js";
@@ -99,6 +99,7 @@ export async function startJobs(
     await planAllFamilies(deps, log);
   });
   await work(JOBS.markLate.name, async () => {
+    await expireSupersededInstances(deps, log);
     await markLateInstances(deps, log);
     await expireOpenJobs(deps, log);
   });
