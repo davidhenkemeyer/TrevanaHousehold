@@ -78,5 +78,7 @@ export const serverFeaturesSchema = z.object({
   coach: z.boolean(),
   /** Trevana Focus's plans are for sale (its Stripe prices are set). */
   focusPayments: z.boolean(),
+  /** Trevana Focus can be connected to Claude (its MCP connector; needs a public https API). */
+  connector: z.boolean(),
 });
 export type ServerFeatures = z.infer<typeof serverFeaturesSchema>;

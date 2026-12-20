@@ -21,7 +21,7 @@ export const LEGAL_DETAILS = {
   /** Where photos are stored. */
   photoStorage: "Amazon Web Services (Amazon S3, in the United States)",
   email: "hello@trevana.app",
-  effective: "December 19, 2026",
+  effective: "December 20, 2026",
 } as const;
 
 export interface LegalSection {
@@ -57,6 +57,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         "Trevana Team: your workspace and teams, invitations, tasks, comments, sprints, and the time you log; and, if you or a manager enter it, the dates you're away (only the dates, never a reason).",
         "Trevana Focus: your goals and the steps you plan, and what you log against them. Depending on your goals this can include health information, such as your weight or workouts, and spending amounts. If you plan with the coach: your conversations with it, and the facts it keeps about you to plan every goal (such as your equipment, schedule, food preferences, or health details you mention).",
         "Your settings: notification choices, the time of your daily email, and, if you turn texts on, your phone number and the wording you agreed to.",
+        "If you connect Trevana Focus to Claude: which app you connected, when, and when it last used the connection.",
         "Messages you send us, such as feedback from the app, along with your browser's name and version so we can reproduce problems.",
       ],
       after: [
@@ -81,7 +82,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       bullets: [
         "Your family: the members of a family see its chores, photos, progress, and rewards. Parents manage kid profiles and review their work.",
         "Your workspace: members of a Trevana Team workspace see its tasks and comments. The time you log is visible only to you, except each task's total.",
-        "Trevana Focus is private to you.",
+        "Trevana Focus is private to you, unless you connect it to your own Claude (Me > Use Focus in Claude). Then Claude can read and change your Focus goals, steps, entries, and progress, and what it reads goes to Anthropic under your own agreement with them, not ours. It never sees the facts Focus's coach keeps about you. You can disconnect it at any time in Me.",
         "Nobody outside your family or workspace, except the service providers below and as the law requires.",
       ],
     },
@@ -242,6 +243,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       paragraphs: [
         "Trevana Focus helps you plan and track your own goals. It isn't medical, nutritional, fitness, or financial advice. Talk to a doctor before starting a new diet or exercise plan, and to a qualified adviser about money. Use your own judgment, and stop anything that doesn't feel right.",
         "The coach is an AI. Its suggestions can be wrong or not right for you, even though we check them against safety limits. You decide what to start, and you can change or stop any goal or plan at any time.",
+        "If you connect Trevana Focus to Claude, Claude is Anthropic's service, not ours, and what it says is covered by your agreement with them. Goals it starts in Focus still go through Focus's safety limits, and you're responsible for what you ask it to do with your account.",
       ],
     },
     {

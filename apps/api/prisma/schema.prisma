@@ -61,6 +61,8 @@ model User {
   focusAiUsage      FocusAiUsage[]
   focusSubscription FocusSubscription?
   focusGifts        FocusGiftRedemption[]
+  /// AI apps (Claude) connected to this account (modules/oauth).
+  oauthGrants       OAuthGrant[]
 
   @@index([phone])
 }
@@ -264,6 +266,77 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// An AI app that registered itself to connect to Trevana (OAuth dynamic client registration,
+/// modules/oauth). Public clients only: no secret. Redirects must be on MCP_REDIRECT_URIS (Claude).
+model OAuthClient {
+  /// The public client_id.
+  id           String   @id @default(uuid(7)) @db.Uuid
+  /// The name it gave itself (shown with its redirect host on the consent screen).
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+
+  grants OAuthGrant[]
+}
+
+/// One person's connection of one client to one app (for now, Focus's MCP connector).
+/// Revoking it (Me > Connected apps) cuts off its tokens at once.
+model OAuthGrant {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @db.Uuid
+  clientId   String    @db.Uuid
+  /// The app it connects to ("focus").
+  app        String
+  scope      String
+  createdAt  DateTime  @default(now())
+  /// Touched at most once a minute when its tokens are used.
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client        OAuthClient         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  codes         OAuthCode[]
+  refreshTokens OAuthRefreshToken[]
+
+  @@index([userId])
+  @@index([clientId])
+}
+
+/// A single-use authorization code (5 minutes), bound to its redirect and PKCE challenge.
+model OAuthCode {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  grantId       String    @db.Uuid
+  /// SHA-256 of the code; the code itself is never stored.
+  codeHash      String    @unique
+  redirectUri   String
+  /// S256 PKCE challenge (base64url SHA-256 of the verifier).
+  codeChallenge String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
+  @@index([expiresAt])
+}
+
+/// A connector's rotating, single-use refresh token (like RefreshToken, but for a grant).
+model OAuthRefreshToken {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  grantId      String    @db.Uuid
+  /// SHA-256 of the token; the token itself is never stored.
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  createdAt    DateTime  @default(now())
+
+  grant OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+
+  @@index([grantId])
 }
 
 /// A one-time code that signs a kid's own phone in to their profile, so a

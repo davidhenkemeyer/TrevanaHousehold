@@ -24,6 +24,16 @@
 	handle /health* {
 		reverse_proxy api:3000
 	}
+	# Connecting Trevana Focus to Claude: its MCP endpoint and the OAuth sign-in.
+	handle /mcp/* {
+		reverse_proxy api:3000
+	}
+	handle /oauth/* {
+		reverse_proxy api:3000
+	}
+	handle /.well-known/oauth-* {
+		reverse_proxy api:3000
+	}
 
 	handle {
 		root * /srv

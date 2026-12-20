@@ -15,6 +15,7 @@ import type { AppConfig } from "../config.js";
 import type { Deps } from "../deps.js";
 import { reportError } from "../lib/errorTracking.js";
 import { deleteExpiredLinks } from "../modules/auth/links.js";
+import { cleanUpOAuth } from "../modules/oauth/service.js";
 import { expireOpenJobs, expireSupersededInstances, markLateInstances } from "./lateness.js";
 import { sendFocusDigests } from "./focusDigest.js";
 import { sendDigests, sendInstantNotifications } from "./notifications.js";
@@ -107,6 +108,8 @@ export async function startJobs(
     await cleanUpPhotos(deps, log);
     const links = await deleteExpiredLinks(deps);
     if (links > 0) log.info({ links }, "Deleted expired message links");
+    const oauth = await cleanUpOAuth(deps);
+    if (oauth > 0) log.info({ oauth }, "Deleted expired connector codes, tokens and registrations");
     if (options.demo) {
       await options.demo.reset();
       log.info("Rebuilt the demo family");

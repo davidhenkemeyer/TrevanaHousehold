@@ -110,6 +110,8 @@
   - Rows become responses only through `modules/focus/views.ts`.
   - The daily email (`jobs/focusDigest.ts`, every 15 minutes) goes to confirmed addresses with the email on and an active goal, at the person's time; its link opens Focus (`createLink(..., { app: "focus" })`) and it carries its own one-click unsubscribe (`focusUnsubscribeToken`, `POST /v1/focus/unsubscribe`). `FOCUS_APP_URL` defaults to `focus.` plus APP_URL's host (`:8083` on localhost).
   - **The AI coach** (stage 2, `modules/focus/coach`): the model is reached only through `Deps.ai` (`lib/ai`: Claude Opus 5.5 via `@anthropic-ai/sdk`, structured output from `coachTurnSchema`, the instructions and the person's context cached; `t.ai` scripted fake in tests, so CI never calls it). Every answer is checked (`coachTurnSchema`, then `checkProposals` in `focus-domain/src/coach.ts`): a failure gets one retry with the problems, a second keeps the reply without the proposal. A proposal becomes a goal only through `createGoal` (`POST .../start`). Facts the coach learns (`FocusProfileFact`) are kept even from a rejected answer, deletable in Me; `noWeightTargets` (a history of disordered eating) rules out weight goals. Every call is logged in `FocusAiUsage` (tokens and cost, never text); message text and facts never go to logs or Sentry. Fair use: `COACH_MESSAGES_PER_DAY`, and each plan's monthly allowance in dollars (`COACH_MONTHLY_ALLOWANCE_MICROS` in `focus-domain/src/plans.ts`, summed from `FocusAiUsage` per calendar month in the person's time zone, checked before every turn); no plan, no coach. Without `ANTHROPIC_API_KEY`, `/v1/features` says `coach: false` and the app hides it. The eval set (`coach/eval`, `pnpm --filter @trevana/api eval:coach`) calls the real model and costs money: never in CI.
+  - **Use Focus in Claude** (a custom connector: the person's own Claude, on their own plan): `POST /mcp/focus` (`modules/focus/mcp`, `@modelcontextprotocol/server`, stateless). Tools only call Focus's services as the token's person, so every rule and plan limit applies; `create_goal` goes through `checkPlannedGoal` first (with the person's facts: no weight target when ruled out), and coach facts are never returned. Tool descriptions say what a tool does, never instruct the model; every tool has a title and a read-only or destructive hint.
+  - **OAuth for connectors** (`modules/oauth`, shared, imports no app module; each app's "can connect" check is passed in): the only writer of `OAuthClient`, `OAuthGrant`, `OAuthCode`, `OAuthRefreshToken`. Dynamic registration of public clients only, redirects only on `MCP_REDIRECT_URIS` (Claude's callbacks) or loopback; S256 PKCE; codes 5 minutes, single use; refresh tokens hashed and rotating (reuse revokes the grant, 30-second retry grace); access tokens signed with their own derived key, issuer `API_URL`, audience the MCP URL, and checked against the grant on every request, so Disconnect (Me) cuts them off at once. The consent screen is Focus's `app/authorize.tsx`; `/.well-known/oauth-*`, `/oauth/*` and `/mcp/*` are at the API's root (and passed through by the self-host Caddyfile).
   - Theme `themeFor("focus")` (light; Zen Violet and Calming Teal). Tests: `modules/focus/focus.test.ts`, `modules/focus/coach/coach.test.ts`; e2e: `pnpm --filter @trevana/focus-web e2e`.
 - Inside a Prisma transaction, run queries one at a time (no `Promise.all` on `tx`): a transaction has one connection. Prisma 7 itself still triggers a `pg` "client.query() while executing" deprecation warning internally; it's harmless on pg 8.
 
@@ -122,7 +124,7 @@ apps/team-web       Trevana Team's web app (team.trevana.app): app/ (auth) sign-
 packages/ui         shared app kit: components (+ Landing.tsx, the landing page), HTTP client, session manager
                     (source, bundled by each app)
 packages/team-domain, packages/team-contracts   Team's rules and API schemas
-apps/focus-web      Trevana Focus's web app (focus.trevana.app): app/ (auth) sign-in, sign-up; unsubscribe;
+apps/focus-web      Trevana Focus's web app (focus.trevana.app): app/ (auth) sign-in, sign-up; unsubscribe; authorize (connect Claude);
                     (app) welcome (18+), goal/new, goal/[id], goal/coach/[threadId], plan; (tabs) Today, Goals, Me
 packages/focus-domain, packages/focus-contracts Focus's rules and API schemas
 apps/web            the web app (Expo Router + react-native-web, static build)
@@ -160,7 +162,7 @@ apps/api            Fastify API + background jobs
                     rewards (ledger, payouts, catalog, redemptions, job board listing),
                     progress (XP, levels, streaks, badges, family goal), feedback, usage (owner's numbers),
                     notifications (notify, inbox, settings, push subscriptions, unsubscribe;
-                    hooks.ts maps events)
+                    hooks.ts maps events), oauth (connecting Claude: registration, consent, tokens)
   src/lib/storage/  PhotoStorage interface + S3 adapter (s3.test.ts runs against local storage)
   src/lib/email/    EmailSender interface + Resend adapter + in-memory outbox
   src/lib/push/     PushSender interface + Web Push adapter (webpush.ts)

@@ -1,7 +1,7 @@
 /**
  * Me: the daily email (on or off, and when), the time zone, what the coach
- * knows about you (each fact deletable), the plan, the password, and
- * signing out.
+ * knows about you (each fact deletable), connecting Claude (and the apps
+ * connected), the plan, the password, and signing out.
  */
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FACT_KIND_LABELS, FACT_KINDS } from "@trevana/focus-domain";
@@ -17,8 +17,11 @@ import {
   ToggleRow,
   errorMessage,
 } from "@trevana/ui";
+import { apiBaseUrl } from "@trevana/ui/client";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
+import { CONNECT_STEPS, connectionLine, connectorUrl } from "../../../src/features/connect";
 import { browserZone } from "../../../src/features/dates";
 import { planSummary } from "../../../src/features/plan";
 import {
@@ -95,6 +98,7 @@ export default function MeScreen() {
         </Section>
       )}
       {p && <CoachFacts />}
+      {p && <ConnectClaude timeZone={p.timeZone} />}
       {p && (
         <Section title="Your plan">
           <AppText variant="bodyStrong">{planSummary(p.plan).title}</AppText>
@@ -172,6 +176,65 @@ function CoachFacts() {
           </View>
         );
       })}
+    </Section>
+  );
+}
+
+/**
+ * Connecting Claude (the person's own, through Settings > Connectors there):
+ * the address to paste, and the apps already connected, each removable.
+ */
+function ConnectClaude({ timeZone }: { timeZone: string }) {
+  const api = useApi();
+  const { connector } = useServerFeatures();
+  const [copied, setCopied] = useState(false);
+  const connections = useQuery({
+    queryKey: ["connections"],
+    queryFn: () => api.connections(),
+    enabled: connector,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.disconnect(id),
+    onSuccess: () => connections.refetch(),
+  });
+  if (!connector) return null;
+  const url = connectorUrl(apiBaseUrl());
+  const copy = () =>
+    void globalThis.navigator?.clipboard?.writeText(url).then(() => setCopied(true));
+  const list = connections.data?.connections ?? [];
+  return (
+    <Section
+      title="Use Focus in Claude"
+      hint="Connect Trevana Focus to your own Claude, so you can ask about your goals, check in, and plan new ones there."
+    >
+      <AppText variant="bodyStrong" selectable>
+        {url}
+      </AppText>
+      <Button title={copied ? "Copied" : "Copy the address"} variant="secondary" onPress={copy} />
+      {CONNECT_STEPS.map((step, i) => (
+        <AppText key={step} color={colors.textMuted}>
+          {i + 1}. {step}
+        </AppText>
+      ))}
+      <ErrorText message={errorMessage(connections.error ?? remove.error)} />
+      {list.map((c) => (
+        <View key={c.id} style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AppText variant="bodyStrong">
+              {c.clientName} ({c.redirectHost})
+            </AppText>
+            <AppText variant="caption" color={colors.textMuted}>
+              {connectionLine(c.createdAt, c.lastUsedAt, new Date(), timeZone)}
+            </AppText>
+          </View>
+          <Button
+            title="Disconnect"
+            variant="ghost"
+            loading={remove.isPending && remove.variables === c.id}
+            onPress={() => remove.mutate(c.id)}
+          />
+        </View>
+      ))}
     </Section>
   );
 }

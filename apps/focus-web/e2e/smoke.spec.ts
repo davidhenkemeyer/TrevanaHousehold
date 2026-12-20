@@ -80,3 +80,52 @@ test("someone starts a workout goal and does today's workout", async ({ page }) 
   await expect(text(page, /1 of \d this week/)).toBeVisible();
   await shot(page, "06-goals");
 });
+
+test("someone connects Focus to Claude from the consent screen", async ({ page, request }) => {
+  const email = `e2e-connect-${Date.now()}@example.com`;
+  const api = "http://localhost:3000";
+
+  // An account that has started Focus.
+  const signup = await request.post(`${api}/v1/auth/signup`, {
+    data: { email, password: "correct horse battery", displayName: "Riley" },
+  });
+  const { tokens } = (await signup.json()) as { tokens: { accessToken: string } };
+  await request.patch(`${api}/v1/focus/profile`, {
+    headers: { authorization: `Bearer ${tokens.accessToken}` },
+    data: { timeZone: "America/Chicago", ageConfirmed: true },
+  });
+
+  // Claude registers itself (here a loopback client, like Claude Code) and starts connecting.
+  const callback = "http://127.0.0.1:9/callback";
+  const registered = await request.post(`${api}/oauth/register`, {
+    data: { client_name: "Claude", redirect_uris: [callback] },
+  });
+  const { client_id } = (await registered.json()) as { client_id: string };
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id,
+    redirect_uri: callback,
+    code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    code_challenge_method: "S256",
+    state: "e2e",
+  });
+
+  // Signed out, the consent screen asks to sign in, then comes back.
+  await page.goto(`${api}/oauth/authorize?${query}`);
+  await expect(text(page, "Sign in with your Trevana account to continue.")).toBeVisible();
+  await button(page, "Sign in").click();
+  await field(page, "Email").fill(email);
+  await field(page, "Password").fill("correct horse battery");
+  await button(page, "Sign in").click();
+
+  await expect(text(page, "Connect Claude to Trevana Focus?")).toBeVisible();
+  await expect(text(page, /Claude \(127\.0\.0\.1:9\)/)).toBeVisible();
+  await shot(page, "07-connect-claude");
+
+  // Allowing sends the browser back to Claude with a code.
+  const back = page.waitForRequest((r) => r.url().startsWith(callback));
+  await button(page, "Allow").click();
+  const url = new URL((await back).url());
+  expect(url.searchParams.get("code")).toBeTruthy();
+  expect(url.searchParams.get("state")).toBe("e2e");
+});

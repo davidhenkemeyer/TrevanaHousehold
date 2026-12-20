@@ -6,6 +6,11 @@
 import type {
   AuthResponse,
   ChangePasswordBody,
+  ConnectionList,
+  ConsentBody,
+  ConsentInfo,
+  ConsentRequest,
+  ConsentResponse,
   LoginBody,
   MeResponse,
   PasswordStatus,
@@ -150,6 +155,17 @@ export function createApi(http: HttpClient) {
     refreshPlan: () => http.request<FocusPlanDto>("POST", f("/billing/refresh"), {}),
     redeemGift: (code: string) =>
       http.request<FocusPlanDto>("POST", f("/billing/redeem"), { code }),
+
+    // Connecting Claude (the consent screen and Me > Connected apps)
+    consentInfo: (request: ConsentRequest) =>
+      http.request<ConsentInfo>(
+        "GET",
+        `/v1/oauth/consent?${new URLSearchParams(request as Record<string, string>)}`,
+      ),
+    decideConsent: (body: ConsentBody) =>
+      http.request<ConsentResponse>("POST", "/v1/oauth/consent", body),
+    connections: () => http.request<ConnectionList>("GET", "/v1/oauth/connections?app=focus"),
+    disconnect: (id: string) => http.request<void>("DELETE", `/v1/oauth/connections/${id}`),
   };
 }
 

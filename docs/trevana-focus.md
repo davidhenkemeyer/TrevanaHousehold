@@ -272,6 +272,7 @@ Why these prices:
 7. **Streaks:** both an overall streak and one per goal.
 8. **Example goals:** the 6 above.
 9. **Adults only (18+) at launch.**
+10. **Use Focus in Claude (December 20, 2026):** people can connect Focus to their own Claude as a custom connector (an MCP server), so their Claude plan pays for the conversation. Claude only (redirects allowlisted), on every plan, read and write. Anthropic doesn't allow apps to sign in with someone's Claude subscription, so this is the permitted way round.
 
 ## Progress
 
@@ -327,6 +328,15 @@ Why these prices:
 - **The web app:** the plan page (`/plan`: plans, Monthly/Yearly, Choose or Switch, Manage billing, a gift code), linked from Goals, Me, the coach's allowance messages, and paused goals.
 - **Usage:** the daily usage email counts paying people per tier and people on gifts.
 - **Terms and privacy:** Focus's prices, renewal, switching, and the pause.
+
+### Use Focus in Claude, as built (December 2026)
+
+- **The connector:** `https://api.trevana.app/mcp/focus`, pasted into Claude (Settings > Connectors > Add custom connector). Stateless Streamable HTTP (`modules/focus/mcp`, `@modelcontextprotocol/server`), serving both the 2025-era protocol Claude speaks today and 2026-07-28.
+- **Tools** (each calls the same services as the app, as the person, so every rule and plan limit applies): `get_today`, `list_goals`, `get_goal`, `list_goal_templates`, `check_in`, `undo_check_in`, `log_entry`, `delete_entry`, `create_goal`, `change_goal_status`. Each has a title and a read-only or destructive hint.
+- **Safety:** `create_goal` goes through `checkPlannedGoal` (`focus-domain/src/coach.ts`, the coach's own checks without the advice): one key step, sensible steps, a start within 30 days, and no weight target when the coach's facts rule it out. The facts themselves are never returned.
+- **Sign-in** (`modules/oauth`, shared, knowing nothing about Focus beyond a "can connect" check passed in): OAuth 2.1 with dynamic client registration (public clients, S256 PKCE), redirects only to Claude's callbacks (`MCP_REDIRECT_URIS`) or loopback (Claude Code). The consent screen is the Focus app's `/authorize` (sign-in comes back to it). Codes last 5 minutes and work once; refresh tokens rotate (60 days); access tokens last an hour and have their own key, issuer and audience, so they never work on `/v1` (or app tokens on `/mcp`).
+- **Me > Use Focus in Claude:** the address to copy, three steps, and each connection (when connected, when last used) with Disconnect, which cuts it off at once.
+- **Privacy and terms:** what a connected Claude can see and do, that it goes to Anthropic under the person's own agreement, and what we keep (the connection and its last use).
 
 ### Left for later stages
 

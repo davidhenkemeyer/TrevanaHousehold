@@ -59,6 +59,9 @@ import { textRoutes, textWebhookRoutes } from "./modules/texts/routes.js";
 import { focusPublicRoutes, focusRoutes } from "./modules/focus/routes.js";
 import { focusBillingWebhookRoutes } from "./modules/focus/billing/routes.js";
 import { teamPublicRoutes, teamRoutes } from "./modules/team/routes.js";
+import { oauthPublicRoutes, oauthRoutes } from "./modules/oauth/routes.js";
+import { focusCanConnect } from "./modules/focus/mcp/connect.js";
+import { focusMcpRoutes } from "./modules/focus/mcp/routes.js";
 
 export interface BuildAppOptions {
   config: AppConfig;
@@ -162,6 +165,8 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     payments: deps.billing.configured,
     coach: deps.ai.available,
     focusPayments: deps.focusBilling.configured,
+    // Claude reaches the connector from the internet: it needs a public https address.
+    connector: config.apiUrl.startsWith("https://") || config.devTools,
   }));
 
   // Readiness: also checks the database.
@@ -173,6 +178,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       return { status: "ok" as const };
     },
   );
+
+  // Connecting AI apps (Claude): OAuth metadata, registration, authorize and
+  // token at the root, and Focus's MCP endpoint (POST /mcp/focus).
+  await app.register(oauthPublicRoutes, { deps });
+  await app.register(focusMcpRoutes, { deps });
 
   await app.register(
     async (v1) => {
@@ -203,6 +213,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       await v1.register(focusRoutes, { deps, prefix: "/focus" });
       await v1.register(focusPublicRoutes, { deps, prefix: "/focus" });
       await v1.register(focusBillingWebhookRoutes, { deps, prefix: "/focus" });
+      // The consent screen and connected apps (each app's own "can connect" check).
+      await v1.register(oauthRoutes, {
+        deps,
+        checks: { focus: focusCanConnect(deps) },
+        prefix: "/oauth",
+      });
       // Development only: read emails the outbox kept instead of sending.
       if (config.devTools && isOutbox(deps.email)) {
         await v1.register(devRoutes, {

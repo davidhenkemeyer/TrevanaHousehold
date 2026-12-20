@@ -165,6 +165,14 @@ The coach needs an Anthropic API key; without one, Focus works with its examples
 3. Before turning it on for people, run the eval once with that key locally: `pnpm --filter @trevana/api eval:coach` (it costs about a few dollars and prints the total).
 4. Watch the cost: the daily usage email shows the coach's calls and cost, and `stats` shows it per window.
 
+### Use Focus in Claude (nothing to set)
+
+The connector works once the API is on https: there are no keys. `MCP_REDIRECT_URIS` (optional) lists where Claude may be sent back after someone allows it; the default is Claude's two callbacks.
+
+- **Locally:** `npx @modelcontextprotocol/inspector`, then connect to `http://localhost:3000/mcp/focus` and follow its OAuth flow (it's a loopback client, so it's allowed).
+- **In production:** in Claude, Settings > Connectors > Add custom connector, name it Trevana Focus, URL `https://api.trevana.app/mcp/focus`; sign in and allow, then ask "What's on my Focus today?"
+- Claude's servers call `/oauth/register`, `/oauth/token` and `/mcp/focus` from Anthropic's addresses; don't put an IP allowlist or a buffering proxy in front of them.
+
 ## 12. Errors and uptime
 
 - **Sentry** (optional): create a Node project and set `SENTRY_DSN` on the API. It reports unexpected server errors and failed jobs, with the route pattern only (no URLs, request bodies, or personal data).

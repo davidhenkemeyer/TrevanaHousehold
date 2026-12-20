@@ -108,8 +108,11 @@ export interface Recommendation {
 export const MAX_RECOMMENDATION_TEXT = 400;
 export const MAX_KEY_ACTIONS = 3;
 
-/** A goal the coach proposes, with its plan, ready to start. */
-export interface ProposedGoal {
+/**
+ * A goal with its plan steps, as an AI suggests it: the coach in the app, or
+ * the person's own Claude through the Focus connector.
+ */
+export interface PlannedGoal {
   title: string;
   shape: GoalShape;
   unit: GoalUnit;
@@ -118,6 +121,10 @@ export interface ProposedGoal {
   startDate: PlainDate;
   endDate: PlainDate | null;
   steps: TemplatePlanItem[];
+}
+
+/** A goal the coach proposes, with its plan, ready to start. */
+export interface ProposedGoal extends PlannedGoal {
   recommendation: Recommendation;
 }
 
@@ -130,11 +137,13 @@ export const MAX_START_DAYS_AHEAD = 30;
 const COUNTABLE_SHAPES: ReadonlySet<GoalShape> = new Set(["TIMES_PER_WEEK", "DAILY", "COUNT_UP"]);
 
 /**
- * Everything wrong with a proposed goal, as plain sentences the coach can be
- * told to fix. Empty when it's fine to show.
+ * Everything wrong with a goal an AI suggests, as plain sentences it can be
+ * told to fix: the goal rules, a start from today to 30 days ahead, no weight
+ * target when the person's facts rule it out, one key step, and steps that
+ * log only what makes sense. Empty when it's fine to start.
  */
-export function checkProposal(
-  goal: ProposedGoal,
+export function checkPlannedGoal(
+  goal: PlannedGoal,
   facts: readonly Pick<ProfileFact, "noWeightTargets">[],
   today: PlainDate,
 ): string[] {
@@ -186,7 +195,29 @@ export function checkProposal(
       );
     }
   });
+  return problems;
+}
 
+/** A planned goal's steps as plan items starting on `startDate`. */
+export function plannedGoalItems(goal: Pick<PlannedGoal, "steps">, startDate: PlainDate) {
+  return goal.steps.map((step) => ({
+    title: step.title,
+    recurrence: templateRule(step, startDate),
+    isKey: step.isKey,
+    countsToward: step.countsToward,
+  }));
+}
+
+/**
+ * Everything wrong with a proposed goal, as plain sentences the coach can be
+ * told to fix. Empty when it's fine to show.
+ */
+export function checkProposal(
+  goal: ProposedGoal,
+  facts: readonly Pick<ProfileFact, "noWeightTargets">[],
+  today: PlainDate,
+): string[] {
+  const problems = checkPlannedGoal(goal, facts, today);
   const rec = goal.recommendation;
   if (!rec.approach.trim() || !rec.why.trim()) {
     problems.push("recommendation: give the approach and why it fits.");

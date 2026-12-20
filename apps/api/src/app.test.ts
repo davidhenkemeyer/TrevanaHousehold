@@ -178,6 +178,7 @@ describe("what the server can do", () => {
       payments: true,
       coach: true,
       focusPayments: true,
+      connector: true,
     });
   });
 });

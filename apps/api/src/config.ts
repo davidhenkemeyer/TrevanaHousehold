@@ -105,6 +105,12 @@ const envSchema = z.object({
   // Trevana Focus's AI coach (Claude, through the Anthropic API). Optional;
   // unset hides the coach, and Focus works with its examples and forms.
   ANTHROPIC_API_KEY: z.string().optional(),
+  // Where AI apps that connect to Focus (its MCP connector, modules/oauth) may
+  // send people back after they allow it: comma-separated exact https URLs.
+  // Loopback (http://localhost or 127.0.0.1, any port: Claude Code) is always allowed.
+  MCP_REDIRECT_URIS: z
+    .string()
+    .default("https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"),
   // Error tracking (Sentry). Optional; unset sends nothing anywhere.
   SENTRY_DSN: z.url().optional(),
 });
@@ -184,6 +190,8 @@ export interface AppConfig {
   ntfy?: { url: string; token?: string };
   /** The AI model's key; unset means Focus's coach isn't available. */
   ai?: { anthropicApiKey: string };
+  /** Where connected AI apps (Claude) may be sent back after consent (besides loopback). */
+  oauthRedirectUris: string[];
   /** Sentry DSN; unset means errors are only logged. */
   sentryDsn?: string;
   /** "production" or "development" (for error reports). */
@@ -425,6 +433,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       },
     }),
     ...(e.ANTHROPIC_API_KEY && { ai: { anthropicApiKey: e.ANTHROPIC_API_KEY } }),
+    oauthRedirectUris: e.MCP_REDIRECT_URIS.split(",")
+      .map((uri) => uri.trim())
+      .filter(Boolean),
     ...(e.SENTRY_DSN && { sentryDsn: e.SENTRY_DSN }),
     environment: e.NODE_ENV,
     selfHosted: e.SELF_HOSTED === "true",

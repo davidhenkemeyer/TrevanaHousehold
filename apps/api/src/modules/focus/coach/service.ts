@@ -40,6 +40,7 @@ import {
   costMicros,
   factsToAdd,
   findTemplate,
+  plannedGoalItems,
 } from "@trevana/focus-domain";
 import type { Deps } from "../../../deps.js";
 import { AppError, conflict, notFound } from "../../../errors.js";
@@ -489,15 +490,7 @@ export async function startProposedGoal(
       targetValue: goal.targetValue,
       startDate,
       endDate,
-      planItems: goal.steps.map((step) => ({
-        title: step.title,
-        recurrence:
-          step.freq === "WEEKLY"
-            ? { freq: "WEEKLY" as const, startDate, byWeekday: step.byWeekday ?? [] }
-            : { freq: "DAILY" as const, startDate },
-        isKey: step.isKey,
-        countsToward: step.countsToward,
-      })),
+      planItems: plannedGoalItems(goal, startDate),
     });
   } catch (error) {
     // Nothing was started: the chat stays open.

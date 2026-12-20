@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_FACTS,
   type ProposedGoal,
+  checkPlannedGoal,
   checkProposal,
   checkProposals,
   coachAllowanceMonth,
   costMicros,
   factsToAdd,
+  plannedGoalItems,
 } from "./coach.js";
 import { focusPlanFor } from "./plans.js";
 
@@ -86,6 +88,20 @@ describe("checkProposal", () => {
       steps: [{ ...weightLoss.steps[0]!, countsToward: true }],
     };
     expect(checkProposal(counting, [], TODAY).join()).toContain("countsToward");
+  });
+
+  it("checks a planned goal (the connector's) without a recommendation", () => {
+    const { recommendation: _, ...planned } = weightLoss;
+    expect(checkPlannedGoal(planned, [], TODAY)).toEqual([]);
+    expect(checkPlannedGoal(planned, [{ noWeightTargets: true }], TODAY).join()).toContain(
+      "weight target",
+    );
+    expect(plannedGoalItems(workouts, TODAY)[0]).toEqual({
+      title: "Dumbbell workout, 20 minutes",
+      recurrence: { freq: "WEEKLY", startDate: TODAY, byWeekday: [1, 3, 5] },
+      isKey: true,
+      countsToward: true,
+    });
   });
 
   it("starts today or within a month", () => {

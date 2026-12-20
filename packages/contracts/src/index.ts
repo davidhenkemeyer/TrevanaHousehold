@@ -18,3 +18,4 @@ export * from "./rewards.js";
 export * from "./progress.js";
 export * from "./notifications.js";
 export * from "./texts.js";
+export * from "./oauth.js";
