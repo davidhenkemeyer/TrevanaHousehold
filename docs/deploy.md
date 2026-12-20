@@ -116,21 +116,28 @@ curl https://api.trevana.app/health       # {"status":"ok"}
 - One machine runs the API and the background jobs (`RUN_JOBS=true`), including the nightly demo rebuild. To scale out, run `node dist/worker.js` as a separate process and set `RUN_JOBS=false` on the web machines.
 - Health checks: `/health` checks the database; `/health/live` only that the process answers.
 
-## 9. Web app (Cloudflare Pages)
+## 9. Web apps (Cloudflare Pages)
 
-1. Create a Pages project named `trevana` ("Direct upload": the deploy workflow in step 10 uploads each build).
-2. Add the custom domain `trevana.app`.
-3. The first deploy happens from GitHub Actions (step 10). To deploy by hand instead: `EXPO_PUBLIC_API_URL=https://api.trevana.app pnpm --filter @trevana/web export:web`, then `npx wrangler pages deploy apps/web/dist --project-name=trevana`.
-4. Check: open `https://trevana.app`, sign up, reload (you stay signed in), and open a deep link such as `/review` in a new tab. `public/_redirects` and `public/_headers` handle routing and caching.
+Each app is its own Pages project ("Direct upload": the deploy workflow in step 10 uploads each build), with its own custom domain:
+
+| App            | Package     | Pages project   | Custom domain       |
+| -------------- | ----------- | --------------- | ------------------- |
+| Trevana Family | `web`       | `trevana`       | `trevana.app`       |
+| Trevana Team   | `team-web`  | `trevana-team`  | `team.trevana.app`  |
+| Trevana Focus  | `focus-web` | `trevana-focus` | `focus.trevana.app` |
+
+1. Create the three projects and add each custom domain (Pages adds the DNS record when the domain is on Cloudflare). If a project already exists under another name, keep it and set that name in the workflow's variables (step 10).
+2. The deploys happen from GitHub Actions (step 10). To deploy one by hand instead, for example Team: `EXPO_PUBLIC_API_URL=https://api.trevana.app pnpm --filter @trevana/team-web export:web`, then `npx wrangler pages deploy apps/team-web/dist --project-name=trevana-team`.
+3. Check each: open it, sign up, reload (you stay signed in), and open a deep link such as `/review` in a new tab. Each app's `public/_redirects` and `public/_headers` handle routing and caching. Signed out, `/` shows the landing page, with the video playing when tapped.
 
 ## 10. Continuous deployment (GitHub Actions)
 
-[.github/workflows/deploy.yml](../.github/workflows/deploy.yml) runs after CI passes on `main`: it deploys the API to Fly (migrations first), then the web app to Pages. Each half skips itself until its secrets exist.
+[.github/workflows/deploy.yml](../.github/workflows/deploy.yml) runs after CI passes on `main`: it deploys the API to Fly (migrations first), then the three web apps to Pages, one job each. Each part skips itself, with a notice, until its secrets exist.
 
 In the GitHub repository, Settings > Environments, create `production` and add:
 
 - Secrets: `FLY_API_TOKEN` (`fly tokens create deploy`), `CLOUDFLARE_API_TOKEN` (a token with "Cloudflare Pages: Edit"), `CLOUDFLARE_ACCOUNT_ID`.
-- Variables (optional): `API_URL` (default `https://api.trevana.app`), `PAGES_PROJECT` (default `trevana`).
+- Variables (optional): `API_URL` (default `https://api.trevana.app`); the Pages project names `PAGES_PROJECT` (default `trevana`), `TEAM_PAGES_PROJECT` (default `trevana-team`), and `FOCUS_PAGES_PROJECT` (default `trevana-focus`).
 
 "Run workflow" in the Actions tab redeploys `main` by hand.
 

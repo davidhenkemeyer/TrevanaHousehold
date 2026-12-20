@@ -1,7 +1,8 @@
 name: Deploy
 
 # Ships main after CI passes: the API to Fly.io (its release command applies
-# database migrations first), then the web app to Cloudflare Pages. Each job
+# database migrations first), then the three web apps (Family, Team, Focus)
+# to Cloudflare Pages. Each job
 # skips itself, with a notice, until its secrets are set (see docs/deploy.md),
 # so this is safe to have before the accounts exist.
 on:
@@ -49,10 +50,29 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 
   web:
-    # After the API, so the new web app never talks to an older API.
+    # After the API, so a new web app never talks to an older API. One run
+    # per app, each to its own Pages project (Family at trevana.app, Team at
+    # team.trevana.app, Focus at focus.trevana.app).
     needs: api
     runs-on: ubuntu-latest
     environment: production
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: web
+            label: Trevana Family
+            project_var: PAGES_PROJECT
+            default_project: trevana
+          - app: team-web
+            label: Trevana Team
+            project_var: TEAM_PAGES_PROJECT
+            default_project: trevana-team
+          - app: focus-web
+            label: Trevana Focus
+            project_var: FOCUS_PAGES_PROJECT
+            default_project: trevana-focus
+    name: web (${{ matrix.label }})
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,7 +84,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::notice::CLOUDFLARE_API_TOKEN isn't set, so the web app wasn't deployed (docs/deploy.md, step 5)."
+            echo "::notice::CLOUDFLARE_API_TOKEN isn't set, so ${{ matrix.label }} wasn't deployed (docs/deploy.md, step 9)."
             echo "go=false" >> "$GITHUB_OUTPUT"
           else
             echo "go=true" >> "$GITHUB_OUTPUT"
@@ -79,18 +99,18 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
-      - name: Build the web app
+      - name: Build ${{ matrix.label }}
         if: steps.ready.outputs.go == 'true'
         run: |
           pnpm install --frozen-lockfile
-          pnpm --filter @trevana/web export:web
+          pnpm --filter @trevana/${{ matrix.app }} export:web
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://api.trevana.app' }}
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy ${{ matrix.label }} to Cloudflare Pages
         if: steps.ready.outputs.go == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy apps/web/dist --project-name=${{ vars.PAGES_PROJECT || 'trevana' }} --branch=main
+          command: pages deploy apps/${{ matrix.app }}/dist --project-name=${{ vars[matrix.project_var] || matrix.default_project }} --branch=main

@@ -38,7 +38,7 @@
 - **Auth:** argon2id password/PIN hashes (`@node-rs/argon2`), 15-min HS256 access JWTs (`jose`), rotating single-use refresh tokens stored as SHA-256 hashes. The web app gets its refresh token as an httpOnly cookie (`trevana_rt`, path `/v1/auth`) instead of in JSON.
 - **Storage / push:** S3-compatible photo storage (RustFS locally, pinned in docker-compose; MinIO no longer publishes images); Expo Push Notifications.
 - **Payments:** Stripe (the `stripe` SDK on the server; Checkout and the billing portal are Stripe's own pages, so the app holds no payment code). **Email:** Resend. **Texts:** Twilio. **Browser notifications:** Web Push (`web-push`).
-- **Deploy:** `apps/api/Dockerfile` (Node 24, built from the repo root) and `fly.toml` (migrations as the release command); the web build is static, on Cloudflare Pages. `.github/workflows/deploy.yml` ships `main` after CI (API, then web). The runbook is [docs/deploy.md](docs/deploy.md); the portfolio overview is [README.md](README.md).
+- **Deploy:** `apps/api/Dockerfile` (Node 24, built from the repo root) and `fly.toml` (migrations as the release command); the web build is static, on Cloudflare Pages. `.github/workflows/deploy.yml` ships `main` after CI (API, then the three web apps, each its own Pages project). The runbook is [docs/deploy.md](docs/deploy.md); the portfolio overview is [README.md](README.md).
 - **Pinned on purpose:** TypeScript `~6.0` (typescript-eslint doesn't support TS 7 yet). Prisma `7.10.1` (npm's `latest` tag points at an 8.0 release candidate). Prisma 7 officially lists Node 20/22/24 but works on 26.
 
 ## Architecture rules
