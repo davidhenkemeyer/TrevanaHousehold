@@ -1,4 +1,4 @@
-import { MONEY_CODES, REWARD_CURRENCIES } from "@trevana/domain";
+import { MONEY_CODES, REWARD_CURRENCIES, isValidCompletionTarget } from "@trevana/domain";
 import { z } from "zod";
 import {
   ageGroupSchema,
@@ -90,6 +90,14 @@ export const updateMemberBodySchema = z
     ageGroup: ageGroupSchema.nullable(),
     /** Set a new PIN, or null to remove it. Parents use theirs to take back a shared device. */
     pin: pinSchema.nullable(),
+    /**
+     * Their monthly target for chores done, a whole percent from 50 to 100 in
+     * steps of 5 (Pro), or null for none (always allowed). Shown in progress.
+     */
+    completionTarget: z
+      .int()
+      .refine(isValidCompletionTarget, "A target is 50 to 100, in steps of 5.")
+      .nullable(),
   })
   .partial();
 export type UpdateMemberBody = z.infer<typeof updateMemberBodySchema>;

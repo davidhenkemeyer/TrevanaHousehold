@@ -1,5 +1,6 @@
 import type { FamilyGoal, Instance, Member, Progress, SubmitResponse } from "@trevana/contracts";
 import { describe, expect, it } from "vitest";
+import { expireSupersededInstances } from "../../jobs/lateness.js";
 import { type Session, days, minutes, useTestApp } from "../../test/harness.js";
 
 describe("progress: XP, levels, streaks, badges, and the family goal", () => {
@@ -179,6 +180,66 @@ describe("progress: XP, levels, streaks, badges, and the family goal", () => {
       t.advance(days(1) + minutes(1));
       const kid = await t.refresh(billySession);
       expect(of(await progress(kid, familyId), billy).streak.best).toBe(1);
+    });
+  });
+
+  describe("chores done", () => {
+    const quiet = { info() {} };
+    const expireMissed = () =>
+      expireSupersededInstances({ db: t.db, now: () => t.deps().now() }, quiet);
+
+    it("counts this week's and month's chores done and missed, with a parent's target", async () => {
+      const { mom, familyId, billy, billySession } = await setup();
+      // Tuesday: handed in on time and approved.
+      const tuesday = await choreFor(mom, familyId, [billy]);
+      const { submission } = await submit(billySession, familyId, tuesday.id);
+      await review(mom, familyId, submission.id, "APPROVE");
+      // Wednesday's is never done; Thursday's arrival marks it missed.
+      t.advance(days(2));
+      expect(await expireMissed()).toBe(1);
+
+      const parent = await t.refresh(mom);
+      const set = await t.request("PATCH", f(familyId, `/members/${billy.id}`), {
+        session: parent,
+        body: { completionTarget: 80 },
+      });
+      expect(set.statusCode).toBe(200);
+
+      const kid = await t.refresh(billySession);
+      const mine = of(await progress(kid, familyId), billy).completion;
+      const week = { onTime: 1, doneLate: 0, missed: 1, rate: 50 };
+      expect(mine).toEqual({ week, month: week, target: 80, toTarget: 3 });
+      // Missing a chore costs nothing.
+      expect(of(await progress(kid, familyId), billy).xp).toBe(15);
+    });
+
+    it("lets only parents set a target, from 50 to 100 in steps of 5", async () => {
+      const { mom, familyId, billy, billySession } = await setup();
+      const patch = (session: Session, body: unknown) =>
+        t.request("PATCH", f(familyId, `/members/${billy.id}`), { session, body });
+      expect((await patch(billySession, { completionTarget: 50 })).statusCode).toBe(403);
+      expect((await patch(mom, { completionTarget: 82 })).statusCode).toBe(400);
+      expect((await patch(mom, { completionTarget: 105 })).statusCode).toBe(400);
+      expect((await patch(mom, { completionTarget: 85 })).statusCode).toBe(200);
+      expect((await patch(mom, { completionTarget: null })).statusCode).toBe(200);
+      expect(of(await progress(mom, familyId), billy).completion.target).toBeNull();
+    });
+
+    it("keeps this week's numbers on Basic; the month and targets are Pro", async () => {
+      const mom = await t.signup({ displayName: "Mom" });
+      const family = await t.createFamily(mom, "The Basics", { plan: "BASIC" });
+      const familyId = family.family.id;
+      const billy = await t.addChild(mom, familyId, { displayName: "Billy" });
+      const patch = (body: unknown) =>
+        t.request("PATCH", f(familyId, `/members/${billy.id}`), { session: mom, body });
+      const refused = await patch({ completionTarget: 80 });
+      expect(refused.statusCode).toBe(403);
+      expect(refused.json<{ error: { code: string } }>().error.code).toBe("PRO_REQUIRED");
+      expect((await patch({ completionTarget: null })).statusCode).toBe(200);
+      const row = of(await progress(mom, familyId), billy).completion;
+      expect(row.month).toBeNull();
+      expect(row.target).toBeNull();
+      expect(row.week).toEqual({ onTime: 0, doneLate: 0, missed: 0, rate: null });
     });
   });
 

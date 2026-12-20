@@ -30,6 +30,16 @@ export type BadgeDefinition = z.infer<typeof badgeDefinitionSchema>;
 export const earnedBadgeSchema = badgeDefinitionSchema.extend({ awardedAt: isoDateTimeSchema });
 export type EarnedBadge = z.infer<typeof earnedBadgeSchema>;
 
+/** How a person's chores went in a period: done on time, done late, missed. */
+export const completionStatsSchema = z.object({
+  onTime: z.int(),
+  doneLate: z.int(),
+  missed: z.int(),
+  /** Whole percent done of the settled ones; null until something is settled. */
+  rate: z.int().nullable(),
+});
+export type CompletionStats = z.infer<typeof completionStatsSchema>;
+
 export const memberProgressSchema = z.object({
   member: personSchema,
   xp: z.int(),
@@ -46,6 +56,18 @@ export const memberProgressSchema = z.object({
   }),
   /** Newest first. */
   badges: z.array(earnedBadgeSchema),
+  /**
+   * Chores done, computed from history (never stored). Missing one never costs
+   * anything. `month` and `target` are Pro (null on Basic); the target is set
+   * by a parent and is a whole percent.
+   */
+  completion: z.object({
+    week: completionStatsSchema,
+    month: completionStatsSchema.nullable(),
+    target: z.int().nullable(),
+    /** More chores done that would reach the target; null if it can't be reached this month. */
+    toTarget: z.int().nullable(),
+  }),
 });
 export type MemberProgress = z.infer<typeof memberProgressSchema>;
 

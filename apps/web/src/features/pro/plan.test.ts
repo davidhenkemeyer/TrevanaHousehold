@@ -30,6 +30,7 @@ const base: Plan = {
     fullHistory: true,
     badges: true,
     fullStarterList: true,
+    completionTargets: true,
   },
   limits: { maxParents: null, maxKids: null, historyDays: null },
   basicTerms: 2,

@@ -154,6 +154,9 @@ export async function updateMember(
   body: UpdateMemberBody,
 ): Promise<Member> {
   await requireParent(deps.db, familyId, userId);
+  // A target is Pro; clearing one is always allowed.
+  if (typeof body.completionTarget === "number")
+    await requirePro(deps.db, familyId, deps.now(), "completionTargets");
   // Hash outside the transaction: argon2 is slow and would hold row locks.
   const newPinHash = typeof body.pin === "string" ? await hashSecret(body.pin) : undefined;
 
@@ -199,6 +202,7 @@ export async function updateMember(
           ageGroup: nextRole === "CHILD" ? body.ageGroup : null,
         }),
         ...(nextRole === "PARENT" && { ageGroup: null }),
+        ...(body.completionTarget !== undefined && { completionTarget: body.completionTarget }),
         ...pinChange,
       },
       include: { user: true },

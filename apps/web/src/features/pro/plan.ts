@@ -70,6 +70,10 @@ export function proPerks(
     },
     { title: "Family goal", detail: "Everyone's XP fills one bar toward a family treat." },
     {
+      title: "Monthly targets",
+      detail: "Each person's chores done this month, with a target you set (like 80%).",
+    },
+    {
       title: "The full starter list",
       detail: `All ${STARTER_CHORES.length} ready-made chores. Basic has ${STARTER_CHORES.filter(isBasicStarter).length}.`,
       feature: "fullStarterList",

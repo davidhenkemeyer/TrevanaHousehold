@@ -1,21 +1,27 @@
 /**
  * A member's history, shaped for the domain's gamification rules: their
- * approved chores (for badges) and how each recent day went (for streaks).
+ * approved chores (for badges), how each recent day went (for streaks), and
+ * how many of this week's and month's chores got done (completion stats).
  * Used when awarding badges at approval time and when showing progress.
  *
- * Streaks are computed from this every time, never stored.
+ * Streaks and completion stats are computed from this every time, never stored.
  */
 import {
   type ApprovalRecord,
   type BadgeHistory,
+  type CompletionStats,
+  type OccurrenceOutcome,
   type DayInstance,
   type DayOutcome,
   type PlainDate,
   type Streak,
   addDays,
+  classifyOccurrence,
   cleanWeeks,
+  completionStats,
   dayOutcome,
   instantToPlainDate,
+  periodsOf,
   streakOf,
 } from "@trevana/domain";
 import { dbDateToPlain, plainToDbDate } from "../../lib/dates.js";
@@ -27,6 +33,8 @@ export const STREAK_WINDOW_DAYS = 180;
 export interface MemberHistory {
   badges: BadgeHistory;
   streak: Streak;
+  /** Chores done this week (Monday to today) and this month, counted per occurrence. */
+  completion: { week: CompletionStats; month: CompletionStats };
 }
 
 export async function memberHistory(
@@ -69,15 +77,24 @@ export async function memberHistory(
     },
   });
   const byDate = new Map<PlainDate, DayInstance[]>();
+  const week: OccurrenceOutcome[] = [];
+  const month: OccurrenceOutcome[] = [];
   for (const i of recent) {
     const date = dbDateToPlain(i.occurrenceDate);
     let list = byDate.get(date);
     if (!list) byDate.set(date, (list = []));
-    list.push({
+    const instance: DayInstance = {
       status: i.status,
       dueAt: i.dueAt,
       firstSubmittedAt: i.submissions[0]?.submittedAt ?? null,
-    });
+    };
+    list.push(instance);
+    const periods = periodsOf(date, today);
+    if (periods.week || periods.month) {
+      const outcome = classifyOccurrence(instance);
+      if (periods.week) week.push(outcome);
+      if (periods.month) month.push(outcome);
+    }
   }
   const days: { date: PlainDate; outcome: DayOutcome }[] = [...byDate.keys()]
     .sort()
@@ -87,5 +104,6 @@ export async function memberHistory(
   return {
     badges: { approvals, bestStreak: streak.best, cleanWeeks: cleanWeeks(days, today) },
     streak,
+    completion: { week: completionStats(week), month: completionStats(month) },
   };
 }

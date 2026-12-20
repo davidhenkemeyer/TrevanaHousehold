@@ -1,12 +1,13 @@
 /**
  * Progress building blocks: the family goal bar, a level card with its XP
  * bar and streak, and the badge grid (earned in color, the rest greyed with
- * what it takes to earn them).
+ * what it takes to earn them), and the "Chores done" card.
  */
 import type { BadgeDefinition, FamilyGoal, MemberProgress } from "@trevana/contracts";
 import { StyleSheet, View } from "react-native";
 import { AppText, Card } from "@trevana/ui";
 import { colors, radii, spacing } from "../../theme";
+import { breakdownLine, doneLine, targetLine } from "./completion";
 
 const ICONS: Record<BadgeDefinition["icon"], string> = {
   star: "⭐",
@@ -82,6 +83,60 @@ export function LevelCard({ progress }: { progress: MemberProgress }) {
           </AppText>
         </View>
       </View>
+    </Card>
+  );
+}
+
+/**
+ * This week's chores done, and (Pro) this month's against the target. Shown
+ * to the person themselves and to parents; never ranked against anyone.
+ */
+export function CompletionCard({ progress }: { progress: MemberProgress }) {
+  const { week, month, target, toTarget } = progress.completion;
+  const goal = targetLine(target, toTarget, month);
+  const met = target !== null && toTarget === 0 && month !== null && month.rate !== null;
+  return (
+    <Card style={{ gap: spacing.sm }}>
+      <AppText variant="h2" accessibilityRole="header">
+        Chores done
+      </AppText>
+      <View style={{ flexDirection: "row", gap: spacing.lg, flexWrap: "wrap" }}>
+        <View style={{ gap: 2 }}>
+          <AppText variant="caption" color={colors.textMuted}>
+            This week
+          </AppText>
+          <AppText variant="bodyStrong">{doneLine(week)}</AppText>
+          {week.rate !== null && (
+            <AppText variant="caption" color={colors.textMuted}>
+              {breakdownLine(week)}
+            </AppText>
+          )}
+        </View>
+        {month && (
+          <View style={{ gap: 2 }}>
+            <AppText variant="caption" color={colors.textMuted}>
+              This month
+            </AppText>
+            <AppText variant="bodyStrong">{doneLine(month)}</AppText>
+            {month.rate !== null && (
+              <AppText variant="caption" color={colors.textMuted}>
+                {breakdownLine(month)}
+              </AppText>
+            )}
+          </View>
+        )}
+      </View>
+      {month && target !== null && month.rate !== null && (
+        <Bar fraction={month.rate / 100} color={met ? colors.success : colors.info} />
+      )}
+      {goal && (
+        <AppText variant="bodyStrong" color={met ? colors.success : colors.text}>
+          {goal}
+        </AppText>
+      )}
+      <AppText variant="caption" color={colors.textMuted}>
+        A chore missed when its next one came due counts as missed. It never costs XP or rewards.
+      </AppText>
     </Card>
   );
 }

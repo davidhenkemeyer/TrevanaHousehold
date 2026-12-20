@@ -21,6 +21,7 @@ import {
   BackLink,
   Button,
   Card,
+  ChoiceChips,
   Chip,
   errorMessage,
   ErrorText,
@@ -32,7 +33,8 @@ import {
 } from "@trevana/ui";
 import { describeEntry, parseAmountInput, signedAmount } from "../../src/features/rewards/format";
 import { ProBadge, useHasFeature } from "../../src/features/pro/ProBadge";
-import { BadgeGrid, LevelCard } from "../../src/features/progress/ProgressViews";
+import { BadgeGrid, CompletionCard, LevelCard } from "../../src/features/progress/ProgressViews";
+import { TARGET_OPTIONS } from "../../src/features/progress/completion";
 import { useProgress } from "../../src/features/progress/useProgress";
 import { invalidateRewards, useRewards } from "../../src/features/rewards/useRewards";
 import { useApi, useFamily } from "../../src/state/AppProvider";
@@ -62,6 +64,7 @@ export default function Rewards() {
   const [entry, setEntry] = useState<Entry | null>(null);
   const gamify = useProgress();
   const badgesOn = useHasFeature("badges");
+  const targetsOn = useHasFeature("completionTargets");
   const progressRow = gamify.query.data?.members.find((m) => m.member.membershipId === memberId);
 
   const ledger = useInfiniteQuery({
@@ -93,6 +96,11 @@ export default function Rewards() {
   );
 
   const refresh = () => invalidateRewards(queryClient, familyId);
+  const setTarget = useMutation({
+    mutationFn: (completionTarget: number | null) =>
+      api.updateMember(familyId!, memberId!, { completionTarget }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["progress", familyId] }),
+  });
   const ask = useMutation({
     mutationFn: (itemId: string) => api.requestRedemption(familyId!, itemId),
     onSettled: refresh,
@@ -136,8 +144,37 @@ export default function Rewards() {
       }
     >
       <ErrorText
-        message={errorMessage(rewards.summary.error ?? ledger.error ?? ask.error ?? cancel.error)}
+        message={errorMessage(
+          rewards.summary.error ?? ledger.error ?? ask.error ?? cancel.error ?? setTarget.error,
+        )}
       />
+
+      {progressRow && (
+        <View style={{ gap: spacing.sm }}>
+          <CompletionCard progress={progressRow} />
+          {isParent && (
+            <Card style={{ gap: spacing.sm }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+                <AppText variant="bodyStrong" style={{ flex: 1 }}>
+                  Monthly target
+                </AppText>
+                <ProBadge feature="completionTargets" />
+              </View>
+              <AppText variant="caption" color={colors.textMuted}>
+                {`Something to aim for: the share of ${isSelf ? "your" : `${progressRow.member.displayName}'s`} chores done each month.`}
+              </AppText>
+              <ChoiceChips
+                options={TARGET_OPTIONS}
+                value={progressRow.completion.target ?? 0}
+                onChange={(value) => {
+                  if (value !== 0 && !targetsOn) return void router.push("/pro");
+                  setTarget.mutate(value === 0 ? null : value);
+                }}
+              />
+            </Card>
+          )}
+        </View>
+      )}
 
       {gamify.enabled && progressRow && gamify.query.data && (
         <View style={{ gap: spacing.md }}>

@@ -187,6 +187,8 @@ model Membership {
   capacity          Json
   /// Notification choices (digest time, quiet hours, per-kind delivery); null = defaults.
   notificationPrefs Json?
+  /// A parent-set monthly completion target, whole percent (50–100); null for none. Pro.
+  completionTarget  Int?
   /// Local date of the last daily digest, so it goes once a day.
   lastDigestOn      DateTime? @db.Date
   /// Kid profiles only: PIN asked when a sibling switches to this profile.

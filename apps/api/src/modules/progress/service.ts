@@ -15,6 +15,7 @@ import {
   BADGES,
   MASTERY_BADGE,
   allows,
+  choresToTarget,
   goalProgress,
   isMasteryKey,
   levelFor,
@@ -72,10 +73,16 @@ export async function getProgress(deps: Deps, userId: string, familyId: string):
     _sum: { amount: true },
   });
 
+  // This month's numbers and targets are Pro. On Basic a target is kept but
+  // hidden, and shows again when Pro returns.
+  const plan = await loadPlan(deps.db, familyId, now);
+  const monthShown = allows(plan, "completionTargets");
+
   const rows: MemberProgress[] = [];
   for (const m of members) {
     const total = xp.find((x) => x.membershipId === m.id)?._sum.amount ?? 0;
-    const { streak } = await memberHistory(deps.db, m.id, family.timeZone, now);
+    const { streak, completion } = await memberHistory(deps.db, m.id, family.timeZone, now);
+    const target = monthShown ? m.completionTarget : null;
     rows.push({
       member: toPerson(m),
       xp: total,
@@ -88,12 +95,18 @@ export async function getProgress(deps: Deps, userId: string, familyId: string):
         label: b.label,
         awardedAt: b.awardedAt.toISOString(),
       })),
+      completion: {
+        week: completion.week,
+        month: monthShown ? completion.month : null,
+        target,
+        toTarget: target === null ? null : choresToTarget(completion.month, target),
+      },
     });
   }
 
   // The family goal is Pro. On Basic it's kept but hidden, and shows again,
   // with every bit of XP since it started, when Pro returns.
-  const goalShown = allows(await loadPlan(deps.db, familyId, now), "familyGoal");
+  const goalShown = allows(plan, "familyGoal");
   const goal = goalShown
     ? await deps.db.familyGoal.findFirst({
         where: { familyId, closedAt: null },

@@ -47,6 +47,8 @@ export const PRO_FEATURES = [
   "badges",
   /** Every starter chore, not just the Basic 20. */
   "fullStarterList",
+  /** This month's completion numbers and each person's monthly target (this week's are free). */
+  "completionTargets",
 ] as const;
 export type ProFeature = (typeof PRO_FEATURES)[number];
 

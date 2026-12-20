@@ -16,6 +16,7 @@ export * from "./lateness.js";
 export * from "./points.js";
 export * from "./rewards.js";
 export * from "./gamification.js";
+export * from "./completion.js";
 export * from "./notifications.js";
 export * from "./assignment.js";
 export * from "./schedule.js";

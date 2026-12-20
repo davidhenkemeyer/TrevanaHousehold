@@ -609,6 +609,8 @@ test("progress: family goal, XP, a badge, and a level-up celebration", async ({ 
   await button(page, "My progress: Level 2 · 1-day streak").click();
   await expect(text(page, "Level 2", true)).toBeVisible();
   await expect(visible(page.getByLabel("First chore, earned"))).toBeVisible();
+  await expect(text(page, "Chores done", true)).toBeVisible();
+  await expect(text(page, /^1 of 1 done \(100%\)/)).toBeVisible();
   await shot(page, "42-progress");
 });
 

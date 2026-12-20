@@ -114,6 +114,7 @@ const FEATURE_NAMES: Record<ProFeature, string> = {
   fullHistory: "Full history",
   badges: "Badges",
   fullStarterList: "The full starter list",
+  completionTargets: "A monthly target",
 };
 
 export function proRequired(feature: ProFeature): AppError {

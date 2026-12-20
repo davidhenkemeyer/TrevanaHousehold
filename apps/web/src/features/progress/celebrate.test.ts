@@ -10,6 +10,12 @@ const progress = (overrides: Partial<MemberProgress> = {}): MemberProgress => ({
   xpForNextLevel: 100,
   streak: { days: 0, saves: 0, best: 0 },
   badges: [],
+  completion: {
+    week: { onTime: 0, doneLate: 0, missed: 0, rate: null },
+    month: null,
+    target: null,
+    toTarget: null,
+  },
   ...overrides,
 });
 const badge = (key: string, label: string) => ({
