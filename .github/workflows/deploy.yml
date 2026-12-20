@@ -111,8 +111,9 @@ jobs:
 
       - name: Deploy ${{ matrix.label }} to Cloudflare Pages
         if: steps.ready.outputs.go == 'true'
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy apps/${{ matrix.app }}/dist --project-name=${{ vars[matrix.project_var] || matrix.default_project }} --branch=main
+        # Wrangler straight from npm: Cloudflare's action tries to add it to the
+        # pnpm workspace root, which pnpm refuses.
+        run: npx --yes wrangler@4 pages deploy apps/${{ matrix.app }}/dist --project-name=${{ vars[matrix.project_var] || matrix.default_project }} --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
