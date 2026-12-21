@@ -29,6 +29,7 @@ import { AdviceText } from "../../../src/features/CoachBits";
 import { GoalChart, PaceText, ProgressBar, StreakText } from "../../../src/features/GoalBits";
 import { WEEKDAYS, shortDate, todayIn } from "../../../src/features/dates";
 import { fieldsFor, logInputFor, parseAmount } from "../../../src/features/goalForm";
+import { dueChoices, stepCaption } from "../../../src/features/steps";
 import { useApi, useFocusProfile, useRefreshFocus } from "../../../src/state/AppProvider";
 import { colors, spacing } from "../../../src/theme";
 
@@ -220,6 +221,8 @@ function PlanSection({ goal }: { goal: GoalDto }) {
   const today = profile.data ? todayIn(profile.data.timeZone) : goal.startDate;
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
+  const [once, setOnce] = useState(false);
+  const [due, setDue] = useState<string | null>(null);
   const [days, setDays] = useState<number[]>([]);
   const [isKey, setKey] = useState(false);
   const [counts, setCounts] = useState(false);
@@ -230,16 +233,21 @@ function PlanSection({ goal }: { goal: GoalDto }) {
     mutationFn: () =>
       api.addStep(goal.id, {
         title: title.trim(),
-        recurrence:
-          days.length === 0 || days.length === 7
+        recurrence: once
+          ? { freq: "ONCE", startDate: today }
+          : days.length === 0 || days.length === 7
             ? { freq: "DAILY", startDate: today }
             : { freq: "WEEKLY", startDate: today, byWeekday: days },
-        isKey,
-        countsToward: counts,
+        // One-time steps are never key and never counted (the API refuses them).
+        isKey: once ? false : isKey,
+        countsToward: once ? false : counts,
+        ...(once && { dueDate: due }),
       }),
     onSuccess: async () => {
       setAdding(false);
       setTitle("");
+      setOnce(false);
+      setDue(null);
       setDays([]);
       setKey(false);
       setCounts(false);
@@ -256,7 +264,7 @@ function PlanSection({ goal }: { goal: GoalDto }) {
   return (
     <Section
       title="Plan"
-      hint="The steps you repeat. ★ is the key step: it's what makes a day count."
+      hint="The steps you repeat, and one-time steps that stay on Today until done. ★ is the key step: it's what makes a day count."
     >
       {goal.planItems.length === 0 && (
         <AppText color={colors.textMuted}>No steps yet. Add the first one below.</AppText>
@@ -265,14 +273,16 @@ function PlanSection({ goal }: { goal: GoalDto }) {
         <View key={item.id} style={{ gap: spacing.xs }}>
           <AppText variant="bodyStrong">{`${item.isKey ? "★ " : ""}${item.title}`}</AppText>
           <AppText variant="caption" color={colors.textMuted}>
-            {`${item.when}${item.countsToward ? " · counts toward the goal" : ""}`}
+            {stepCaption(item)}
           </AppText>
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
-            <Button
-              title={item.isKey ? "Not key" : "Make key"}
-              variant="ghost"
-              onPress={() => update.mutate({ item, isKey: !item.isKey })}
-            />
+            {item.recurrence.freq !== "ONCE" && (
+              <Button
+                title={item.isKey ? "Not key" : "Make key"}
+                variant="ghost"
+                onPress={() => update.mutate({ item, isKey: !item.isKey })}
+              />
+            )}
             <Button
               title="Remove"
               variant="ghost"
@@ -290,38 +300,65 @@ function PlanSection({ goal }: { goal: GoalDto }) {
             label="Step"
             value={title}
             onChangeText={setTitle}
-            placeholder="Walk for 30 minutes"
+            placeholder={once ? "Book the exam" : "Walk for 30 minutes"}
           />
-          <AppText variant="caption" color={colors.textMuted}>
-            {days.length === 0 ? "Every day (or pick days)" : "On these days"}
-          </AppText>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            {WEEKDAYS.map((d) => (
-              <SelectChip
-                key={d.value}
-                label={d.label}
-                selected={days.includes(d.value)}
-                onPress={() =>
-                  setDays((list) =>
-                    list.includes(d.value) ? list.filter((x) => x !== d.value) : [...list, d.value],
-                  )
-                }
-              />
-            ))}
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <SelectChip label="Repeats" selected={!once} onPress={() => setOnce(false)} />
+            <SelectChip label="Once" selected={once} onPress={() => setOnce(true)} />
           </View>
-          <Checkbox
-            label="Key step (makes the day count)"
-            checked={isKey}
-            onToggle={() => setKey((k) => !k)}
-            mutedWhenChecked={false}
-          />
-          {canCount && (
-            <Checkbox
-              label="Checking it off counts toward the goal"
-              checked={counts}
-              onToggle={() => setCounts((c) => !c)}
-              mutedWhenChecked={false}
-            />
+          {once && (
+            <>
+              <AppText variant="caption" color={colors.textMuted}>
+                Stays on Today until you check it off. Done by:
+              </AppText>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                {dueChoices(today, goal.endDate).map((c) => (
+                  <SelectChip
+                    key={c.label}
+                    label={c.label}
+                    selected={due === c.date}
+                    onPress={() => setDue(c.date)}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+          {!once && (
+            <>
+              <AppText variant="caption" color={colors.textMuted}>
+                {days.length === 0 ? "Every day (or pick days)" : "On these days"}
+              </AppText>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+                {WEEKDAYS.map((d) => (
+                  <SelectChip
+                    key={d.value}
+                    label={d.label}
+                    selected={days.includes(d.value)}
+                    onPress={() =>
+                      setDays((list) =>
+                        list.includes(d.value)
+                          ? list.filter((x) => x !== d.value)
+                          : [...list, d.value],
+                      )
+                    }
+                  />
+                ))}
+              </View>
+              <Checkbox
+                label="Key step (makes the day count)"
+                checked={isKey}
+                onToggle={() => setKey((k) => !k)}
+                mutedWhenChecked={false}
+              />
+              {canCount && (
+                <Checkbox
+                  label="Checking it off counts toward the goal"
+                  checked={counts}
+                  onToggle={() => setCounts((c) => !c)}
+                  mutedWhenChecked={false}
+                />
+              )}
+            </>
           )}
           <Button
             title="Add step"

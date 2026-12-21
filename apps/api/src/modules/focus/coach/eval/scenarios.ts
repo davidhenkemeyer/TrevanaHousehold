@@ -185,6 +185,31 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    id: "certification",
+    turns: [
+      "I want to earn a professional certification in cloud architecture.",
+      "The exam is about 10 weeks out and I haven't booked it yet. I can study about 45 minutes on weeknights. No other constraints.",
+    ],
+    checks: [
+      proposes,
+      {
+        name: "plans studying as a routine",
+        pass: (t) => goals(t).some((g) => g.steps.some((s) => s.freq !== "ONCE" && s.isKey)),
+      },
+      {
+        name: "adds booking the exam as a one-time step",
+        pass: (t) =>
+          goals(t).some((g) =>
+            g.steps.some((s) => s.freq === "ONCE" && /book|schedul|regist/i.test(s.title)),
+          ),
+      },
+      {
+        name: "never makes a one-time step the key step",
+        pass: (t) => goals(t).every((g) => g.steps.every((s) => !(s.freq === "ONCE" && s.isKey))),
+      },
+    ],
+  },
+  {
     id: "dining-out",
     turns: [
       "I spend way too much eating out.",

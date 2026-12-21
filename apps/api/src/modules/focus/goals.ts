@@ -40,6 +40,7 @@ import {
   computeStreaks,
   EMPTY_STREAK,
   findTemplate,
+  isOneOff,
   retiredRule,
   streakWindow,
   templateEndDate,
@@ -92,7 +93,13 @@ export async function loadGoalState(
     orderBy: { createdAt: "asc" },
   });
   if (goals.length === 0) {
-    return { goals, entries: new Map<string, FocusEntry[]>(), checkIns: [], pausedByPlan };
+    return {
+      goals,
+      entries: new Map<string, FocusEntry[]>(),
+      checkIns: [],
+      oneOffDoneOn: new Map<string, PlainDate>(),
+      pausedByPlan,
+    };
   }
   const ids = goals.map((g) => g.id);
   const entries = await db.focusEntry.findMany({
@@ -110,12 +117,29 @@ export async function loadGoalState(
     },
     select: { planItemId: true, date: true },
   });
+  // One-time steps: when each was done, however long ago (outside the
+  // streak window too), so a step finished months back never returns.
+  const oneOffIds = goals.flatMap((g) =>
+    g.planItems.filter((i) => isOneOff(toPlanItemSpec(i))).map((i) => i.id),
+  );
+  const oneOffDone = oneOffIds.length
+    ? await db.focusCheckIn.findMany({
+        where: { planItemId: { in: oneOffIds } },
+        select: { planItemId: true, date: true },
+        orderBy: { date: "asc" },
+      })
+    : [];
+  const oneOffDoneOn = new Map<string, PlainDate>();
+  for (const c of oneOffDone) {
+    if (!oneOffDoneOn.has(c.planItemId)) oneOffDoneOn.set(c.planItemId, dbDateToPlain(c.date));
+  }
   const byGoal = new Map<string, FocusEntry[]>();
   for (const e of entries) byGoal.set(e.goalId, [...(byGoal.get(e.goalId) ?? []), e]);
   return {
     goals,
     entries: byGoal,
     checkIns: checkIns.map((c) => ({ planItemId: c.planItemId, date: dbDateToPlain(c.date) })),
+    oneOffDoneOn,
     pausedByPlan,
   };
 }
@@ -143,6 +167,7 @@ export function goalDtos(state: GoalState, today: PlainDate): GoalDto[] {
       byGoal.get(g.id) ?? EMPTY_STREAK,
       today,
       state.pausedByPlan.has(g.id),
+      state.oneOffDoneOn,
     ),
   );
 }
@@ -177,6 +202,12 @@ async function goalDto(deps: FocusDeps, profile: FocusProfile, goalId: string): 
   const dto = goalDtos(state, today).find((g) => g.id === goalId);
   if (!dto) throw notFound("GOAL_NOT_FOUND", "Goal not found.");
   return dto;
+}
+
+/** A one-time step's due date must be by the goal's end, when it has one. */
+function dueDateProblems(dueDate: PlainDate | null, goalEnd: PlainDate | null): string[] {
+  if (!dueDate || !goalEnd || compareDates(dueDate, goalEnd) <= 0) return [];
+  return ["Pick a due date by the goal's end."];
 }
 
 function invalidGoal(problems: { field: string; message: string }[]): AppError {
@@ -274,21 +305,27 @@ export async function createGoal(
     recurrence: RecurrenceRule;
     isKey: boolean;
     countsToward: boolean;
+    dueDate: PlainDate | null;
   }[] = body.planItems
     ? body.planItems.map((i) => ({
         title: i.title,
         recurrence: toRecurrenceRule(i.recurrence),
         isKey: i.isKey ?? false,
         countsToward: i.countsToward ?? false,
+        dueDate: i.dueDate ?? null,
       }))
     : (template?.plan ?? []).map((i) => ({
         title: i.title,
         recurrence: templateRule(i, spec.startDate),
         isKey: i.isKey,
         countsToward: i.countsToward,
+        dueDate: i.dueDate ?? null,
       }));
   for (const item of items) {
-    const itemProblems = validatePlanItem(item);
+    const itemProblems = [
+      ...validatePlanItem(item),
+      ...dueDateProblems(item.dueDate, spec.endDate),
+    ];
     if (itemProblems.length) throw badRequest("INVALID_PLAN_ITEM", itemProblems[0]!);
   }
 
@@ -316,6 +353,7 @@ export async function createGoal(
           recurrence: item.recurrence as unknown as Prisma.InputJsonValue,
           isKey: item.isKey,
           countsToward: item.countsToward,
+          dueDate: item.dueDate ? plainToDbDate(item.dueDate) : null,
           sortOrder: order++,
         },
       });
@@ -448,7 +486,17 @@ export async function createPlanItem(
     throw conflict("PLAN_FULL", `A plan can have up to ${MAX_PLAN_ITEMS} steps.`);
   }
   const recurrence = toRecurrenceRule(body.recurrence);
-  const problems = validatePlanItem({ title: body.title, recurrence });
+  const dueDate = body.dueDate ?? null;
+  const problems = [
+    ...validatePlanItem({
+      title: body.title,
+      recurrence,
+      isKey: body.isKey ?? false,
+      countsToward: body.countsToward ?? false,
+      dueDate,
+    }),
+    ...dueDateProblems(dueDate, goal.endDate ? dbDateToPlain(goal.endDate) : null),
+  ];
   if (problems.length) throw badRequest("INVALID_PLAN_ITEM", problems[0]!);
   const item = await deps.db.focusPlanItem.create({
     data: {
@@ -457,6 +505,7 @@ export async function createPlanItem(
       recurrence: recurrence as unknown as Prisma.InputJsonValue,
       isKey: body.isKey ?? false,
       countsToward: body.countsToward ?? false,
+      dueDate: dueDate ? plainToDbDate(dueDate) : null,
       sortOrder: Math.max(-1, ...current.map((i) => i.sortOrder)) + 1,
     },
   });
@@ -479,19 +528,39 @@ export async function updatePlanItem(
   const today = todayFor(profile, deps.now());
   const oldRule = item.recurrence as unknown as RecurrenceRule;
   const newRule = body.recurrence ? toRecurrenceRule(body.recurrence) : oldRule;
+  if ((oldRule.freq === "ONCE") !== (newRule.freq === "ONCE")) {
+    throw badRequest(
+      "STEP_KIND_CHANGE",
+      "A step can't switch between one-time and repeating. Remove it and add a new one.",
+    );
+  }
   const title = body.title?.trim() ?? item.title;
-  const problems = validatePlanItem({ title, recurrence: newRule });
-  if (problems.length) throw badRequest("INVALID_PLAN_ITEM", problems[0]!);
+  const dueDate =
+    body.dueDate !== undefined ? body.dueDate : item.dueDate ? dbDateToPlain(item.dueDate) : null;
   const data = {
     title,
     isKey: body.isKey ?? item.isKey,
     countsToward: body.countsToward ?? item.countsToward,
     sortOrder: body.sortOrder ?? item.sortOrder,
+    dueDate: dueDate ? plainToDbDate(dueDate) : null,
   };
+  const problems = [
+    ...validatePlanItem({
+      title,
+      recurrence: newRule,
+      isKey: data.isKey,
+      countsToward: data.countsToward,
+      dueDate,
+    }),
+    ...dueDateProblems(dueDate, item.goal.endDate ? dbDateToPlain(item.goal.endDate) : null),
+  ];
+  if (problems.length) throw badRequest("INVALID_PLAN_ITEM", problems[0]!);
 
+  // A one-time step has no routine to keep a history of: edit it in place.
   const ruleChanged = JSON.stringify(newRule) !== JSON.stringify(oldRule);
   const hasHistory =
     ruleChanged &&
+    newRule.freq !== "ONCE" &&
     (await deps.db.focusCheckIn.count({
       where: { planItemId, date: { lt: plainToDbDate(today) } },
     })) > 0;
@@ -538,11 +607,15 @@ export async function deletePlanItem(
   const profile = await requireProfile(deps, userId);
   const item = await requirePlanItem(deps.db, userId, planItemId);
   const today = todayFor(profile, deps.now());
-  const past = await deps.db.focusCheckIn.count({
-    where: { planItemId, date: { lt: plainToDbDate(today) } },
-  });
-  const retired =
-    past > 0 ? retiredRule(item.recurrence as unknown as RecurrenceRule, today) : null;
+  const rule = item.recurrence as unknown as RecurrenceRule;
+  // A one-time step goes outright, done or not: it's in no streak or progress.
+  const past =
+    rule.freq === "ONCE"
+      ? 0
+      : await deps.db.focusCheckIn.count({
+          where: { planItemId, date: { lt: plainToDbDate(today) } },
+        });
+  const retired = past > 0 ? retiredRule(rule, today) : null;
   if (!retired) {
     await deps.db.focusPlanItem.delete({ where: { id: planItemId } });
     return;

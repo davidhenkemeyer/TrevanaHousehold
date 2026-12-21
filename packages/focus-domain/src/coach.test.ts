@@ -101,7 +101,45 @@ describe("checkProposal", () => {
       recurrence: { freq: "WEEKLY", startDate: TODAY, byWeekday: [1, 3, 5] },
       isKey: true,
       countsToward: true,
+      dueDate: null,
     });
+  });
+
+  it("takes one-time steps, never key or counting, due by the goal's end", () => {
+    const bookIt = {
+      title: "Book the exam",
+      freq: "ONCE" as const,
+      isKey: false,
+      countsToward: false,
+    };
+    const withExam = {
+      ...workouts,
+      steps: [...workouts.steps, { ...bookIt, dueDate: addDays(TODAY, 14) }],
+    };
+    expect(checkProposal(withExam, [], TODAY)).toEqual([]);
+    expect(plannedGoalItems(withExam, TODAY)[2]).toEqual({
+      title: "Book the exam",
+      recurrence: { freq: "ONCE", startDate: TODAY },
+      isKey: false,
+      countsToward: false,
+      dueDate: addDays(TODAY, 14),
+    });
+
+    const late = {
+      ...workouts,
+      steps: [...workouts.steps, { ...bookIt, dueDate: addDays(TODAY, 90) }],
+    };
+    expect(checkProposal(late, [], TODAY).join()).toContain("by the goal's endDate");
+    const keyOneOff = {
+      ...workouts,
+      steps: [
+        { ...bookIt, isKey: true },
+        { ...workouts.steps[1]!, isKey: false },
+      ],
+    };
+    expect(checkProposal(keyOneOff, [], TODAY).join()).toContain("can't be the key step");
+    const counting = { ...workouts, steps: [...workouts.steps, { ...bookIt, countsToward: true }] };
+    expect(checkProposal(counting, [], TODAY).join()).toContain("can't count toward");
   });
 
   it("starts today or within a month", () => {

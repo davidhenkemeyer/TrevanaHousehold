@@ -428,6 +428,7 @@ function toProposedGoal(goal: NonNullable<CoachTurn["proposal"]>["goals"][number
       title: s.title.trim(),
       freq: s.freq,
       ...(s.freq === "WEEKLY" && { byWeekday: s.byWeekday ?? [] }),
+      ...(s.freq === "ONCE" && s.dueDate && { dueDate: s.dueDate as PlainDate }),
       isKey: s.isKey,
       countsToward: s.countsToward,
     })),

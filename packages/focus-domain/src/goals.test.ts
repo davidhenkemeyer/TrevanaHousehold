@@ -102,7 +102,7 @@ describe("templates", () => {
 describe("plan items", () => {
   it("checks titles and frequencies", () => {
     expect(
-      validatePlanItem({ title: " ", recurrence: { freq: "ONCE", startDate: START } }),
+      validatePlanItem({ title: " ", recurrence: { freq: "QUARTERLY", startDate: START } }),
     ).toHaveLength(2);
   });
 

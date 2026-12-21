@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ConnectionList, ConsentInfo } from "@trevana/contracts";
-import type { GoalDto, GoalList } from "@trevana/focus-contracts";
+import type { GoalDto, GoalList, PlanItemDto } from "@trevana/focus-contracts";
 import { describe, expect, it } from "vitest";
 import { type Session, days, useTestApp } from "../../test/harness.js";
 
@@ -342,6 +342,7 @@ describe("connecting Focus to Claude (OAuth + MCP)", () => {
         tools: { name: string; title?: string; annotations?: object }[];
       }>(res.body).tools;
       expect(tools.map((tool) => tool.name).sort()).toEqual([
+        "add_step",
         "change_goal_status",
         "check_in",
         "create_goal",
@@ -394,6 +395,66 @@ describe("connecting Focus to Claude (OAuth + MCP)", () => {
       });
       const list = (await callTool(access_token, "list_goals")).data as GoalList;
       expect(list.goals[0]!.progress.current).toBe(1);
+    });
+
+    it("plans one-time steps: in a new goal, and added to an existing one", async () => {
+      const { access_token } = await connect(await startFocus());
+      const created = await callTool(access_token, "create_goal", {
+        title: "Earn a cloud certification",
+        shape: "TIMES_PER_WEEK",
+        unit: "sessions",
+        startValue: null,
+        targetValue: 4,
+        endDate: "2027-01-19",
+        steps: [
+          {
+            title: "Study 45 minutes",
+            freq: "WEEKLY",
+            byWeekday: [1, 2, 3, 4],
+            isKey: true,
+            countsToward: true,
+          },
+          {
+            title: "Book the exam",
+            freq: "ONCE",
+            dueDate: "2026-11-24",
+            isKey: false,
+            countsToward: false,
+          },
+        ],
+      });
+      const goal = created.data as GoalDto;
+      expect(goal.planItems.map((i) => i.when)).toEqual([
+        "Every week on Mon, Tue, Wed, Thu",
+        "Once, by Nov 24, 2026",
+      ]);
+
+      // A one-time key step is refused, with the reason.
+      const refused = await callTool(access_token, "create_goal", {
+        title: "Run a 5K",
+        shape: "DAILY",
+        unit: "days",
+        startValue: null,
+        targetValue: null,
+        endDate: null,
+        steps: [{ title: "Buy shoes", freq: "ONCE", isKey: true, countsToward: false }],
+      });
+      expect(refused.error).toContain("can't be the key step");
+
+      const added = await callTool(access_token, "add_step", {
+        goalId: goal.id,
+        title: "Take a practice exam",
+        freq: "ONCE",
+        dueDate: "2027-01-05",
+      });
+      expect((added.data as PlanItemDto).when).toBe("Once, by Jan 5, 2027");
+      const today = (await callTool(access_token, "get_today")).data as {
+        goals: { items: { title: string; oneOff: boolean; dueDate: string | null }[] }[];
+      };
+      expect(today.goals[0]!.items.filter((i) => i.oneOff).map((i) => i.title)).toEqual([
+        "Book the exam",
+        "Take a practice exam",
+      ]);
     });
 
     it("refuses a weight goal when the coach learned it shouldn't set one", async () => {

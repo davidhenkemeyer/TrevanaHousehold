@@ -1221,6 +1221,8 @@ model FocusPlanItem {
   isKey        Boolean  @default(false)
   /// Checking it off logs 1 toward the goal.
   countsToward Boolean  @default(false)
+  /// One-time steps (recurrence ONCE): done by this day, if set.
+  dueDate      DateTime? @db.Date
   sortOrder    Int      @default(0)
   createdAt    DateTime @default(now())
 

@@ -28,6 +28,7 @@ const strength: ProposedGoalOutput = {
       title: "20-minute dumbbell workout",
       freq: "WEEKLY",
       byWeekday: [1, 3, 5],
+      dueDate: null,
       isKey: true,
       countsToward: true,
     },
@@ -35,6 +36,7 @@ const strength: ProposedGoalOutput = {
       title: "Lay out tomorrow's dumbbells",
       freq: "DAILY",
       byWeekday: null,
+      dueDate: null,
       isKey: false,
       countsToward: false,
     },
@@ -55,7 +57,14 @@ const weightLoss: ProposedGoalOutput = {
   targetValue: 180,
   endDate: "2027-01-31",
   steps: [
-    { title: "Walk 30 minutes", freq: "DAILY", byWeekday: null, isKey: true, countsToward: false },
+    {
+      title: "Walk 30 minutes",
+      freq: "DAILY",
+      byWeekday: null,
+      dueDate: null,
+      isKey: true,
+      countsToward: false,
+    },
   ],
 };
 
@@ -252,6 +261,40 @@ describe("Trevana Focus's coach", () => {
     expect(res.statusCode, res.body).toBe(201);
     const goals = (await t.request("GET", "/v1/focus/goals", { session: person })).json<GoalList>();
     expect(goals.goals.map((g) => g.title)).toEqual(["Strength train 3 times a week"]);
+  });
+
+  it("proposes a one-time step with its due date, and starts the goal with it", async () => {
+    const person = await start();
+    const withBooking: ProposedGoalOutput = {
+      ...strength,
+      steps: [
+        ...strength.steps,
+        {
+          title: "Book a session with a trainer",
+          freq: "ONCE",
+          byWeekday: null,
+          dueDate: "2026-11-20",
+          isKey: false,
+          countsToward: false,
+        },
+      ],
+    };
+    t.ai.reply(proposing("Here's a plan, with one thing to book first.", withBooking));
+    const thread = await startChat(person, "I want to get stronger");
+    expect(lastMessage(thread).proposal![0]!.steps.at(-1)!.when).toBe("Once, by Nov 20, 2026");
+    const res = await t.request("POST", `/v1/focus/coach/threads/${thread.id}/start`, {
+      session: person,
+      body: { messageId: lastMessage(thread).id },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const goal = (await t.request("GET", "/v1/focus/goals", { session: person })).json<GoalList>()
+      .goals[0]!;
+    expect(goal.planItems.at(-1)).toMatchObject({
+      title: "Book a session with a trainer",
+      dueDate: "2026-11-20",
+      when: "Once, by Nov 20, 2026",
+      isKey: false,
+    });
   });
 
   it("keeps the message when the model is down, so the person can retry", async () => {

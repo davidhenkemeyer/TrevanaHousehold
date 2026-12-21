@@ -23,7 +23,7 @@ Three lessons:
 ## Core concepts
 
 - **Goal:** one outcome with a way to measure it and, usually, an end date. For example, "Lose 15 pounds by April 12". Each goal is separate: its own plan, its own progress, its own coach conversation and history.
-- **Plan:** the goal's recurring actions, such as "30-minute Peloton ride, Tue/Thu/Sat 6:30am" or "Pack lunch, weekdays". It's built from the person's **profile** (equipment, habits, schedule, limits) and expanded into dated items by the same kind of recurrence engine Trevana Family uses.
+- **Plan:** the goal's recurring actions, such as "30-minute Peloton ride, Tue/Thu/Sat 6:30am" or "Pack lunch, weekdays". It's built from the person's **profile** (equipment, habits, schedule, limits) and expanded into dated items by the same kind of recurrence engine Trevana Family uses. A plan can also hold **one-time steps** ("Book the exam", "Buy running shoes"), optionally by a due date. These stay on Today from their start until they're checked off; past the due date they read "was due", with no penalty. They're never the key step, never count toward the goal, and never affect streaks.
 - **Today:** every goal's items for the day, merged into one timeline and tagged by goal.
 - **Log:** what happened. Check-offs ("did the workout"), measurements ("weight 182.4", "spent $34 at Chipotle"), and notes ("knee sore").
 - **Progress:** computed per goal from the log (below), shown as a bar with a **pace line**: ahead, on track, or behind where you'd need to be by now.
@@ -273,6 +273,7 @@ Why these prices:
 8. **Example goals:** the 6 above.
 9. **Adults only (18+) at launch.**
 10. **Use Focus in Claude (December 20, 2026):** people can connect Focus to their own Claude as a custom connector (an MCP server), so their Claude plan pays for the conversation. Claude only (redirects allowlisted), on every plan, read and write. Anthropic doesn't allow apps to sign in with someone's Claude subscription, so this is the permitted way round.
+11. **One-time steps (December 21, 2026):** a plan can include steps done once, like booking an exam, with an optional due date. People add them on the goal screen, and the coach and Claude can add them too. They stay on Today until done and stay out of streaks. Goals that build toward one event, such as a certification, needed them.
 
 ## Progress
 

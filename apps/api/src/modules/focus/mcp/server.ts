@@ -23,6 +23,7 @@ import {
   type PlannedGoal,
   checkPlannedGoal,
   plannedGoalItems,
+  templateRule,
 } from "@trevana/focus-domain";
 import { plainDateSchema } from "@trevana/contracts";
 import { z } from "zod";
@@ -89,14 +90,25 @@ const optionalDate = plainDateSchema
 
 const stepSchema = z.object({
   title: z.string().min(1).max(MAX_GOAL_TITLE_LENGTH).describe("A small, concrete action."),
-  freq: z.enum(["DAILY", "WEEKLY"]),
+  freq: z
+    .enum(["DAILY", "WEEKLY", "ONCE"])
+    .describe(
+      "ONCE: a one-time step (booking an exam, buying shoes), on Today from the goal's start until it's checked off.",
+    ),
   byWeekday: z
     .array(z.int().min(0).max(6))
     .optional()
     .describe("WEEKLY only: the days, 0 (Sunday) to 6 (Saturday)."),
+  dueDate: plainDateSchema
+    .optional()
+    .describe(
+      "ONCE only, optional: YYYY-MM-DD it should be done by, no later than the goal's endDate.",
+    ),
   isKey: z
     .boolean()
-    .describe("The one step that counts as the minimum day. Exactly one step is the key step."),
+    .describe(
+      "The one step that counts as the minimum day. Exactly one step is the key step, and it repeats (never ONCE).",
+    ),
   countsToward: z
     .boolean()
     .describe(
@@ -299,9 +311,10 @@ export function createFocusMcpServer(deps: FocusMcpDeps, userId: string): McpSer
         const goal: PlannedGoal = {
           ...input,
           startDate: input.startDate ?? personDay,
-          steps: input.steps.map(({ byWeekday, ...step }) => ({
+          steps: input.steps.map(({ byWeekday, dueDate, ...step }) => ({
             ...step,
             ...(byWeekday !== undefined && { byWeekday }),
+            ...(dueDate !== undefined && { dueDate }),
           })),
         };
         const facts = await deps.db.focusProfileFact.findMany({
@@ -323,6 +336,48 @@ export function createFocusMcpServer(deps: FocusMcpDeps, userId: string): McpSer
           startDate: goal.startDate,
           endDate: goal.endDate,
           planItems: plannedGoalItems(goal, goal.startDate),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "add_step",
+    {
+      title: "Add a step to a goal",
+      description:
+        "Adds a plan step to one of the person's goals, starting today: a repeating routine (DAILY or WEEKLY) or a one-time step (ONCE, optionally by a dueDate) that stays on Today until checked off. A plan has at most " +
+        `${MAX_PLAN_ITEMS} steps. One-time steps are never the key step and never count toward the goal.`,
+      inputSchema: z.object({
+        goalId: id,
+        title: z.string().min(1).max(MAX_GOAL_TITLE_LENGTH),
+        freq: z.enum(["DAILY", "WEEKLY", "ONCE"]),
+        byWeekday: z
+          .array(z.int().min(0).max(6))
+          .optional()
+          .describe("WEEKLY only: the days, 0 (Sunday) to 6 (Saturday)."),
+        dueDate: plainDateSchema
+          .optional()
+          .describe("ONCE only, optional: YYYY-MM-DD it should be done by."),
+        isKey: z.boolean().optional().describe("Repeating steps only: make this the key step."),
+        countsToward: z
+          .boolean()
+          .optional()
+          .describe("Repeating steps only: checking it off also logs 1 toward the goal."),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    },
+    async ({ goalId, title, freq, byWeekday, dueDate, isKey, countsToward }) =>
+      run(deps, "add_step", async () => {
+        const startDate = await personToday(deps, userId);
+        return goals.createPlanItem(deps, userId, goalId, {
+          title,
+          recurrence: templateRule(
+            { title, freq, isKey: false, countsToward: false, ...(byWeekday && { byWeekday }) },
+            startDate,
+          ),
+          isKey: isKey ?? false,
+          countsToward: countsToward ?? false,
+          dueDate: dueDate ?? null,
         });
       }),
   );

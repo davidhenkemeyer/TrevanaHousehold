@@ -21,6 +21,7 @@ import { PaceText, StreakText } from "../../../src/features/GoalBits";
 import { longDate } from "../../../src/features/dates";
 import { useApi, useRefreshFocus, useSession } from "../../../src/state/AppProvider";
 import { colors, spacing } from "../../../src/theme";
+import { todayStepLabel } from "../../../src/features/steps";
 
 export default function TodayScreen() {
   const api = useApi();
@@ -88,7 +89,7 @@ export default function TodayScreen() {
               {g.items.map((item) => (
                 <Checkbox
                   key={item.planItemId}
-                  label={item.isKey ? `${item.title} ★` : item.title}
+                  label={todayStepLabel(item)}
                   checked={item.done}
                   onToggle={() => toggle.mutate({ planItemId: item.planItemId, done: item.done })}
                 />

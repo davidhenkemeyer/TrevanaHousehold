@@ -312,6 +312,125 @@ describe("Trevana Focus", () => {
       expect(after.goal.streak.current).toBe(2);
     });
 
+    it("keeps a one-time step on Today until it's done, once, without touching streaks", async () => {
+      let person = await start();
+      const goal = await createGoal(person, {
+        ...workouts,
+        planItems: [
+          { title: "Walk", recurrence: { freq: "DAILY", startDate: TODAY }, isKey: true },
+        ],
+      });
+      const add = (title: string, startDate: string, dueDate?: string) =>
+        t.request("POST", `/v1/focus/goals/${goal.id}/plan-items`, {
+          session: person,
+          body: { title, recurrence: { freq: "ONCE", startDate }, ...(dueDate && { dueDate }) },
+        });
+      const added = await add("Book the exam", TODAY, "2026-11-12");
+      expect(added.statusCode, added.body).toBe(201);
+      const exam = added.json<PlanItemDto>();
+      expect(exam).toMatchObject({
+        when: "Once, by Nov 12, 2026",
+        dueDate: "2026-11-12",
+        doneOn: null,
+      });
+
+      const itemsOn = async (date?: string) =>
+        (
+          await t.request("GET", `/v1/focus/today${date ? `?date=${date}` : ""}`, {
+            session: person,
+          })
+        ).json<FocusToday>().goals[0]!.items;
+      const examOn = async (date?: string) =>
+        (await itemsOn(date)).find((i) => i.planItemId === exam.id);
+      const check = (planItemId: string, date: string) =>
+        t.request("POST", "/v1/focus/check-ins", { session: person, body: { planItemId, date } });
+
+      expect(await examOn()).toMatchObject({ oneOff: true, overdue: false, done: false });
+      const streakBefore = (
+        await t.request("GET", "/v1/focus/today", { session: person })
+      ).json<FocusToday>().streak;
+
+      // Past its due date and still not done: still there, marked overdue.
+      t.advance(days(3)); // Friday, Nov 13
+      person = await t.refresh(person);
+      expect(await examOn()).toMatchObject({ dueDate: "2026-11-12", overdue: true, done: false });
+
+      expect((await check(exam.id, "2026-11-12")).statusCode).toBe(200);
+      expect(await examOn("2026-11-12")).toMatchObject({ done: true, overdue: false });
+      expect(await examOn()).toBeUndefined(); // done Thursday: gone from Friday on
+      const again = await check(exam.id, "2026-11-13");
+      expect(again.statusCode).toBe(409);
+      expect(again.json<{ error: { code: string } }>().error.code).toBe("ALREADY_DONE");
+      expect((await check(exam.id, "2026-11-12")).statusCode).toBe(200); // same day: no change
+      // One-time steps never make or break a streak.
+      expect(streakBefore.current).toBe(0);
+
+      // Done weeks ago: still gone, and remembered.
+      t.advance(days(20)); // Dec 3, still in the trial
+      person = await t.refresh(person);
+      expect(await examOn()).toBeUndefined();
+      const detail = (
+        await t.request("GET", `/v1/focus/goals/${goal.id}`, { session: person })
+      ).json<GoalDetail>();
+      expect(detail.goal.planItems.find((i) => i.id === exam.id)?.doneOn).toBe("2026-11-12");
+
+      // Undoing a check-off brings the step back.
+      const shoes = (await add("Buy shoes", "2026-12-03")).json<PlanItemDto>();
+      expect(shoes.when).toBe("Once");
+      await check(shoes.id, "2026-12-03");
+      expect((await itemsOn()).find((i) => i.planItemId === shoes.id)?.done).toBe(true);
+      await t.request("DELETE", "/v1/focus/check-ins", {
+        session: person,
+        body: { planItemId: shoes.id, date: "2026-12-03" },
+      });
+      expect((await itemsOn()).find((i) => i.planItemId === shoes.id)?.done).toBe(false);
+    });
+
+    it("refuses a key or counting one-time step, a late due date, and switching kinds", async () => {
+      const person = await start();
+      const goal = await createGoal(person, {
+        ...workouts,
+        planItems: [
+          { title: "Walk", recurrence: { freq: "DAILY", startDate: TODAY }, isKey: true },
+        ],
+      });
+      const add = (body: Record<string, unknown>) =>
+        t.request("POST", `/v1/focus/goals/${goal.id}/plan-items`, { session: person, body });
+      const once = { freq: "ONCE", startDate: TODAY };
+      for (const body of [
+        { title: "Book it", recurrence: once, isKey: true },
+        { title: "Book it", recurrence: once, countsToward: true },
+        { title: "Book it", recurrence: once, dueDate: "2027-02-01" }, // after the goal's end
+        { title: "Walk more", recurrence: { freq: "DAILY", startDate: TODAY }, dueDate: TODAY },
+      ]) {
+        const res = await add(body);
+        expect(res.statusCode, JSON.stringify(body)).toBe(400);
+        expect(res.json<{ error: { code: string } }>().error.code).toBe("INVALID_PLAN_ITEM");
+      }
+
+      const walk = goal.planItems[0]!;
+      const toOnce = await t.request("PATCH", `/v1/focus/plan-items/${walk.id}`, {
+        session: person,
+        body: { recurrence: once },
+      });
+      expect(toOnce.json<{ error: { code: string } }>().error.code).toBe("STEP_KIND_CHANGE");
+
+      const exam = (await add({ title: "Book it", recurrence: once })).json<PlanItemDto>();
+      const dated = await t.request("PATCH", `/v1/focus/plan-items/${exam.id}`, {
+        session: person,
+        body: { title: "Book the exam", dueDate: "2026-12-01" },
+      });
+      expect(dated.json<PlanItemDto>()).toMatchObject({ id: exam.id, title: "Book the exam" });
+      await t.request("POST", "/v1/focus/check-ins", {
+        session: person,
+        body: { planItemId: exam.id, date: TODAY },
+      });
+      const removed = await t.request("DELETE", `/v1/focus/plan-items/${exam.id}`, {
+        session: person,
+      });
+      expect(removed.statusCode).toBe(204);
+    });
+
     it("deletes an entry logged by a check-off by undoing the check-off", async () => {
       const person = await start();
       const goal = await createGoal(person, { ...workouts, startDate: "2026-11-09" });
@@ -366,6 +485,11 @@ describe("Trevana Focus", () => {
             recurrence: { freq: "DAILY", startDate: "2026-11-09" },
             isKey: true,
           },
+          {
+            title: "Book a checkup",
+            recurrence: { freq: "ONCE", startDate: "2026-11-09" },
+            dueDate: "2026-11-20",
+          },
         ],
       });
       await t.request("POST", "/v1/focus/check-ins", {
@@ -381,9 +505,10 @@ describe("Trevana Focus", () => {
 
       const email = t.email.messages.at(-1)!;
       expect(email.to).toBe("sam@example.com");
-      expect(email.subject).toBe("🔥 Day 1 · 1 thing today");
+      expect(email.subject).toBe("🔥 Day 1 · 2 things today");
       expect(email.text).toContain("Lose 15 pounds");
       expect(email.text).toContain("- Walk 30 minutes");
+      expect(email.text).toContain("- Book a checkup (by Nov 20, 2026)");
       expect(email.text).toContain(`${t.deps().config.focusAppUrl}/go/`);
       expect(email.headers?.["List-Unsubscribe"]).toContain("/v1/focus/unsubscribe?token=focus.");
 

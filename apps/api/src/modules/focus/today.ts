@@ -2,10 +2,25 @@
  * Today in Trevana Focus: every active goal's steps due on a day, with
  * check-offs. Checking off a step that counts toward its goal also logs 1
  * (a workout, a day) in the same transaction; undoing it removes that entry.
+ *
+ * One-time steps ("Book the exam") show every day from their start until
+ * they're checked off, and can be checked off once.
  */
 import type { CheckInBody, FocusToday } from "@trevana/focus-contracts";
-import { type PlainDate, type RecurrenceRule, compareDates, occursOn } from "@trevana/domain";
-import { EMPTY_STREAK, itemsDueOn, progressFor } from "@trevana/focus-domain";
+import {
+  type PlainDate,
+  type RecurrenceRule,
+  compareDates,
+  formatShortDate,
+  occursOn,
+} from "@trevana/domain";
+import {
+  EMPTY_STREAK,
+  isOneOff,
+  itemsDueOn,
+  oneOffState,
+  progressFor,
+} from "@trevana/focus-domain";
 import type { Deps } from "../../deps.js";
 import { badRequest, conflict, notFound } from "../../errors.js";
 import { dbDateToPlain, plainToDbDate } from "../../lib/dates.js";
@@ -44,12 +59,22 @@ export async function getToday(
         })),
         today,
       );
-      const items = itemsDueOn(g.planItems.map(toPlanItemSpec), day).map((i) => ({
-        planItemId: i.id,
-        title: i.title,
-        isKey: i.isKey,
-        done: done.has(`${i.id}|${day}`),
-      }));
+      const items = itemsDueOn(g.planItems.map(toPlanItemSpec), day, state.oneOffDoneOn).map(
+        (i) => {
+          const oneOff = isOneOff(i);
+          const deadline = oneOff ? oneOffState(i, day) : { dueDate: null, overdue: false };
+          const isDone = oneOff ? state.oneOffDoneOn.get(i.id) === day : done.has(`${i.id}|${day}`);
+          return {
+            planItemId: i.id,
+            title: i.title,
+            isKey: i.isKey,
+            done: isDone,
+            oneOff,
+            dueDate: deadline.dueDate,
+            overdue: deadline.overdue && !isDone,
+          };
+        },
+      );
       return {
         goalId: g.id,
         title: g.title,
@@ -97,10 +122,26 @@ export async function checkIn(
       "This goal is paused: your plan covers fewer goals. Choose a bigger plan, or pause another goal to make room.",
     );
   }
-  if (!occursOn(item.recurrence as unknown as RecurrenceRule, body.date)) {
+  const rule = item.recurrence as unknown as RecurrenceRule;
+  const date = plainToDbDate(body.date);
+  if (rule.freq === "ONCE") {
+    // A one-time step: any day from its start, once.
+    if (compareDates(body.date, rule.startDate as PlainDate) < 0) {
+      throw badRequest("NOT_DUE", "This step starts later.");
+    }
+    const earlier = await deps.db.focusCheckIn.findFirst({
+      where: { planItemId: item.id, date: { not: date } },
+      select: { date: true },
+    });
+    if (earlier) {
+      throw conflict(
+        "ALREADY_DONE",
+        `This step is already done (${formatShortDate(dbDateToPlain(earlier.date))}).`,
+      );
+    }
+  } else if (!occursOn(rule, body.date)) {
     throw badRequest("NOT_DUE", "This step isn't planned for that day.");
   }
-  const date = plainToDbDate(body.date);
   const existing = await deps.db.focusCheckIn.findUnique({
     where: { planItemId_date: { planItemId: item.id, date } },
   });

@@ -11,7 +11,7 @@ import {
   recommendationSchema,
 } from "@trevana/focus-contracts";
 import type { GoalChangeDto, GoalDto, GoalEntryDto, PlanItemDto } from "@trevana/focus-contracts";
-import { type PlainDate, type RecurrenceRule, describeRecurrence } from "@trevana/domain";
+import type { PlainDate, RecurrenceRule } from "@trevana/domain";
 import {
   type FocusPlan,
   type GoalSpec,
@@ -19,6 +19,7 @@ import {
   type PlanItemSpec,
   type Streak,
   availableGoalActions,
+  describeStep,
   type FactKind,
   type ProposedGoal,
   findTemplate,
@@ -59,6 +60,7 @@ export function toPlanItemSpec(item: FocusPlanItem): PlanItemSpec {
     isKey: item.isKey,
     countsToward: item.countsToward,
     sortOrder: item.sortOrder,
+    dueDate: item.dueDate ? dbDateToPlain(item.dueDate) : null,
   };
 }
 
@@ -75,16 +77,20 @@ export function currentPlanItems(
     .sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.getTime() - b.createdAt.getTime());
 }
 
-export function toPlanItemDto(item: FocusPlanItem): PlanItemDto {
+/** A step's response. `doneOn`: when a one-time step was checked off. */
+export function toPlanItemDto(item: FocusPlanItem, doneOn: PlainDate | null = null): PlanItemDto {
   const recurrence = item.recurrence as unknown as RecurrenceRule;
+  const dueDate = item.dueDate ? dbDateToPlain(item.dueDate) : null;
   return {
     id: item.id,
     title: item.title,
     recurrence,
-    when: describeRecurrence(recurrence),
+    when: describeStep(recurrence, dueDate),
     isKey: item.isKey,
     countsToward: item.countsToward,
     sortOrder: item.sortOrder,
+    dueDate,
+    doneOn: recurrence.freq === "ONCE" ? doneOn : null,
   };
 }
 
@@ -114,6 +120,8 @@ export function toGoalDto(
   today: PlainDate,
   /** Over the plan's limit (plans.ts goalsPausedByPlan). */
   pausedByPlan = false,
+  /** When each one-time step was checked off. */
+  oneOffDoneOn: ReadonlyMap<string, PlainDate> = new Map(),
 ): GoalDto {
   const progress = progressFor(
     toGoalSpec(goal),
@@ -144,7 +152,9 @@ export function toGoalDto(
       })),
     },
     streak,
-    planItems: currentPlanItems(goal.planItems, today).map(toPlanItemDto),
+    planItems: currentPlanItems(goal.planItems, today).map((i) =>
+      toPlanItemDto(i, oneOffDoneOn.get(i.id) ?? null),
+    ),
     createdAt: goal.createdAt.toISOString(),
   };
 }
@@ -224,7 +234,7 @@ export function toProposedGoalDto(goal: ProposedGoal): ProposedGoalDto {
       title: step.title,
       isKey: step.isKey,
       countsToward: step.countsToward,
-      when: describeRecurrence(templateRule(step, goal.startDate)),
+      when: describeStep(templateRule(step, goal.startDate), step.dueDate ?? null),
     })),
     recommendation: goal.recommendation,
   };

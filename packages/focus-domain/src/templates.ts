@@ -9,9 +9,12 @@ import type { GoalShape, GoalUnit } from "./goals.js";
 
 export interface TemplatePlanItem {
   title: string;
-  freq: "DAILY" | "WEEKLY";
+  /** ONCE: a one-time step ("Book the exam"), on Today from the start until done. */
+  freq: "DAILY" | "WEEKLY" | "ONCE";
   /** WEEKLY: weekdays, 0 (Sun) – 6 (Sat). */
   byWeekday?: number[];
+  /** ONCE: done by this day (optional). */
+  dueDate?: PlainDate | null;
   isKey: boolean;
   countsToward: boolean;
 }
@@ -169,6 +172,7 @@ export function templateEndDate(template: GoalTemplate, startDate: PlainDate): P
 
 /** A template plan item's rule, starting on the goal's start date. */
 export function templateRule(item: TemplatePlanItem, startDate: PlainDate): RecurrenceRule {
+  if (item.freq === "ONCE") return { freq: "ONCE", startDate };
   return item.freq === "WEEKLY"
     ? { freq: "WEEKLY", startDate, byWeekday: item.byWeekday ?? [] }
     : { freq: "DAILY", startDate };

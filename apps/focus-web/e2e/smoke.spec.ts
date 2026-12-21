@@ -53,6 +53,7 @@ test("someone starts a workout goal and does today's workout", async ({ page }) 
   // The goal page: nothing done yet this week.
   await expect(text(page, /Progress/)).toBeVisible();
   await expect(text(page, /0 of \d this week/)).toBeVisible();
+  const goalUrl = page.url();
   await shot(page, "04-goal");
 
   // Back to the tabs, then Today: check the workout off if today is a workout
@@ -79,6 +80,24 @@ test("someone starts a workout goal and does today's workout", async ({ page }) 
   await tab(page, "Goals").click();
   await expect(text(page, /1 of \d this week/)).toBeVisible();
   await shot(page, "06-goals");
+
+  // A one-time step: added on the goal, on Today until it's checked off.
+  await page.goto(goalUrl);
+  await button(page, "Add a step").click();
+  await field(page, "Step").fill("Buy lifting gloves");
+  await button(page, "Once").click();
+  await button(page, "1 week").click();
+  await button(page, "Add step").click();
+  await expect(text(page, /^Once, by /)).toBeVisible();
+  await shot(page, "07-one-time-step");
+  await page.goto("/");
+  const gloves = visible(page.getByRole("checkbox", { name: /^Buy lifting gloves · by / }));
+  await gloves.click();
+  // Done: the due date drops from the label.
+  await expect(
+    visible(page.getByRole("checkbox", { name: "Buy lifting gloves", exact: true })),
+  ).toBeChecked();
+  await shot(page, "08-one-time-step-done");
 });
 
 test("someone connects Focus to Claude from the consent screen", async ({ page, request }) => {

@@ -11,7 +11,13 @@
  * second run can't send it twice.
  */
 import { instantToPlainTime } from "@trevana/domain";
-import { focusDigestDue, focusDigestEmail, itemsDueOn, progressFor } from "@trevana/focus-domain";
+import {
+  focusDigestDue,
+  focusDigestEmail,
+  itemsDueOn,
+  progressFor,
+  stepLine,
+} from "@trevana/focus-domain";
 import type { FastifyBaseLogger } from "fastify";
 import type { AppConfig } from "../config.js";
 import type { Deps } from "../deps.js";
@@ -72,7 +78,9 @@ export async function sendFocusDigests(deps: FocusJobDeps, log: Log): Promise<nu
           })),
           today,
         ).paceText,
-        items: itemsDueOn(g.planItems.map(toPlanItemSpec), today).map((i) => i.title),
+        items: itemsDueOn(g.planItems.map(toPlanItemSpec), today, state.oneOffDoneOn).map((i) =>
+          stepLine(i, today),
+        ),
       }));
 
     const url = await createLink(

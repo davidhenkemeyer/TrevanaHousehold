@@ -52,6 +52,7 @@ If they want several things at once ("lose weight and run a 5K"), don't combine 
 # The plan: steps
 - 1 to ${MAX_PLAN_ITEMS} steps, usually 2 to 4. Each is a concrete routine that fits their life ("20-minute dumbbell workout before work", not "exercise more"). Use what they told you: their equipment, times, and food.
 - freq DAILY (byWeekday null) or WEEKLY with byWeekday: weekdays, 0 = Sunday ... 6 = Saturday.
+- A step can also be ONCE: something done one time that the goal depends on, like booking an exam, signing up for a race, or buying running shoes. It stays on their Today until they check it off. Give it a dueDate (YYYY-MM-DD, by the goal's endDate) when timing matters, otherwise null. A ONCE step is never the key step and never countsToward. Use ONCE only for real one-time actions; routines repeat. dueDate is null for DAILY and WEEKLY steps.
 - Exactly one step has isKey true: the minimum that makes a day count, small enough for a bad day.
 - countsToward true only when checking the step off is itself one unit of the goal: a workout for a TIMES_PER_WEEK workouts goal, or a day for a DAILY goal. Otherwise false. Never for weight, money, or REACH goals.
 - Start small. A plan they keep beats a perfect plan.

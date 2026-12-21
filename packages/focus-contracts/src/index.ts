@@ -188,11 +188,15 @@ export const planItemSchema = z.object({
   id: idSchema,
   title: z.string(),
   recurrence: recurrenceSchema,
-  /** "Every day", "Mon, Wed, Fri". */
+  /** "Every day", "Mon, Wed, Fri", "Once, by Jan 10, 2027". */
   when: z.string(),
   isKey: z.boolean(),
   countsToward: z.boolean(),
   sortOrder: z.int(),
+  /** One-time steps (freq ONCE): done by this day, if set. */
+  dueDate: plainDateSchema.nullable(),
+  /** One-time steps: the day it was checked off, or null. */
+  doneOn: plainDateSchema.nullable(),
 });
 export type PlanItemDto = z.infer<typeof planItemSchema>;
 
@@ -266,6 +270,8 @@ const planItemInputSchema = z.strictObject({
   recurrence: recurrenceSchema,
   isKey: z.boolean().optional(),
   countsToward: z.boolean().optional(),
+  /** One-time steps (freq ONCE) only: done by this day. Null clears it. */
+  dueDate: plainDateSchema.nullable().optional(),
 });
 
 /**
@@ -324,6 +330,12 @@ export const todayItemSchema = z.object({
   title: z.string(),
   isKey: z.boolean(),
   done: z.boolean(),
+  /** A one-time step: on Today from its start until it's done. */
+  oneOff: z.boolean(),
+  /** One-time steps: done by this day, if set. */
+  dueDate: plainDateSchema.nullable(),
+  /** Past its due date and not done (shown gently, never a penalty). */
+  overdue: z.boolean(),
 });
 export type TodayItem = z.infer<typeof todayItemSchema>;
 
@@ -364,9 +376,11 @@ export const checkInResponseSchema = z.object({ done: z.boolean() });
  */
 export const coachStepOutputSchema = z.object({
   title: z.string(),
-  freq: z.enum(["DAILY", "WEEKLY"]),
-  /** WEEKLY: weekdays, 0 (Sunday) to 6 (Saturday). DAILY: null. */
+  freq: z.enum(["DAILY", "WEEKLY", "ONCE"]),
+  /** WEEKLY: weekdays, 0 (Sunday) to 6 (Saturday). DAILY and ONCE: null. */
   byWeekday: z.array(z.number()).nullable(),
+  /** ONCE: done by this day (YYYY-MM-DD), or null. Others: null. */
+  dueDate: z.string().nullable(),
   isKey: z.boolean(),
   countsToward: z.boolean(),
 });

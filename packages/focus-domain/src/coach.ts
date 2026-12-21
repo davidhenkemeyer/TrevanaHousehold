@@ -130,6 +130,8 @@ export interface ProposedGoal extends PlannedGoal {
 
 /** More than one option means the person asked for several things at once: they pick one. */
 export const MAX_SPLIT_OPTIONS = 4;
+/** How far ahead a one-time step's due date may be, for a goal with no end. */
+export const MAX_ONE_OFF_DAYS_AHEAD = 3 * 365;
 /** How far ahead a proposed goal may start. */
 export const MAX_START_DAYS_AHEAD = 30;
 
@@ -183,8 +185,21 @@ export function checkPlannedGoal(
     for (const p of validatePlanItem({
       title: step.title,
       recurrence: templateRule(step, goal.startDate),
+      isKey: step.isKey,
+      countsToward: step.countsToward,
+      dueDate: step.dueDate ?? null,
     })) {
       problems.push(`steps[${i}]: ${p}`);
+    }
+    if (step.dueDate) {
+      const last = goal.endDate ?? addDays(goal.startDate, MAX_ONE_OFF_DAYS_AHEAD);
+      if (compareDates(step.dueDate, last) > 0) {
+        problems.push(
+          goal.endDate
+            ? `steps[${i}]: a one-time step's dueDate must be by the goal's endDate (${goal.endDate}).`
+            : `steps[${i}]: keep a one-time step's dueDate within 3 years.`,
+        );
+      }
     }
     if (step.freq === "WEEKLY" && (step.byWeekday ?? []).length === 0) {
       problems.push(`steps[${i}]: a weekly step needs its days.`);
@@ -205,6 +220,7 @@ export function plannedGoalItems(goal: Pick<PlannedGoal, "steps">, startDate: Pl
     recurrence: templateRule(step, startDate),
     isKey: step.isKey,
     countsToward: step.countsToward,
+    dueDate: step.freq === "ONCE" ? (step.dueDate ?? null) : null,
   }));
 }
 
