@@ -102,7 +102,8 @@ The image is built from [apps/api/Dockerfile](../apps/api/Dockerfile); [fly.toml
 ```sh
 fly launch --no-deploy --copy-config      # from the repo root; pick the app name and region, update fly.toml
 fly secrets set DATABASE_URL=... JWT_SECRET=... \
-  CORS_ORIGINS=https://trevana.app APP_URL=https://trevana.app API_URL=https://api.trevana.app \
+  CORS_ORIGINS=https://trevana.app,https://team.trevana.app,https://focus.trevana.app \
+  APP_URL=https://trevana.app API_URL=https://api.trevana.app \
   S3_ENDPOINT=... S3_PUBLIC_URL=... S3_BUCKET=trevana-photos S3_REGION=... S3_ACCESS_KEY=... S3_SECRET_KEY=... \
   RESEND_API_KEY=... VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... \
   STRIPE_SECRET_KEY=... STRIPE_WEBHOOK_SECRET=... STRIPE_PRICE_MONTHLY=... STRIPE_PRICE_YEARLY=...
@@ -112,6 +113,7 @@ fly certs add api.trevana.app             # then add the DNS record Fly shows
 curl https://api.trevana.app/health       # {"status":"ok"}
 ```
 
+- `CORS_ORIGINS` must list every web app that calls the API. A missing one fails in the browser as "Can't reach Trevana right now".
 - The API refuses to start in production with a missing or development value, a Stripe test key, or a non-https address, and lists every problem.
 - One machine runs the API and the background jobs (`RUN_JOBS=true`), including the nightly demo rebuild. To scale out, run `node dist/worker.js` as a separate process and set `RUN_JOBS=false` on the web machines.
 - Health checks: `/health` checks the database; `/health/live` only that the process answers.
