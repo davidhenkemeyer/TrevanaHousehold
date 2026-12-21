@@ -7,11 +7,11 @@ Each video runs: a cold open, a title card over stock footage, the setting (a mo
 the living room, a team meeting, a home workout), four features shown on the real app screens, pricing, and a closing card
 over footage with the address. Each has a music track (no voice-over), faded in and out.
 
-The cold open is "same work, different glass": people judge a product by how it's presented
-before they ever use it. It shows one job the way people meet it today (a sticky note on the fridge,
-a reply-all thread, a napkin), then the same job on the app's screen, then the line ("Same chores.
-Different glass."). Keep the plain version and the screen about the same job: the note says
-"Fold the laundry" because that's the first chore on the screen. It's the `glass` part of each
+The cold open is a before and after. It shows one job the way people meet it today (a sticky note
+on the fridge, a reply-all thread, a napkin), then the same job on the app's screen, then a plain
+line that answers the mess: "Less nagging. More doing." (Family), "Who's doing it? It's on the
+board." (Team), "From a promise to a plan." (Focus). Keep the plain version and the screen about the
+same job: the note says "Fold the laundry" because that's the first chore on the screen. It's the `glass` part of each
 page's config, drawn in HTML and CSS (`.glass` in `engine.css`); the poster frame is taken from it.
 
 ## Files

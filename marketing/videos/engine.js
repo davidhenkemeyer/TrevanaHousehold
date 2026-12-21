@@ -110,9 +110,9 @@
       return node;
     };
 
-    // 0. Cold open, "same work, different glass": the job as people meet it
-    // today (a sticky note, an email thread, a napkin), then the same job in
-    // the app, then the line.
+    // 0. Cold open, "before and after": the job as people meet it today (a
+    // sticky note, an email thread, a napkin), then the same job in the app,
+    // then a plain line that answers the mess.
     if (tGlass) {
       const g = cfg.glass;
       const [g0] = tGlass;

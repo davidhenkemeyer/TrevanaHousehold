@@ -27,7 +27,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, "out");
 mkdirSync(OUT, { recursive: true });
 const FPS = 30;
-/** Where each video's poster frame is taken (seconds): the cold open's "Different glass." */
+/** Where each video's poster frame is taken (seconds): the cold open's line, over the app. */
 const POSTER_AT = 5.6;
 /** Where each track starts (seconds), skipping any quiet lead-in. */
 const MUSIC_FROM = { family: 1.4, team: 0, focus: 0 };
