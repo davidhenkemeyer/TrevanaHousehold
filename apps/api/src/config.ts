@@ -54,9 +54,12 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PRICE_MONTHLY: z.string().optional(),
   STRIPE_PRICE_YEARLY: z.string().optional(),
+  // Family's billing-portal configuration (from `stripe:setup`). Optional:
+  // unset, the portal uses the account's default one.
+  STRIPE_PORTAL_CONFIG: z.string().optional(),
   // Selling Trevana Focus's plans, with the same STRIPE_SECRET_KEY: its own
   // webhook endpoint's signing secret, its billing-portal configuration
-  // (`pnpm stripe:focus-portal`), and its six Price ids. Optional: all or none.
+  // (`pnpm stripe:setup` makes all of these), and its six Price ids. Optional: all or none.
   STRIPE_FOCUS_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_FOCUS_PORTAL_CONFIG: z.string().optional(),
   STRIPE_FOCUS_PRICE_BASIC_MONTHLY: z.string().optional(),
@@ -157,6 +160,8 @@ export interface AppConfig {
     webhookSecret: string;
     priceMonthly: string;
     priceYearly: string;
+    /** The billing-portal configuration (bpc_...); unset, the account's default. */
+    portalConfiguration?: string;
   };
   /** Stripe settings for Trevana Focus's plans; unset means Focus has nothing for sale. */
   focusBilling?: {
@@ -394,6 +399,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           webhookSecret: e.STRIPE_WEBHOOK_SECRET,
           priceMonthly: e.STRIPE_PRICE_MONTHLY,
           priceYearly: e.STRIPE_PRICE_YEARLY,
+          ...(e.STRIPE_PORTAL_CONFIG && { portalConfiguration: e.STRIPE_PORTAL_CONFIG }),
         },
       }),
     ...focusBillingConfig(e),

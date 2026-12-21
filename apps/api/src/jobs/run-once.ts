@@ -26,7 +26,6 @@ import { createDeps } from "../app.js";
 import { createGiftCode, grantPro } from "../modules/billing/service.js";
 import { resetDemo } from "../modules/demo/service.js";
 import { createFocusGiftCode, grantFocus } from "../modules/focus/billing/service.js";
-import { createFocusPortalConfiguration } from "../lib/billing/focus.js";
 import { FOCUS_PLAN_TIERS, type FocusPlanTier } from "@trevana/focus-domain";
 
 const isFocusTier = (value: string): value is FocusPlanTier =>
@@ -145,20 +144,6 @@ try {
       await grantFocus(deps, userId, tier, end);
       console.log({ userId, tier, until: end.toISOString() });
     }
-  } else if (job === "stripe-focus-portal") {
-    // Makes Focus's billing-portal configuration; set its id as STRIPE_FOCUS_PORTAL_CONFIG.
-    const secretKey = process.env.STRIPE_SECRET_KEY;
-    if (!secretKey) {
-      console.error("Set STRIPE_SECRET_KEY (the live key for production) first.");
-      process.exitCode = 1;
-    } else {
-      const id = await createFocusPortalConfiguration(secretKey, {
-        privacyUrl: `${config.appUrl}/privacy`,
-        termsUrl: `${config.appUrl}/terms`,
-        returnUrl: `${config.focusAppUrl}/plan`,
-      });
-      console.log(`STRIPE_FOCUS_PORTAL_CONFIG=${id}`);
-    }
   } else if (job === "reset-demo") {
     console.log({ demoFamily: await resetDemo(createDeps(deps)) });
   } else if (job === "grant-pro") {
@@ -174,7 +159,7 @@ try {
     }
   } else {
     console.error(
-      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | send-focus-digests | send-usage-report | stats | storage-setup | grant-pro | gift-code | focus-gift-code | focus-grant | stripe-focus-portal | reset-demo>",
+      "Usage: run-once.ts <plan | mark-late | cleanup-photos | send-instant | send-digests | send-focus-digests | send-usage-report | stats | storage-setup | grant-pro | gift-code | focus-gift-code | focus-grant | reset-demo>",
     );
     process.exitCode = 1;
   }

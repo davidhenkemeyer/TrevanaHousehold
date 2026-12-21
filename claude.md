@@ -197,6 +197,7 @@ deploy/selfhost/    self-hosting: docker-compose.yml, web.Dockerfile (Caddy), Ca
 - `pnpm --filter @trevana/api push:keys`: print a new Web Push (VAPID) key pair
 - `pnpm --filter @trevana/api demo:reset`: rebuild the public demo family now
 - `pnpm --filter @trevana/api gift:code --days 365 [--uses 5] [--expires 2027-06-30] [--note "Beta testers"]`: make a gift code for free Pro
+- `pnpm --filter @trevana/api stripe:setup --app-url https://trevana.app --api-url https://api.trevana.app` (with `STRIPE_SECRET_KEY` set): create or reuse every Stripe product, price, webhook, and billing portal for Family and Focus, and print the settings (safe to rerun; docs/deploy.md, section 6)
 - `pnpm --filter @trevana/api grant:pro <familyId> <YYYY-MM-DD>`: give a family Pro until a date (a gift; never edit `Subscription` rows by hand)
 - `pnpm --filter @trevana/api storage:setup`: apply the photo bucket's CORS and lifecycle rules (production setup; see docs/deploy.md)
 - `docker build -f apps/api/Dockerfile -t trevana-api .`: the production API image (migrations: `npm run db:deploy` inside it)
@@ -206,7 +207,7 @@ deploy/selfhost/    self-hosting: docker-compose.yml, web.Dockerfile (Caddy), Ca
 - `pnpm --filter @trevana/team-web dev` (port 8082), `export:web`, `serve` (:8082), `e2e` (needs the API on :3000 in development and the served Team app): the Trevana Team web app
 - `pnpm --filter @trevana/focus-web dev` (port 8083), `export:web`, `serve` (:8083), `e2e` (needs the API on :3000 and the served Focus app): the Trevana Focus web app
 - `pnpm --filter @trevana/api job:send-focus-digests`: send Focus's daily emails that are due, now
-- `pnpm --filter @trevana/api focus:gift-code --tier GOLD --days 90 [--uses N] [--expires YYYY-MM-DD] [--note ...]` / `focus:grant <userId> <tier> <YYYY-MM-DD>`: free Focus plans (never edit `FocusSubscription` by hand); `stripe:focus-portal`: create Focus's Stripe portal configuration (see docs/deploy.md, "Selling Trevana Focus")
+- `pnpm --filter @trevana/api focus:gift-code --tier GOLD --days 90 [--uses N] [--expires YYYY-MM-DD] [--note ...]` / `focus:grant <userId> <tier> <YYYY-MM-DD>`: free Focus plans (never edit `FocusSubscription` by hand)
 - `pnpm --filter @trevana/api eval:coach [scenario-id ...]`: run Focus's coach eval set against the real model (needs `ANTHROPIC_API_KEY`; costs money, prints the total)
 - `pnpm --filter @trevana/web e2e`: Playwright smoke tests (family setup + kid; parent tools) (needs the built API on :3000 and the web app on :8081; rebuild the API first, a stale `dist` fails in confusing ways)
 - `pnpm --filter @trevana/web icons` / `team-web icons` / `focus-web icons`: re-export that app's icon PNGs and web app manifest after editing `assets/brand/<app>` or the palette

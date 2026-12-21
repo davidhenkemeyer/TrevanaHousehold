@@ -73,17 +73,21 @@ Produces: `RESEND_API_KEY`; `EMAIL_FROM` (default `Trevana Family <hello@trevana
 
 Pro is $4.99 a month or $34.99 a year, after the app's own 30-day trial (no card needed, so don't add a Stripe trial).
 
-1. Create a Stripe account. Work in **test mode** first.
-2. Products: one product "Trevana Pro" with two recurring prices, $4.99 monthly and $34.99 yearly. Copy both Price ids (`price_...`).
-3. Customer portal (Settings > Billing > Customer portal): allow cancelling, updating the card, and switching between the two prices. Add your support email and links to the privacy policy and terms.
-4. Webhook (Developers > Webhooks): endpoint `https://api.trevana.app/v1/billing/stripe`, events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`. Copy its signing secret (`whsec_...`).
-5. API key: a restricted key with write access to Customers, Checkout Sessions, Customer portal, and read access to Prices and Subscriptions (or the standard secret key).
-6. Sales tax: Stripe doesn't collect it unless you turn on Stripe Tax. Whether you need to depends on where you sell; decide that before switching to live mode.
-7. Check in test mode: on a family past its trial, buy Pro with the card `4242 4242 4242 4242`; the Pro screen should say "Pro · renews ...". Open "Manage subscription", cancel, come back: "Pro · ends ...". Then repeat steps 2, 4, and 5 in **live mode** (the API refuses a test key in production).
-8. Discount codes: create a coupon and a promotion code in Stripe (Products > Coupons), e.g. `FRIENDS50` for 50% off, with an expiry, a usage limit, or first-time customers only. Checkout accepts them, and a 100%-off code skips the card.
-9. Free Pro (friends, family, testers): `pnpm --filter @trevana/api gift:code --days 365 --uses 5 --note "Beta testers"` (run with the production env file) prints a code like `ABCD-2345-EFGH`, redeemed on the Pro screen under "Have a code?". Or give one family Pro directly: `grant:pro <familyId> <YYYY-MM-DD>`. Never edit `Subscription` rows by hand.
+1. Create a Stripe account. In Settings > Public details, add your support email and the links to the privacy policy and terms.
+2. Set everything up with the script, which sells Family's Pro and Focus's plans (it needs no database, and it can safely run again). It makes the products and prices, a webhook for each app, and a billing portal for each. Then it prints the settings, and for a live key the `fly secrets set` command. PowerShell, from the repo root, with the standard secret key from Developers > API keys:
+   ```powershell
+   $env:STRIPE_SECRET_KEY="sk_live_..."
+   pnpm --filter @trevana/api stripe:setup --app-url https://trevana.app --api-url https://api.trevana.app
+   Remove-Item Env:STRIPE_SECRET_KEY
+   ```
+   Run the printed `fly secrets set ...`, adding `STRIPE_SECRET_KEY=sk_live_...` the first time. A webhook's signing secret is shown only when the script creates it. On a later run it says where to find the secret in Stripe (Developers > Webhooks) instead.
+3. To try it locally first, run the script with a test key (`sk_test_...`) and local addresses. It skips the webhooks, because Stripe can't reach localhost. Put its settings and the key in `apps/api/.env`, and use `stripe listen --forward-to localhost:3000/v1/billing/stripe` for the webhook secret.
+4. Sales tax: Stripe doesn't collect it unless you turn on Stripe Tax. Whether you need to depends on where you sell.
+5. Check it: on a family past its trial, buy Pro (with the card `4242 4242 4242 4242` in test mode); the Pro screen should say "Pro · renews ...". Open "Manage subscription", cancel, come back: "Pro · ends ...". `GET /v1/features` shows `"payments": true`.
+6. Discount codes: create a coupon and a promotion code in Stripe (Products > Coupons), e.g. `FRIENDS50` for 50% off, with an expiry, a usage limit, or first-time customers only. Checkout accepts them, and a 100%-off code skips the card.
+7. Free Pro (friends, family, testers): `pnpm --filter @trevana/api gift:code --days 365 --uses 5 --note "Beta testers"` (run with the production env file) prints a code like `ABCD-2345-EFGH`, redeemed on the Pro screen under "Have a code?". Or give one family Pro directly: `grant:pro <familyId> <YYYY-MM-DD>`. Never edit `Subscription` rows by hand.
 
-Produces: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`.
+Produces: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`, `STRIPE_PORTAL_CONFIG`, and Focus's settings (below).
 
 ## 7. Texts (Twilio, optional)
 
@@ -151,12 +155,15 @@ Notifications in the free ntfy app, as an alternative to browser notifications (
 
 Focus uses the same Stripe account and `STRIPE_SECRET_KEY`, with its own products, webhook endpoint, and portal configuration, so Family's portal never offers Focus plans and the other way round. Unset, Focus has nothing for sale; the trial and gift codes still work.
 
-1. Products: "Trevana Focus Basic" ($3.99 monthly, $29.99 yearly), "Trevana Focus Silver" ($6.99, $54.99), and "Trevana Focus Gold" ($9.99, $79.99), each a recurring price. Copy the six Price ids. Don't add Stripe trials (the app has its own 30 days of Gold).
-2. Webhook: a second endpoint, `https://api.trevana.app/v1/focus/billing/stripe`, with the same events as Family's. Copy its signing secret.
-3. Portal configuration: `pnpm --filter @trevana/api stripe:focus-portal` with the key in the environment (and `APP_URL`/`FOCUS_APP_URL` set to production) prints a `bpc_...` id. It allows the card, invoices, and cancelling at the period's end; switching plans happens in the app.
-4. `fly secrets set STRIPE_FOCUS_WEBHOOK_SECRET=... STRIPE_FOCUS_PORTAL_CONFIG=... STRIPE_FOCUS_PRICE_BASIC_MONTHLY=... STRIPE_FOCUS_PRICE_BASIC_YEARLY=... STRIPE_FOCUS_PRICE_SILVER_MONTHLY=... STRIPE_FOCUS_PRICE_SILVER_YEARLY=... STRIPE_FOCUS_PRICE_GOLD_MONTHLY=... STRIPE_FOCUS_PRICE_GOLD_YEARLY=...` (all or none; the API refuses a partial set). `GET /v1/features` then shows `"focusPayments": true`.
-5. Check in test mode first: `stripe listen --forward-to localhost:3000/v1/focus/billing/stripe`, buy Basic with `4242 4242 4242 4242` on Focus's plan page, switch to Gold, then cancel from Manage billing; the plan page shows each step.
-6. Free plans: `focus:gift-code --tier GOLD --days 90 [--uses 5] [--expires YYYY-MM-DD] [--note ...]` prints a code redeemed on the plan page; `focus:grant <userId> <tier> <YYYY-MM-DD>` gives one person a plan. Never edit `FocusSubscription` rows by hand.
+1. `stripe:setup` (section 6, step 2) makes all of it:
+   - the products "Trevana Focus Basic" ($3.99 monthly, $29.99 yearly), "Trevana Focus Silver" ($6.99, $54.99), and "Trevana Focus Gold" ($9.99, $79.99), with prices from `FOCUS_LIST_PRICES` and no Stripe trials, since the app has its own 30 days of Gold;
+   - the webhook `https://api.trevana.app/v1/focus/billing/stripe`;
+   - Focus's portal, which offers the card, invoices, and cancelling at the period's end; switching plans happens in the app.
+
+   It prints `STRIPE_FOCUS_WEBHOOK_SECRET`, `STRIPE_FOCUS_PORTAL_CONFIG`, and the six `STRIPE_FOCUS_PRICE_*` settings with Family's. Set all of them or none; the API refuses a partial set. `GET /v1/features` then shows `"focusPayments": true`.
+
+2. Check it (in test mode first, with `stripe listen --forward-to localhost:3000/v1/focus/billing/stripe`): buy Basic with `4242 4242 4242 4242` on Focus's plan page, switch to Gold, then cancel from Manage billing; the plan page shows each step.
+3. Free plans: `focus:gift-code --tier GOLD --days 90 [--uses 5] [--expires YYYY-MM-DD] [--note ...]` prints a code redeemed on the plan page; `focus:grant <userId> <tier> <YYYY-MM-DD>` gives one person a plan. Never edit `FocusSubscription` rows by hand.
 
 ### Trevana Focus's AI coach (optional)
 

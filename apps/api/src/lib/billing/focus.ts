@@ -186,33 +186,3 @@ export const unconfiguredFocusBilling: FocusBilling = {
     throw new Error("Focus billing isn't set up");
   },
 };
-
-/**
- * The billing-portal configuration for Focus (`pnpm stripe:focus-portal`):
- * update the card, see invoices, cancel at the end of the period. Plan
- * changes happen in the app, so the portal never lists products (and can't
- * offer Family's).
- */
-export async function createFocusPortalConfiguration(
-  secretKey: string,
-  urls: { privacyUrl: string; termsUrl: string; returnUrl: string },
-): Promise<string> {
-  const stripe = new Stripe(secretKey);
-  const configuration = await stripe.billingPortal.configurations.create({
-    name: "Trevana Focus",
-    business_profile: {
-      headline: "Trevana Focus: your plan and billing",
-      privacy_policy_url: urls.privacyUrl,
-      terms_of_service_url: urls.termsUrl,
-    },
-    default_return_url: urls.returnUrl,
-    features: {
-      customer_update: { enabled: true, allowed_updates: ["email", "name", "address"] },
-      invoice_history: { enabled: true },
-      payment_method_update: { enabled: true },
-      subscription_cancel: { enabled: true, mode: "at_period_end" },
-      subscription_update: { enabled: false },
-    },
-  });
-  return configuration.id;
-}

@@ -14,6 +14,8 @@ export interface StripeConfig {
   webhookSecret: string;
   priceMonthly: string;
   priceYearly: string;
+  /** The billing-portal configuration (from `stripe:setup`); unset, the account's default. */
+  portalConfiguration?: string;
 }
 
 /** Statuses during which the family has Pro (past_due: Stripe is retrying the card). */
@@ -107,6 +109,7 @@ export function createStripeBilling(config: StripeConfig, client?: Stripe): Bill
       const session = await stripe.billingPortal.sessions.create({
         customer: customerId,
         return_url: returnUrl,
+        ...(config.portalConfiguration && { configuration: config.portalConfiguration }),
       });
       return session.url;
     },
